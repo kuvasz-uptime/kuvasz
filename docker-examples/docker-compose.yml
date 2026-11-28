@@ -2,8 +2,19 @@ services:
   # You can omit this service if you already have a PostgreSQL instance running somewhere,
   # but in this case make sure to adjust the connection details of the kuvasz service accordingly
   kuvasz-db:
-    image: pgautoupgrade/pgautoupgrade:18-alpine
+    image: pgautoupgrade/pgautoupgrade:19-trixie
+    # Or use the official image, which can't upgrade your data to a new major version of PostgreSQL on its own
+    # See: https://kuvasz-uptime.dev/setup/installation/#choosing-the-database-image
+    # image: postgres:19-trixie
     restart: unless-stopped
+    # Uncomment these lines to run the database as a non-root user. Keep "999:999": it's the postgres user of the image,
+    # and the automatic upgrades to a new major version of PostgreSQL don't work with any other user
+    # See: https://kuvasz-uptime.dev/setup/installation/#upgrading-the-database
+    # user: "999:999"
+    # cap_drop:
+    #   - ALL
+    # security_opt:
+    #   - no-new-privileges:true
     environment:
       POSTGRES_USER: kuvasz
       POSTGRES_PASSWORD: YourSuperSecretDbPassword # change it!
