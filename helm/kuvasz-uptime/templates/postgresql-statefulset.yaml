@@ -53,6 +53,16 @@ spec:
               mountPath: /var/lib/postgresql
           resources:
             {{- toYaml .Values.postgresql.resources | nindent 12 }}
+          {{- /* Holds back the liveness probe during a major version upgrade: a killed upgrade blocks the start until its half-finished data directory is removed by hand. */}}
+          startupProbe:
+            exec:
+              command:
+                - /bin/sh
+                - -c
+                - pg_isready -U {{ .Values.postgresql.auth.username }}
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 180
           livenessProbe:
             exec:
               command:
@@ -93,6 +103,11 @@ spec:
       {{- if .Values.postgresql.affinity }}
       affinity:
         {{- toYaml .Values.postgresql.affinity | nindent 8 }}
+      {{- end }}
+      {{- if not .Values.postgresql.persistence.enabled }}
+      volumes:
+        - name: data
+          emptyDir: {}
       {{- end }}
   {{- if .Values.postgresql.persistence.enabled }}
   volumeClaimTemplates:

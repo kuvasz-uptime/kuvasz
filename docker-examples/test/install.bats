@@ -159,6 +159,7 @@ refute_file_contains() {
   [ "$(compose_value '.services.kuvasz.depends_on["kuvasz-db"].condition')" = "service_healthy" ]
   [ "$(compose_value '.volumes | has("kuvasz-db-data")')" = "true" ]
   [ "$(compose_value '.services.kuvasz | has("user") or has("cap_drop") or has("group_add")')" = "false" ]
+  [ "$(compose_value '.services["kuvasz-db"] | has("user") or has("cap_drop") or has("security_opt")')" = "false" ]
   [ "$(compose_value '.services.kuvasz.volumes | length')" = "1" ]
 
   local db_password
@@ -321,6 +322,8 @@ refute_file_contains() {
   assert_output_contains "The socket directory will be mounted into the container"
   assert_output_contains "/setup/configuration/#connecting-through-a-unix-socket"
   assert_output_contains "own PostgreSQL through its unix socket in /var/run/postgresql (port 5433), kuvasz_db"
+  refute_output_contains "The bundled database will run as"
+  refute_output_contains "Database runs as:"
   assert_output_contains "the directory of a socket must not contain a colon"
   assert_output_contains "There's no PostgreSQL socket at /var/run/postgresql/.s.PGSQL.5433"
   [ "$(compose_value '.services.kuvasz.environment.DATABASE_HOST')" = "/var/run/postgresql" ]
@@ -695,6 +698,11 @@ install_with_timezone() {
   [ "$(compose_value '.services.kuvasz.cap_drop | join(",")')" = "ALL" ]
   [ "$(compose_value '.services.kuvasz.security_opt | join(",")')" = "no-new-privileges:true" ]
   [ "$(compose_value '.services.kuvasz.group_add | join(",")')" = "$(id -g)" ]
+  assert_output_contains "The bundled database will run as the postgres user of its image (999:999)"
+  assert_output_contains "Database runs as:   999:999"
+  [ "$(compose_value '.services["kuvasz-db"].user')" = "999:999" ]
+  [ "$(compose_value '.services["kuvasz-db"].cap_drop | join(",")')" = "ALL" ]
+  [ "$(compose_value '.services["kuvasz-db"].security_opt | join(",")')" = "no-new-privileges:true" ]
   [ "$(compose_value '.services.kuvasz.volumes[1].source')" = "/var/run/docker.sock" ]
   [ "$(compose_value '.services.kuvasz.volumes[1].target')" = "/var/run/docker.sock" ]
   refute_output_contains "doesn't exist on this machine"
@@ -880,7 +888,31 @@ install_with_timezone() {
   assert_output_contains "Database password of Kuvasz (hidden): "
   refute_output_contains "Database password of Kuvasz (hidden, leave it empty to generate one)"
   assert_output_contains "A value is required"
+  assert_output_contains "its data will be upgraded when the stack starts"
   [ "$(compose_value '.services["kuvasz-db"].environment.POSTGRES_PASSWORD')" = "OldPassword" ]
+}
+
+@test "keeps the bundled database as root when running as non-root with the volume of a previous installation" {
+  export DOCKER_STUB_VOLUMES="mykuvasz_kuvasz-db-data"
+  TARGET="${WORK_DIR}/mykuvasz"
+  local answers=(
+    "$TARGET"
+    "" ""                        # bundled DB, DB user -> kuvasz
+    "OldPassword" "OldPassword"
+    "" "" ""
+    "3" ""
+    "y" ""                       # non-root -> 1000:1000
+    ""
+    ""
+  )
+  install_with "${answers[@]}"
+
+  [ "$status" -eq 0 ]
+  assert_output_contains "The bundled database keeps running as root, because it reuses the volume of a previous installation."
+  assert_output_contains "Database runs as:   root"
+  refute_output_contains "The bundled database will run as the postgres user"
+  [ "$(compose_value '.services.kuvasz.user')" = "1000:1000" ]
+  [ "$(compose_value '.services["kuvasz-db"] | has("user") or has("cap_drop") or has("security_opt")')" = "false" ]
 }
 
 @test "uses COMPOSE_PROJECT_NAME to find the database volume of a previous installation" {

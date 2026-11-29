@@ -26,6 +26,8 @@ DOCS_URL="https://kuvasz-uptime.dev"
 
 ADMIN_PASSWORD_MIN_LENGTH=12
 API_KEY_MIN_LENGTH=16
+# The postgres user of the database image: its automatic upgrades to a new major version only work with this user
+DB_IMAGE_USER_ID="999:999"
 
 LOCAL_DOCKER_HOST_YAML=$'docker-hosts:\n  - name: "local"\n    url: "unix:///var/run/docker.sock"'
 
@@ -33,6 +35,7 @@ DOCKER_OS=""
 TIMEZONES=""
 GENERATED_SECRETS=""
 TMP_COMPOSE=""
+REUSED_DB_VOLUME=false
 
 if [ -t 1 ]; then
   BOLD=$'\033[1m'
@@ -373,6 +376,13 @@ transform_compose() {
       replace_anchor CAP_DROP_ALL "      - ALL"
       replace_anchor SECURITY_OPT "    security_opt:"
       replace_anchor NO_NEW_PRIVILEGES "      - no-new-privileges:true"
+      if [ "$OWN_DB" = "false" ] && [ "$REUSED_DB_VOLUME" = "false" ]; then
+        replace_anchor DB_USER_ID "    user: \"${DB_IMAGE_USER_ID}\""
+        replace_anchor DB_CAP_DROP "    cap_drop:"
+        replace_anchor DB_CAP_DROP_ALL "      - ALL"
+        replace_anchor DB_SECURITY_OPT "    security_opt:"
+        replace_anchor DB_NO_NEW_PRIVILEGES "      - no-new-privileges:true"
+      fi
     fi
 
     if [ "$MOUNT_DOCKER_SOCKET" = "true" ]; then
@@ -406,6 +416,11 @@ transform_compose() {
         anchor("db", "POSTGRES_USER", "^      POSTGRES_USER: ")
         anchor("db", "POSTGRES_PASSWORD", "^      POSTGRES_PASSWORD: ")
         anchor("db", "DB_TZ", "^      TZ: ")
+        anchor("db", "DB_USER_ID", "^    # user: \"999:999\"$")
+        anchor("db", "DB_CAP_DROP", "^    # cap_drop:$")
+        anchor("db", "DB_CAP_DROP_ALL", "^    #   - ALL$")
+        anchor("db", "DB_SECURITY_OPT", "^    # security_opt:$")
+        anchor("db", "DB_NO_NEW_PRIVILEGES", "^    #   - no-new-privileges:true$")
         anchor("db", "PG_ISREADY", "^      test: \\[ \"CMD\", \"pg_isready\", \"-U\", \"kuvasz\" \\]$")
         anchor("app", "IMAGE", "^    image: kuvaszmonitoring/kuvasz:")
         anchor("app", "USER", "^    # user: \"1000:1000\"$")
@@ -587,7 +602,10 @@ ask_database() {
       warn "The ${volume} volume of a previous installation already exists, so its data will be reused,"
       warn "together with the database user & password it was created with. Enter the same ones, or remove"
       warn "the volume first with: docker volume rm ${volume}"
+      warn "If it was created with an older major version of PostgreSQL, its data will be upgraded when the stack starts,"
+      warn "so make a backup of it first."
       can_generate=false
+      REUSED_DB_VOLUME=true
     fi
     ask DB_USER "Database user of Kuvasz" "kuvasz" is_pg_identifier \
       "Use only letters, digits and underscores, and don't start with a digit"
@@ -737,6 +755,12 @@ ask_container() {
   USER_ID=""
   if [ "$NON_ROOT" = "true" ]; then
     ask USER_ID "UID:GID of the user" "1000:1000" is_uid_gid "Use the UID:GID format, like 1000:1000"
+    if [ "$OWN_DB" = "false" ] && [ "$REUSED_DB_VOLUME" = "true" ]; then
+      # Its files might belong to another user (e.g. 70, the postgres user of the alpine images used before)
+      info "The bundled database keeps running as root, because it reuses the volume of a previous installation."
+    elif [ "$OWN_DB" = "false" ]; then
+      info "The bundled database will run as the postgres user of its image (${DB_IMAGE_USER_ID}), as its upgrades need it."
+    fi
   fi
   ask_yes_no MOUNT_DOCKER_SOCKET "Mount the Docker socket to monitor the containers of this machine?" n
   SOCKET_GID=""
@@ -809,6 +833,11 @@ print_summary() {
   fi
   if [ "$NON_ROOT" = "true" ]; then
     info "  Run as:             ${USER_ID}"
+    if [ "$OWN_DB" = "false" ] && [ "$REUSED_DB_VOLUME" = "true" ]; then
+      info "  Database runs as:   root"
+    elif [ "$OWN_DB" = "false" ]; then
+      info "  Database runs as:   ${DB_IMAGE_USER_ID}"
+    fi
   else
     info "  Run as:             root"
   fi

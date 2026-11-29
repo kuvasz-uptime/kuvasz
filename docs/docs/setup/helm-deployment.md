@@ -114,6 +114,10 @@ externalDatabase:
   # existingSecretPasswordKey: "password"
 ```
 
+!!! tip "The bundled database or your own one?"
+
+    The bundled database is a single _PostgreSQL_ instance, which is enough for many setups, and it [**upgrades itself**](#upgrading-the-bundled-postgresql) to a new major version of _PostgreSQL_. However, it has **no backups**, no replicas and no way to restore it to an earlier point in time. If you rely on _Kuvasz_ in production, consider a database that handles these for you: a managed one from your cloud provider, or one created by a _PostgreSQL_ operator in your cluster, like [**CloudNativePG**](https://cloudnative-pg.io/){target="_blank"}. Then connect _Kuvasz_ to it as shown above.
+
 ### Persistent storage
 
 By default, the chart creates PersistentVolumeClaims for the PostgreSQL database. You can customize the storage:
@@ -126,6 +130,8 @@ postgresql:
     storageClass: "your-storage-class"
     size: 10Gi
 ```
+
+If you set `postgresql.persistence.enabled` to `false`, the database keeps its data in a temporary (`emptyDir`) volume instead, so it's **lost** every time the pod of the database is deleted or moved to another node. Only do this for testing.
 
 ### Resource limits
 
@@ -410,6 +416,58 @@ helm upgrade kuvasz-uptime oci://ghcr.io/kuvasz-uptime/kuvasz-uptime \
   --values values.yaml \
   --namespace kuvasz-uptime
 ```
+
+### Upgrading the bundled PostgreSQL
+
+The bundled database uses the [`pgautoupgrade`](https://github.com/pgautoupgrade/docker-pgautoupgrade){target="_blank"} image. It's the official _PostgreSQL_ image, with one extra: when it starts with a **newer major version** of _PostgreSQL_, it upgrades your existing data automatically. So to upgrade, change only the number in `postgresql.image.tag` (e.g. from `19-trixie` to `20-trixie`), and run `helm upgrade`. When a new version of the chart comes with a newer default tag, `helm upgrade` does the same for you, if you didn't set the tag yourself.
+
+Make a **backup** of your database (e.g. a snapshot of its volume) before you do it. The first start of the database takes longer than usual, because it upgrades the data. The chart gives it up to 30 minutes before _Kubernetes_ restarts it, so don't stop it in the meantime.
+
+!!! warning "Upgrading from the `18-alpine` image"
+
+    This only affects you if you use the **bundled database** of the chart (`postgresql.enabled: true`, the default). With an external database, the chart doesn't deploy any database, so nothing changes.
+
+    Earlier versions of the chart used the `pgautoupgrade/pgautoupgrade:18-alpine` image. If you didn't set `postgresql.image.tag` yourself, upgrading the chart **upgrades your database from 18 to 19** on its own, so make a backup first. If you set the tag yourself, change it to `19-trixie`. **Only do this together with an upgrade to a new major version** (e.g. from 18 to 19), and never change only `alpine` to `trixie` (or back) on the same major version. The two image types sort text differently, so the indexes of the database have to be rebuilt, and the upgrade to a new major version does it for you.
+
+!!! info "Running the database with another user"
+
+    The upgrade only works if the database runs as the `postgres` user **of the image**: `999` in the `trixie` images, which the chart uses by default (and `70` in the `alpine` ones). If you've changed `postgresql.securityContext` to another user, the database pod keeps restarting after the upgrade, and its logs show the `failed switching to 'postgres': operation not permitted` error. Your data is **not** changed in this case. Don't just change the user in your values file though: if the new user can't read the old files, the database doesn't upgrade them, but **starts a new, empty database** next to them instead. Give the files to the new user first, as shown below. To fix it, stop _Kuvasz_ and the database:
+
+    ```bash
+    kubectl -n kuvasz-uptime scale deployment kuvasz-uptime --replicas=0
+    kubectl -n kuvasz-uptime scale statefulset kuvasz-uptime-postgresql --replicas=0
+    ```
+
+    Then give the files of the database to the user `999`, with a temporary pod that mounts the volume of the database. This pod runs as `root`, so your cluster has to allow it in the namespace. If you use a different release name, change `kuvasz-uptime` in the name of the volume (`data-<RELEASE_NAME>-postgresql-0`) as well:
+
+    ```bash
+    kubectl -n kuvasz-uptime run pg-chown --rm -i --restart=Never --image=alpine --overrides='{
+      "spec": {
+        "containers": [{
+          "name": "pg-chown",
+          "image": "alpine",
+          "command": ["chown", "-R", "999:999", "/var/lib/postgresql"],
+          "volumeMounts": [{"name": "data", "mountPath": "/var/lib/postgresql"}]
+        }],
+        "volumes": [{"name": "data", "persistentVolumeClaim": {"claimName": "data-kuvasz-uptime-postgresql-0"}}]
+      }
+    }'
+    ```
+
+    Finally, remove your own `postgresql.securityContext` from your values file (or set `runAsUser`, `runAsGroup` and `fsGroup` to `999`), and run `helm upgrade`, which starts _Kuvasz_ and the database again.
+
+#### Using the official PostgreSQL image
+
+Instead of `pgautoupgrade`, the bundled database can use the **official** _PostgreSQL_ image too. Check the [**comparison of the two images**](installation.md#choosing-the-database-image) first: the most important difference is that the official image **can't upgrade your data** to a new major version of _PostgreSQL_. You have to do it by hand, otherwise the database doesn't start after you change the tag to a new major version.
+
+```yaml title="values.yaml"
+postgresql:
+  image:
+    repository: postgres
+    tag: "19-trixie"
+```
+
+The default user of the chart (`999`) is the `postgres` user of this image too, so you don't have to change anything else. You can switch between `pgautoupgrade/pgautoupgrade:19-trixie` and `postgres:19-trixie` at any time (in both directions), because they use the same major version, and they keep the data in the same place. Since you set the tag yourself, the newer versions of the chart won't change it.
 
 ## Uninstalling
 

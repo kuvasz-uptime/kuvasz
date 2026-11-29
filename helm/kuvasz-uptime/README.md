@@ -48,7 +48,7 @@ postgresql:
   enabled: true
   image:
     repository: pgautoupgrade/pgautoupgrade
-    tag: "18-alpine"
+    tag: "19-trixie"
   auth:
     username: kuvasz
     password: ""  # Will be auto-generated if empty

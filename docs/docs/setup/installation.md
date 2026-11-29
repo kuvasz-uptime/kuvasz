@@ -174,6 +174,58 @@ Furthermore, to make it easier to get notified about new releases, the UI will s
 
     If you don't use the Web UI, you can also check for new releases on GitHub, or directly on the [API](https://api-docs.kuvasz-uptime.dev){target="blank"} of _Kuvasz_, under `GET /api/v2/settings`. You'll find the version related information in the response under the `versionInfo` key.
 
+### Upgrading the database
+
+The [Docker Compose file](#2-docker-compose-file) above uses the [`pgautoupgrade`](https://github.com/pgautoupgrade/docker-pgautoupgrade) image for the database. It's the official _PostgreSQL_ image, with one extra: when you start it with a **newer major version** of _PostgreSQL_, it upgrades your existing data automatically. So to upgrade, change only the number in the tag of the `kuvasz-db` image (e.g. from `19-trixie` to `20-trixie`), and run `docker compose up -d`. You get the minor and patch updates (e.g. 19.1) without any change, by pulling the image again (`docker compose pull`).
+
+Make a **backup** of your data before you do it, and don't stop the database while the upgrade is running. The first start takes longer than usual, and _Kuvasz_ waits until the database is ready.
+
+!!! tip "Using an older Docker Compose file with `18-alpine`?"
+
+    Earlier versions of this guide used the `pgautoupgrade/pgautoupgrade:18-alpine` image. Your installation **isn't affected** by the newer image in this guide: your own `docker-compose.yml` doesn't change, so nothing happens until you change the image yourself. You can keep it, or move to the image above by changing it to `pgautoupgrade/pgautoupgrade:19-trixie`. **Only do this together with an upgrade to a new major version** (e.g. from 18 to 19), and never change only `alpine` to `trixie` (or back) on the same major version. The two image types sort text differently, so the indexes of the database have to be rebuilt, and the upgrade to a new major version does it for you.
+
+!!! warning "Running the database as a non-root user"
+
+    If you've added a `user:` to the `kuvasz-db` service, the upgrade only works if it's the `postgres` user **of the image**: `999:999` in the `trixie` images (and `70:70` in the `alpine` ones). The [**install script**](#interactive-install-script) sets this user for you, if you choose to run _Kuvasz_ as a non-root user.
+
+    **Never change the user in the same step as the image.** If the database has run as `root` so far, upgrade it first, and only set the user **after** the upgrade has finished, because then its files belong to it already. If the new user can't read the old files, the database doesn't upgrade them, but **starts a new, empty database** next to them instead. In this case, _Kuvasz_ starts too, but without any of your monitors and history. Your data is still there though (in the `18` folder of the volume), see below how to get it back.
+
+    If you've run the database with another user so far (e.g. `1000:1000`), the database won't start after the upgrade, and its logs will show the `failed switching to 'postgres': operation not permitted` error. Your data is **not** changed in this case. To fix it, give the files of the database to the user of the image, and run the database with it:
+
+    ```bash
+    docker compose down
+    docker compose run --rm --user root --cap-add CHOWN --cap-add DAC_OVERRIDE --cap-add FOWNER \
+      --entrypoint chown kuvasz-db -R 999:999 /var/lib/postgresql
+    ```
+
+    The `--cap-add` flags are needed if you've also uncommented the `cap_drop` lines of the service, because without them, not even `root` can change the owner of the files. Then set `user: "999:999"` on the `kuvasz-db` service, and start the stack again with `docker compose up -d`. The later upgrades will work out of the box, as long as you keep this user.
+
+??? tip "Got an empty database after the upgrade?"
+
+    If you've changed the user and the image in the same step, and _Kuvasz_ started without your data, stop the stack, and remove the **new, empty** database (the folder of the new major version, e.g. `19`), but keep the old one:
+
+    ```bash
+    docker compose down
+    docker compose run --rm --user root --cap-add CHOWN --cap-add DAC_OVERRIDE --cap-add FOWNER \
+      --entrypoint rm kuvasz-db -rf /var/lib/postgresql/19
+    ```
+
+    Then remove the `user:` from the `kuvasz-db` service, and start the stack with `docker compose up -d`, so the database upgrades your old data as `root`. When it's done, set the user, and start the stack again.
+
+### Choosing the database image
+
+Instead of `pgautoupgrade`, you can use the **official** _PostgreSQL_ image (`postgres:19-trixie`) too, the _Docker Compose_ file above has a commented line for it. Both work with _Kuvasz_ the same way, the difference is how you upgrade to a new major version of _PostgreSQL_:
+
+|                                 | `pgautoupgrade/pgautoupgrade:19-trixie`                                                                    | `postgres:19-trixie`                                                                                                                                                  |
+|---------------------------------|------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| **Upgrade to a new major version** | Change the number in the tag, and your data is upgraded **automatically** when the database starts.      | You have to upgrade your data **by hand** (e.g. with `pg_dump` and a restore). If you only change the tag, the database **doesn't start**, until you upgrade the data. |
+| **Minor and patch updates**     | Pull the image again. It's rebuilt every week, so you get the latest fixes under the same tag.              | Pull the image again.                                                                                                                                          |
+| **Size**                        | Bigger (about 100 MB more to download), because it contains the older versions of _PostgreSQL_ too, which are needed for the upgrades. | Smaller.                                                                                                                                                       |
+| **Maintained by**               | A community project, based on the official image.                                                          | The _PostgreSQL_ and _Docker_ communities, as a [Docker Official Image](https://hub.docker.com/_/postgres){target="_blank"}.                                    |
+| **Database user**               | Runs as `root`, or as `999:999` (see above). The upgrades don't work with any other user.                   | Runs with any user.                                                                                                                                            |
+
+We recommend `pgautoupgrade`, because the upgrades need no extra work. If you'd rather use the official image, you can switch between `pgautoupgrade/pgautoupgrade:19-trixie` and `postgres:19-trixie` at any time (in both directions), because they use the same major version, and they keep the data in the same place. Don't switch to an `alpine` image (e.g. `postgres:19-alpine`) this way though: it sorts text differently, so the indexes of the database would have to be rebuilt. For the same reason, always use the `-trixie` tags, instead of `19` or `19-debian`: these move to the next _Debian_ release later, which can sort text differently too, without an upgrade to a new major version that would rebuild the indexes.
+
 ## Readiness/health probes
 
 If you run _Kuvasz_ in a container orchestration system, you can use the `GET /api/v2/health` endpoint as a readiness probe to check if the application is UP and running. The endpoint **doesn't need authentication**, and returns a simple JSON response with the status of the application.

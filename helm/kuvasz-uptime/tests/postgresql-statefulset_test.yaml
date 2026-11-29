@@ -1,0 +1,75 @@
+suite: postgresql statefulset
+templates:
+  - postgresql-statefulset.yaml
+release:
+  name: t
+  namespace: kuvasz
+tests:
+  - it: should run the Debian based image as its postgres user, so the major version upgrades work as non-root
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: pgautoupgrade/pgautoupgrade:19-trixie
+      - equal:
+          path: spec.template.spec.containers[0].securityContext.runAsUser
+          value: 999
+      - equal:
+          path: spec.template.spec.containers[0].securityContext.runAsGroup
+          value: 999
+      - equal:
+          path: spec.template.spec.securityContext.fsGroup
+          value: 999
+
+  - it: should give a major version upgrade up to 30 minutes before the liveness probe takes over
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].startupProbe
+          value:
+            exec:
+              command:
+                - /bin/sh
+                - -c
+                - pg_isready -U kuvasz
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 180
+
+  - it: should check the configured database user in the startup probe
+    set:
+      postgresql.auth.username: other
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].startupProbe.exec.command[2]
+          value: pg_isready -U other
+
+  - it: should keep the data in a PersistentVolumeClaim by default
+    asserts:
+      - equal:
+          path: spec.volumeClaimTemplates[0].metadata.name
+          value: data
+      - notExists:
+          path: spec.template.spec.volumes
+
+  - it: should keep the data in an emptyDir volume when the persistence is disabled
+    set:
+      postgresql.persistence.enabled: false
+    asserts:
+      - equal:
+          path: spec.template.spec.volumes
+          value:
+            - name: data
+              emptyDir: {}
+      - notExists:
+          path: spec.volumeClaimTemplates
+      - equal:
+          path: spec.template.spec.containers[0].volumeMounts[0]
+          value:
+            name: data
+            mountPath: /var/lib/postgresql
+
+  - it: should not be rendered with an external database
+    set:
+      postgresql.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
