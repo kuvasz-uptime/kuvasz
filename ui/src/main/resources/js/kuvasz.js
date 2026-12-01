@@ -338,6 +338,28 @@ const listQuery = ({filters, emptyFilters, navigation}) => ({
     },
 });
 
+// The filters of a list from the period, or the range, of the metrics block it's nested into, see metricsBlock
+const historyFiltersOf = (query) => ({period: query.period ?? null, from: query.from ?? null, to: query.to ?? null});
+
+/*
+ The heartbeats of a push monitor below the chart of their history: a paged list nested into the metrics block of the
+ chart, so it always shows the same period (or range) as the chart, starting over from its first page when it changes.
+ Only the type is a filter of its own. It follows the auto-refresh of the chart too, see METRICS_AUTO_REFRESHED_EVENT.
+*/
+const pushHeartbeatList = (state) => {
+    const list = listQuery(state);
+    return {
+        ...list,
+
+        init() {
+            list.init.call(this);
+            this.$watch('query', (query) => {
+                this.filters = {...this.filters, ...historyFiltersOf(query)};
+            });
+        },
+    };
+};
+
 // --------- Alpine.js x-data ---------
 
 // Shared list-row component for every monitor type; only the API binding and list refresh differ
@@ -636,14 +658,19 @@ const formatChartTimestamp = (date) =>
     `${date.getFullYear()}/${padToTwoDigits(date.getMonth() + 1)}/${padToTwoDigits(date.getDate())} ` +
     `${padToTwoDigits(date.getHours())}:${padToTwoDigits(date.getMinutes())}:${padToTwoDigits(date.getSeconds())}`;
 
-// Adds a chart marker: a vertical line and a point on the zero line, the latter carrying the details in a tooltip. The
-// details can be anything (e.g. the error message of a check), so they have to be escaped.
+// Adds a chart marker: a vertical line and a point on the zero line, see addChartPoint
 const addChartMarker = (annotations, timestamp, color, title, details) => {
     annotations.xaxis.push({
         x: timestamp,
         borderColor: color,
         strokeDashArray: 4,
     });
+    addChartPoint(annotations, timestamp, color, title, details);
+};
+
+// Adds a point on the zero line, carrying the details in a tooltip. The details can be anything (e.g. the error
+// message of a check), so they have to be escaped.
+const addChartPoint = (annotations, timestamp, color, title, details) => {
     annotations.points.push({
         x: timestamp,
         y: 0,
@@ -713,6 +740,9 @@ const buildRestartAnnotations = (restartPoints, rangeStart, rangeEnd, labels, co
 
 // The charts refresh at most this often, however often the monitor is checked
 const MIN_AUTO_REFRESH_SECONDS = 30;
+
+// Dispatched by a metrics block on every refresh of its auto-refresh, see metricsBlock
+const METRICS_AUTO_REFRESHED_EVENT = 'metrics-auto-refreshed';
 
 // The pickers of a custom range only have a precision of a minute, so an end without seconds stands for the end of that
 // minute, otherwise the checks of the minute would be left out. Applied when a picked range is taken over, so the end of
@@ -907,6 +937,9 @@ const metricsBlock = ({
     legendedSeries = [],
     // Markers of a monitor type's own, derived from its chart data, shown alongside the incident markers
     buildLogAnnotations = null,
+    // Horizontal lines of a monitor type's own, derived from its chart data, and the chart options that depend on its
+    // data too (e.g. the y axis that keeps the lines in sight)
+    buildExtraOptions = null,
 }) => {
     return {
         isMonitorEnabled,
@@ -946,7 +979,7 @@ const metricsBlock = ({
             }
             this.$watch('isAutoRefreshEnabled', (value) => {
                 if (value) {
-                    this.startPolling();
+                    this.resumePolling();
                 } else {
                     this.stopPolling();
                 }
@@ -1026,8 +1059,17 @@ const metricsBlock = ({
             this.pollEndpoint();
             this.intervalId = setInterval(() => {
                 // A range that is over has nothing new to show
-                if (!this.isRangeOver()) this.pollEndpoint();
+                if (this.isRangeOver()) return;
+                this.pollEndpoint();
+                // Lets the rest of the block follow the auto-refresh, e.g. a list of the same period, see pushHeartbeatList
+                this.$dispatch(METRICS_AUTO_REFRESHED_EVENT);
             }, this.pollInterval);
+        },
+
+        // Unlike the first load, turning the auto-refresh back on is a refresh, so the rest of the block catches up too
+        resumePolling() {
+            this.startPolling();
+            this.$dispatch(METRICS_AUTO_REFRESHED_EVENT);
         },
 
         isRangeOver() {
@@ -1046,6 +1088,10 @@ const metricsBlock = ({
                 started: themeColor("red"),
                 resolved: themeColor("green"),
                 restarted: themeColor("yellow"),
+                interval: themeColor("green"),
+                deadline: themeColor("red"),
+                failure: themeColor("red"),
+                missed: themeColor("orange"),
             };
             const options = buildChartOptions(this.chartLabels);
             this.chart = new ApexCharts(document.getElementById(chartElementId), {
@@ -1130,9 +1176,14 @@ const metricsBlock = ({
                 annotations.xaxis.push(...logAnnotations.xaxis);
                 annotations.points.push(...logAnnotations.points);
             }
+            if (!buildExtraOptions) {
+                return {...toChartData(series, this.chartLabels), annotations, range};
+            }
+            const {yaxisAnnotations, options} = buildExtraOptions(rawData, this.chartLabels, this.markerColors);
             return {
                 ...toChartData(series, this.chartLabels),
-                annotations,
+                annotations: {...annotations, yaxis: yaxisAnnotations},
+                options,
                 range,
             };
         },
@@ -1144,6 +1195,7 @@ const metricsBlock = ({
                 annotations: newData.annotations,
                 // The axis spans the whole period, otherwise it would only fit the logs and cut off the newest markers
                 xaxis: {min: newData.range.start, max: newData.range.end},
+                ...newData.options,
             });
             /*
              Collapsed once, on the update that first puts the series on the chart. Doing it on every update would
@@ -1368,6 +1420,160 @@ const dockerMetricsBlock = (monitorId, isMonitorEnabled, uptimeCheckInterval, ch
         */
         initiallyHiddenSeries: [chartLabels.memoryLimit],
         buildLogAnnotations: (rawData, ...rest) => buildRestartAnnotations(rawData.restarts, ...rest),
+    });
+
+const DURATION_UNITS = [['d', 86400], ['h', 3600], ['m', 60], ['s', 1]];
+
+// A duration given in seconds, in its largest unit and the one after it, e.g. 1m 30s, 1d 2h or 45s
+const formatSeconds = (seconds) => {
+    if (seconds === null || seconds === undefined) return '-';
+    const total = Math.round(seconds);
+    const amounts = DURATION_UNITS.map(([unit, size], index) =>
+        [unit, Math.floor((index === 0 ? total : total % DURATION_UNITS[index - 1][1]) / size)]);
+    const firstNonZero = amounts.findIndex(([, amount]) => amount > 0);
+    const largest = firstNonZero === -1 ? amounts.length - 1 : firstNonZero;
+    const shown = amounts.slice(largest, largest + 2).filter(([, amount], index) => index === 0 || amount > 0);
+    return shown.map(([unit, amount]) => `${amount}${unit}`).join(' ');
+};
+
+// The steps of the axis of the gaps, whole durations, so its labels are e.g. 30s, 1m, 1m 30s instead of 37s, 74s, 111s
+const GAP_AXIS_STEPS = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200, 86400];
+const MAX_GAP_AXIS_TICKS = 6;
+
+const gapAxis = (scale) => ({
+    // The markers sit on the zero line, so it always has to be the bottom of the chart
+    min: 0,
+    ...scale,
+    labels: {padding: 4, formatter: formatSeconds},
+});
+
+// Reaches above both the highest gap and the deadline, so the line of the latter is always in sight
+const gapAxisScale = (highest) => {
+    const step = GAP_AXIS_STEPS.find(candidate => highest / candidate < MAX_GAP_AXIS_TICKS)
+        ?? Math.ceil(highest / MAX_GAP_AXIS_TICKS / 86400) * 86400;
+    const tickAmount = Math.floor(highest / step) + 1;
+    return {max: tickAmount * step, tickAmount};
+};
+
+const REFERENCE_LABEL_INSET = 6;
+const LONE_GAP_MARKER_SIZE = 4;
+
+const referenceLine = (seconds, color, label, side) => ({
+    y: seconds,
+    borderColor: color,
+    strokeDashArray: 5,
+    label: {
+        text: `${label}: ${formatSeconds(seconds)}`,
+        position: side,
+        textAnchor: side === 'left' ? 'start' : 'end',
+        // Clear of a marker at the edge of the chart, e.g. of an incident that was resolved just now
+        offsetX: side === 'left' ? REFERENCE_LABEL_INSET : -REFERENCE_LABEL_INSET,
+        borderWidth: 0,
+        style: {background: 'transparent', color},
+    },
+});
+
+/*
+ The heartbeat interval and the deadline of a push monitor (the interval and the grace period), as they are set at the
+ time of the response, so a change of the settings is shown by the next refresh. A gap above the deadline was a missed
+ heartbeat. The "no data" label is only shown if there are no dots either, as the dots of e.g. a monitor that stopped
+ sending heartbeats have no gaps between them.
+*/
+const buildHeartbeatExtraOptions = (rawData, labels, colors) => {
+    const {heartbeatInterval, gracePeriod, series} = rawData;
+    const deadline = heartbeatInterval + gracePeriod;
+    const gaps = series.longestGaps.filter(gap => gap !== null);
+    const highestGap = Math.max(0, ...gaps);
+    const hasData = series.timestamps.length > 0;
+    return {
+        yaxisAnnotations: hasData ? [
+            // At the opposite ends, so their labels don't overlap if the lines are close to each other
+            referenceLine(heartbeatInterval, colors.interval, labels.heartbeatInterval, 'left'),
+            referenceLine(deadline, colors.deadline, labels.heartbeatDeadline, 'right'),
+        ] : [],
+        options: {
+            yaxis: gapAxis(gapAxisScale(Math.max(highestGap, deadline))),
+            noData: {text: hasData ? '' : labels.noData},
+            // A line of a single point draws nothing, e.g. of a nightly job in a day, so that point gets a marker
+            markers: {size: gaps.length === 1 ? LONE_GAP_MARKER_SIZE : 0},
+        },
+    };
+};
+
+/*
+ A dot on the zero line for every bucket with failures or missed heartbeats, red if it has a failure, its tooltip
+ telling how many of each there were. They are annotations instead of series, because ApexCharts misplaces the hover
+ markers and freezes the shared tooltip of the series that have no value at the hovered point, which the dots wouldn't
+ have at most of the points. A bucket starting before the displayed range has its dot at the start of the range, so
+ it's not cut in half by the edge of the chart.
+*/
+const buildHeartbeatSignalAnnotations = (rawData, rangeStart, rangeEnd, labels, colors) => {
+    const annotations = {xaxis: [], points: []};
+    const {timestamps, failures, missed} = rawData.series;
+    timestamps.forEach((timestamp, index) => {
+        const counts = [[labels.failures, failures[index]], [labels.missedHeartbeats, missed[index]]]
+            .filter(([, count]) => count > 0);
+        if (!counts.length) return;
+        const color = failures[index] > 0 ? colors.failure : colors.missed;
+        const title = counts.map(([label, count]) => `${label}: ${count}`).join(', ');
+        addChartPoint(annotations, Math.max(timestamp, rangeStart), color, title, null);
+    });
+    return annotations;
+};
+
+/*
+ How late the signals of a push monitor arrived: the longest time between a heartbeat or a failure and the signal
+ before it in each bucket of the period, against the lines of the heartbeat interval and the deadline, see
+ buildHeartbeatSignalAnnotations for the dots of the failures and the missed heartbeats. Only the buckets with a signal
+ are sent (see PushHeartbeatLogRepository), so the line connects the signals of e.g. a nightly job. The legend names
+ the dots too, in the colors that follow the one of the line.
+*/
+const heartbeatChartOptions = (chartLabels) => {
+    const options = baseAreaChartOptions(chartLabels.noData, null);
+    return {
+        ...options,
+        chart: {...options.chart, type: "line"},
+        colors: [themeColor("primary"), themeColor("red"), themeColor("orange")],
+        fill: {type: "solid", opacity: 1},
+        // A gap is only known when the signal ending it arrives, so the line holds its last value until then, and
+        // jumps there, instead of a slope suggesting a gap that grew bit by bit
+        stroke: {...options.stroke, curve: "stepline"},
+        markers: {size: 0},
+        tooltip: {
+            ...options.tooltip,
+            shared: true,
+            intersect: false,
+            custom: metricsChartTooltip([formatSeconds]),
+        },
+        yaxis: gapAxis({}),
+        legend: {
+            show: true,
+            showForSingleSeries: true,
+            customLegendItems: [chartLabels.longestGap, chartLabels.failures, chartLabels.missedHeartbeats],
+            onItemClick: {toggleDataSeries: false},
+        },
+    };
+};
+
+// A bucket without a gap (one with only missed heartbeats) is left out, so the line has no value missing
+const toHeartbeatChartData = (series, labels) => {
+    const line = chartSeries(labels.longestGap, 'line', series.timestamps, series.longestGaps);
+    return {series: [{...line, data: line.data.filter(point => point.y !== null)}]};
+};
+
+const pushMetricsBlock = (monitorId, isMonitorEnabled, uptimeCheckInterval, chartLabels, period) =>
+    metricsBlock({
+        monitorId,
+        isMonitorEnabled,
+        uptimeCheckInterval,
+        chartLabels,
+        period,
+        chartPath: 'push',
+        chartElementId: 'push-monitor-details-heartbeat-chart',
+        buildChartOptions: heartbeatChartOptions,
+        toChartData: toHeartbeatChartData,
+        buildLogAnnotations: buildHeartbeatSignalAnnotations,
+        buildExtraOptions: buildHeartbeatExtraOptions,
     });
 
 const hasNonNullValue = (obj) => Object.values(obj).some(value => value !== null);
@@ -1840,6 +2046,7 @@ const upsertPushMonitorForm = (monitor, errorMessages, categorySelectId, isNameL
         this.heartbeatInterval = source?.heartbeatInterval || 10;
         this.gracePeriod = source?.gracePeriod || 0;
         this.clientSecret = source?.clientSecret || createRandomSecret();
+        this.heartbeatHistoryEnabled = source?.heartbeatHistoryEnabled ?? false;
     },
 
     regenerateUniqueFields() {
@@ -1888,6 +2095,7 @@ const upsertPushMonitorForm = (monitor, errorMessages, categorySelectId, isNameL
             heartbeatInterval: this.heartbeatInterval,
             gracePeriod: this.gracePeriod,
             clientSecret: this.clientSecret,
+            heartbeatHistoryEnabled: this.heartbeatHistoryEnabled,
         };
     },
 });
@@ -3550,6 +3758,7 @@ if (typeof module !== 'undefined' && module.exports) {
         distinctSeriesColor,
         anchorPopupToModal,
         formatChartTimestamp,
+        formatSeconds,
         buildIncidentAnnotations,
         buildRestartAnnotations,
         metricsChartTooltip,
@@ -3588,6 +3797,7 @@ if (typeof module !== 'undefined' && module.exports) {
         appearanceSettings,
         // Alpine x-data component factories
         listQuery,
+        pushHeartbeatList,
         LIST_QUERY_CHANGE_EVENT,
         monitorListItem,
         statusPageListItem,
@@ -3613,6 +3823,8 @@ if (typeof module !== 'undefined' && module.exports) {
         tcpMetricsBlock,
         dnsMetricsBlock,
         dockerMetricsBlock,
+        pushMetricsBlock,
+        METRICS_AUTO_REFRESHED_EVENT,
         metricsRangePicker,
         fetchDockerContainers,
         initDockerHostSelect,

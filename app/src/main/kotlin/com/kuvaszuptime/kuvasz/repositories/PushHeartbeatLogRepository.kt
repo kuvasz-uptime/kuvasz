@@ -20,6 +20,7 @@ import org.jooq.Field
 import org.jooq.impl.DSL
 import org.jooq.impl.DSL.inline
 import org.jooq.impl.SQLDataType
+import java.math.BigDecimal
 import java.time.Duration
 import java.time.OffsetDateTime
 
@@ -95,9 +96,10 @@ class PushHeartbeatLogRepository(private val dslContext: DSLContext) {
     }
 
     /**
-     * Counts the heartbeats of a monitor per type in the buckets of the given [width] between [from] and [to], both
-     * inclusive, [to] can be open, the oldest first. The buckets are aligned to the epoch, so to whole hours, quarters,
-     * etc., and the ones without any heartbeat are left out.
+     * The signals of a monitor in the buckets of the given [width] between [from] and [to], both inclusive, [to] can be
+     * open, the oldest first, see [PushHeartbeatSeriesDto]. The buckets are aligned to the epoch, so to whole hours,
+     * quarters, etc. The gap of the first signal of the period is measured from the last one before it, if there is
+     * one. The missed heartbeats are left out of the gaps, as they aren't signals of the monitor.
      */
     fun fetchBuckets(
         monitorId: Long,
@@ -105,32 +107,58 @@ class PushHeartbeatLogRepository(private val dslContext: DSLContext) {
         to: OffsetDateTime?,
         width: Duration,
     ): PushHeartbeatSeriesDto {
+        val isMissed = PUSH_HEARTBEAT_LOG.TYPE.eq(PushHeartbeatType.MISSED)
+        val previousSignalAt = DSL.lag(PUSH_HEARTBEAT_LOG.CREATED_AT).over(
+            DSL.partitionBy(DSL.field(isMissed)).orderBy(PUSH_HEARTBEAT_LOG.CREATED_AT, PUSH_HEARTBEAT_LOG.ID)
+        )
+        val lastSignalBeforePeriod = DSL.field(
+            DSL.select(DSL.max(PUSH_HEARTBEAT_LOG.CREATED_AT))
+                .from(PUSH_HEARTBEAT_LOG)
+                .where(PUSH_HEARTBEAT_LOG.MONITOR_ID.eq(monitorId))
+                .and(isMissed.not())
+                .and(PUSH_HEARTBEAT_LOG.CREATED_AT.lessThan(from))
+        )
+        val signals = dslContext
+            .select(
+                PUSH_HEARTBEAT_LOG.CREATED_AT,
+                PUSH_HEARTBEAT_LOG.TYPE,
+                DSL.`when`(isMissed.not(), secondsBetween(previousSignalAt, PUSH_HEARTBEAT_LOG.CREATED_AT)).`as`(GAP),
+            )
+            .from(PUSH_HEARTBEAT_LOG)
+            .where(PUSH_HEARTBEAT_LOG.MONITOR_ID.eq(monitorId))
+            .and(PUSH_HEARTBEAT_LOG.CREATED_AT.greaterOrEqual(DSL.coalesce(lastSignalBeforePeriod, DSL.`val`(from))))
+            .and(to?.let { PUSH_HEARTBEAT_LOG.CREATED_AT.lessOrEqual(it) } ?: DSL.noCondition())
+            .asTable(SIGNALS)
+        val createdAt = checkNotNull(signals.field(PUSH_HEARTBEAT_LOG.CREATED_AT))
+        val type = checkNotNull(signals.field(PUSH_HEARTBEAT_LOG.TYPE))
         val bucketStart = DSL.field(
             "floor(extract(epoch from {0}) / {1})::bigint * {2}",
             SQLDataType.BIGINT,
-            PUSH_HEARTBEAT_LOG.CREATED_AT,
+            createdAt,
             inline(width.toSeconds()),
             inline(width.toMillis()),
         )
+        // Ordered outside of the grouping, so the database can hash the signals into buckets instead of sorting them
         val buckets = dslContext
             .select(
                 bucketStart.`as`(BUCKET_START),
-                countOf(PushHeartbeatType.HEARTBEAT).`as`(HEARTBEATS),
-                countOf(PushHeartbeatType.FAILURE).`as`(FAILURES),
-                countOf(PushHeartbeatType.MISSED).`as`(MISSED),
+                DSL.round(DSL.max(checkNotNull(signals.field(GAP, BigDecimal::class.java))))
+                    .cast(SQLDataType.BIGINT)
+                    .`as`(LONGEST_GAP),
+                DSL.count().filterWhere(type.eq(PushHeartbeatType.FAILURE)).`as`(FAILURES),
+                DSL.count().filterWhere(type.eq(PushHeartbeatType.MISSED)).`as`(MISSED),
             )
-            .from(PUSH_HEARTBEAT_LOG)
-            .where(logsCondition(monitorId, from, to, type = null))
+            .from(signals)
+            .where(isBetween(createdAt, from, to))
             .groupBy(bucketStart)
-            .asTable("buckets")
-        // Ordered outside of the grouping, so the database can hash the logs into buckets instead of sorting them
+            .asTable(BUCKETS)
         val rows = dslContext
             .selectFrom(buckets)
             .orderBy(checkNotNull(buckets.field(BUCKET_START)))
             .fetch()
         return PushHeartbeatSeriesDto(
             timestamps = rows.map { it.get(BUCKET_START, Long::class.java) },
-            heartbeats = rows.map { it.get(HEARTBEATS, Int::class.java) },
+            longestGaps = rows.map { it.get(LONGEST_GAP, Long::class.javaObjectType) },
             failures = rows.map { it.get(FAILURES, Int::class.java) },
             missed = rows.map { it.get(MISSED, Int::class.java) },
         )
@@ -155,7 +183,8 @@ class PushHeartbeatLogRepository(private val dslContext: DSLContext) {
         .and(isBetween(PUSH_HEARTBEAT_LOG.CREATED_AT, from, to))
         .and(type?.let { PUSH_HEARTBEAT_LOG.TYPE.eq(it) } ?: DSL.noCondition())
 
-    private fun countOf(type: PushHeartbeatType): Field<Int> = DSL.count().filterWhere(PUSH_HEARTBEAT_LOG.TYPE.eq(type))
+    private fun secondsBetween(start: Field<OffsetDateTime>, end: Field<OffsetDateTime>): Field<BigDecimal> =
+        DSL.field("extract(epoch from {0} - {1})", SQLDataType.NUMERIC, end, start)
 
     private fun PushHeartbeatSortField.toField(): Field<*> = when (this) {
         PushHeartbeatSortField.ID -> PUSH_HEARTBEAT_LOG.ID
@@ -164,8 +193,11 @@ class PushHeartbeatLogRepository(private val dslContext: DSLContext) {
     }
 
     private companion object {
+        const val SIGNALS = "signals"
+        const val GAP = "gap"
+        const val BUCKETS = "buckets"
         const val BUCKET_START = "bucket_start"
-        const val HEARTBEATS = "heartbeats"
+        const val LONGEST_GAP = "longest_gap"
         const val FAILURES = "failures"
         const val MISSED = "missed"
     }

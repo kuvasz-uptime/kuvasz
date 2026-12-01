@@ -134,6 +134,7 @@ data class PushMonitorSummarySchema(
     val uptimeError: String?,
     val category: String?,
     val ignoreConnectivityCheck: Boolean,
+    val heartbeatHistoryEnabled: Boolean,
 ) {
     companion object {
         fun fromDto(dto: PushMonitorDetailsDto) = PushMonitorSummarySchema(
@@ -150,6 +151,7 @@ data class PushMonitorSummarySchema(
             uptimeError = dto.uptimeError,
             category = dto.category,
             ignoreConnectivityCheck = dto.ignoreConnectivityCheck,
+            heartbeatHistoryEnabled = dto.heartbeatHistoryEnabled,
         )
     }
 }

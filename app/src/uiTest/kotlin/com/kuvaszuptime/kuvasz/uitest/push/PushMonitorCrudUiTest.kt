@@ -59,6 +59,23 @@ class PushMonitorCrudUiTest(private val pushMonitorRepository: PushMonitorReposi
             assertThat(list.emptyState).isVisible()
         }
 
+        "the heartbeat history is off by default, and turning it on survives the save and shows the history" {
+            val page = newPage()
+            val list = PushMonitorListPage(page)
+            list.navigate()
+
+            val name = "E2E Push Heartbeat History"
+            val modal = list.openCreateModal().setName(name)
+            assertThat(modal.heartbeatHistoryToggle).not().isChecked()
+            modal.enableHeartbeatHistory().save()
+            page.waitForURL("**/push-monitors/*")
+
+            pushMonitorRepository.findByName(name).shouldNotBeNull().heartbeatHistoryEnabled shouldBe true
+            val details = PushMonitorDetailsPage(page)
+            assertThat(details.heartbeatHistoryTitle).hasText(Messages.heartbeatHistory())
+            assertThat(details.openConfigureModal().heartbeatHistoryToggle).isChecked()
+        }
+
         "a push monitor can be cloned from the list, regenerating its client secret" {
             val page = newPage()
             val list = PushMonitorListPage(page)

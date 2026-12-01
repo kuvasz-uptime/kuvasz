@@ -176,13 +176,13 @@ private fun FlowContent.metricsRangePicker(end: String, labelIcon: Icon, rangeLa
  * auto-refresh toggle next to it. They go into rows of their own when they don't fit next to the title, the toggle
  * always does so on small screens.
  */
-private fun FlowContent.metricsSectionHeading() {
+private fun FlowContent.metricsSectionHeading(title: String) {
     div {
         classes(D_FLEX, FLEX_WRAP, ALIGN_ITEMS_CENTER, GAP_2, MT_5, MB_3)
         h2 {
             classes(MB_0, ME_AUTO)
             testId("metrics-block-title")
-            +Messages.metrics()
+            +title
         }
         div {
             classes(D_FLEX, FLEX_WRAP, ALIGN_ITEMS_CENTER, GAP_2)
@@ -218,7 +218,7 @@ private fun FlowContent.metricsSectionHeading() {
     }
 }
 
-internal fun FlowContent.metricsChartCard(chartElementId: String) {
+internal fun FlowContent.metricsChartCard(chartElementId: String, title: String = Messages.recentMeasurements()) {
     div {
         classes(ROW, ROW_CARDS, MB_3)
         div {
@@ -229,7 +229,7 @@ internal fun FlowContent.metricsChartCard(chartElementId: String) {
                     classes(CARD_HEADER)
                     h3 {
                         classes(CARD_TITLE)
-                        +Messages.recentMeasurements()
+                        +title
                     }
                 }
                 div {
@@ -246,14 +246,15 @@ internal fun FlowContent.metricsChartCard(chartElementId: String) {
 
 /**
  * The root of a metrics block: the Alpine.js component that polls the metrics (and the incidents) of the monitor in the
- * selected period, rendering the heading of the block and feeding every card and chart rendered by [content]. It's
- * the last [DEFAULT_METRICS_PERIOD] by default.
+ * selected period, rendering the heading of the block (with [title]) and feeding every card and chart rendered by
+ * [content]. It's the last [DEFAULT_METRICS_PERIOD] by default.
  */
 internal fun FlowContent.monitorMetricsBlock(
     typeUiConfig: MonitorTypeUiConfig,
     monitorId: Long,
     isMonitorEnabled: Boolean,
     uptimeCheckInterval: Int,
+    title: String = Messages.metrics(),
     content: FlowContent.() -> Unit,
 ) {
     div {
@@ -277,13 +278,18 @@ internal fun FlowContent.monitorMetricsBlock(
             |packetLossRange: "${Messages.chartLowestHighestOf(Messages.packetLossBlockTitle())}",
             |cpuUsageRange: "${Messages.chartLowestHighestOf(Messages.dockerCpuUsageBlockTitle())}",
             |memoryUsageRange: "${Messages.chartLowestHighestOf(Messages.dockerMemoryUsageBlockTitle())}",
+            |longestGap: "${Messages.chartLongestGap()}",
+            |heartbeatInterval: "${Messages.chartHeartbeatInterval()}",
+            |heartbeatDeadline: "${Messages.chartHeartbeatDeadline()}",
+            |failures: "${Messages.chartFailures()}",
+            |missedHeartbeats: "${Messages.chartMissedHeartbeats()}",
             |},
             |"$DEFAULT_METRICS_PERIOD"
             |)
             """.trimMargin()
         )
         xOn("monitor-disabled.window", "isAutoRefreshEnabled = false")
-        metricsSectionHeading()
+        metricsSectionHeading(title)
         div {
             classes(POSITION_RELATIVE)
             content()

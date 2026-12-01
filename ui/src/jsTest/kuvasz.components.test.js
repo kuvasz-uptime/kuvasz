@@ -19,6 +19,7 @@ const {
     loadMonitorOptions,
     addSearchHint,
     listQuery,
+    pushHeartbeatList,
     LIST_QUERY_CHANGE_EVENT,
     monitorListItem,
     statusPageListItem,
@@ -45,6 +46,8 @@ const {
     tcpMetricsBlock,
     dnsMetricsBlock,
     dockerMetricsBlock,
+    pushMetricsBlock,
+    METRICS_AUTO_REFRESHED_EVENT,
     buildIncidentAnnotations,
     buildRestartAnnotations,
     metricsChartTooltip,
@@ -55,6 +58,7 @@ const {
     metricsRangeDayLimits,
     metricsRangePicker,
     formatChartTimestamp,
+    formatSeconds,
     toDateTimeLocalValue,
     anchorPopupToModal,
     setTheme,
@@ -634,8 +638,13 @@ const CHART_LABELS = {
     packetLossRange: 'Packet loss (lowest–highest)',
     cpuUsageRange: 'CPU (lowest–highest)',
     memoryUsageRange: 'Memory (lowest–highest)',
+    longestGap: 'Time since the previous signal',
+    heartbeatInterval: 'Heartbeat interval',
+    heartbeatDeadline: 'Interval + grace period',
+    failures: 'Failures',
+    missedHeartbeats: 'Missed heartbeats',
 };
-const MARKER_COLORS = {started: 'red', resolved: 'green', restarted: 'yellow'};
+const MARKER_COLORS = {started: 'red', resolved: 'green', restarted: 'yellow', interval: 'teal', deadline: 'pink', failure: 'crimson', missed: 'amber'};
 const NOW = Date.parse('2024-01-01T02:00:00Z');
 const ONE_DAY_IN_MILLIS = 24 * 60 * 60 * 1000;
 // The latency series of a chart where every point is a single check, with no band around it
@@ -689,6 +698,194 @@ test('httpMetricsBlock.transformData draws the latency with a band from its lowe
     assert.deepEqual(result.series[0].data, [{x: first, y: 10}, {x: second, y: 20}]);
     assert.deepEqual(result.series[1].data, [{x: first, y: [5, 90]}, {x: second, y: [20, 20]}]);
     assert.deepEqual(result.annotations, {xaxis: [], points: []});
+});
+
+// A chart of a push monitor that has a heartbeat every minute, with a grace period of 30 seconds
+const aHeartbeatChart = (series, settings = {}) => ({
+    heartbeatInterval: 60,
+    gracePeriod: 30,
+    series,
+    incidents: [],
+    ...settings,
+});
+const [FIRST_BUCKET, SECOND_BUCKET] = [Date.parse('2024-01-01T00:00:00Z'), Date.parse('2024-01-01T01:00:00Z')];
+const HEARTBEAT_SERIES = {
+    timestamps: [FIRST_BUCKET, SECOND_BUCKET],
+    longestGaps: [62, null],
+    failures: [2, 0],
+    missed: [0, 1],
+};
+
+test('pushMetricsBlock.transformData draws the longest gaps as a line, leaving out the buckets without one', () => {
+    const block = metricsBlockAt(pushMetricsBlock, NOW);
+    const result = block.transformData({
+        ...aHeartbeatChart(HEARTBEAT_SERIES),
+        incidents: [{startedAt: SECOND_BUCKET, endedAt: null, details: 'Missed heartbeat'}],
+    });
+
+    assert.deepEqual(result.series.map(series => [series.name, series.type]), [['Time since the previous signal', 'line']]);
+    assert.deepEqual(result.series[0].data, [{x: FIRST_BUCKET, y: 62}]);
+    // The incidents of the monitor are marked on the chart, like on the other metrics charts
+    assert.deepEqual(result.annotations.xaxis.map(annotation => annotation.x), [SECOND_BUCKET]);
+});
+
+test('pushMetricsBlock.transformData marks the failures and the missed heartbeats with dots, telling how many', () => {
+    const block = metricsBlockAt(pushMetricsBlock, NOW);
+    const third = Date.parse('2024-01-01T01:30:00Z');
+    const result = block.transformData(aHeartbeatChart({
+        timestamps: [FIRST_BUCKET, SECOND_BUCKET, third],
+        longestGaps: [62, null, 60],
+        failures: [2, 1, 0],
+        missed: [0, 3, 0],
+    }));
+
+    // The incident markers come first, there are none here, and a bucket without either has no dot
+    const dots = result.annotations.points.map(point => [point.x, point.y, point.marker.fillColor, point.tooltip.text]);
+    assert.deepEqual(dots.map(([x, y, color]) => [x, y, color]), [
+        [FIRST_BUCKET, 0, 'crimson'],
+        [SECOND_BUCKET, 0, 'crimson'],
+    ]);
+    assert.match(dots[0][3], /<strong>Failures: 2<\/strong>/);
+    // A failure makes the dot red, both of them are told
+    assert.match(dots[1][3], /<strong>Failures: 1, Missed heartbeats: 3<\/strong>/);
+    // No vertical line, unlike the incident markers
+    assert.deepEqual(result.annotations.xaxis, []);
+});
+
+test('pushMetricsBlock.transformData puts the dot of a bucket that starts before the range at its start', () => {
+    const block = metricsBlockAt(pushMetricsBlock, NOW);
+    block.query = {from: '2024-01-01T00:20:00.000Z', to: '2024-01-01T01:40:00.000Z'};
+    const result = block.transformData(aHeartbeatChart({...HEARTBEAT_SERIES, failures: [0, 0], missed: [1, 1]}));
+
+    assert.deepEqual(result.annotations.points.map(point => [point.x, point.marker.fillColor]), [
+        [Date.parse('2024-01-01T00:20:00Z'), 'amber'],
+        [SECOND_BUCKET, 'amber'],
+    ]);
+});
+
+test('pushMetricsBlock.transformData draws the heartbeat interval and the deadline of the monitor\'s settings', () => {
+    const block = metricsBlockAt(pushMetricsBlock, NOW);
+    const result = block.transformData(aHeartbeatChart(HEARTBEAT_SERIES));
+
+    assert.deepEqual(
+        result.annotations.yaxis.map(line => [line.y, line.borderColor, line.label.text]),
+        [
+            [60, 'teal', 'Heartbeat interval: 1m'],
+            [90, 'pink', 'Interval + grace period: 1m 30s'],
+        ],
+    );
+    // Their labels are at the opposite ends of the lines, so they don't overlap when the lines are close
+    assert.deepEqual(
+        result.annotations.yaxis.map(line => [line.label.position, line.label.textAnchor]),
+        [['left', 'start'], ['right', 'end']],
+    );
+    // The deadline is above every gap, so the axis reaches above it, in whole steps
+    const {yaxis} = result.options;
+    assert.equal(yaxis.min, 0);
+    assert.equal(yaxis.max, 120);
+    assert.equal(yaxis.tickAmount, 4);
+    assert.equal(yaxis.labels.formatter(90), '1m 30s');
+});
+
+test('pushMetricsBlock.transformData fits the axis to a gap above the deadline, and draws no lines without data', () => {
+    const block = metricsBlockAt(pushMetricsBlock, NOW);
+    const late = block.transformData(aHeartbeatChart({...HEARTBEAT_SERIES, longestGaps: [62, 1500]}));
+    assert.equal(late.options.yaxis.max, 1800);
+    assert.equal(late.options.yaxis.tickAmount, 6);
+
+    const nightly = block.transformData(aHeartbeatChart(
+        {...HEARTBEAT_SERIES, longestGaps: [86400, 94200]},
+        {heartbeatInterval: 86400, gracePeriod: 3600},
+    ));
+    assert.equal(nightly.options.yaxis.max, 108000);
+    assert.equal(nightly.options.yaxis.labels.formatter(nightly.options.yaxis.max), '1d 6h');
+
+    const empty = block.transformData(aHeartbeatChart({timestamps: [], longestGaps: [], failures: [], missed: []}));
+    assert.deepEqual(empty.annotations.yaxis, []);
+    assert.deepEqual(empty.options.noData, {text: 'no data'});
+});
+
+test('pushMetricsBlock.transformData shows the dots of a period without any gap, instead of saying it has no data', () => {
+    const block = metricsBlockAt(pushMetricsBlock, NOW);
+    const result = block.transformData(aHeartbeatChart({...HEARTBEAT_SERIES, longestGaps: [null, null]}));
+
+    assert.deepEqual(result.series[0].data, []);
+    assert.equal(result.annotations.points.length, 2);
+    assert.deepEqual(result.options.noData, {text: ''});
+});
+
+test('pushMetricsBlock.transformData marks the point of a line that has only one, which would draw nothing otherwise', () => {
+    const block = metricsBlockAt(pushMetricsBlock, NOW);
+    const lone = block.transformData(aHeartbeatChart(HEARTBEAT_SERIES));
+    assert.deepEqual(lone.series[0].data, [{x: FIRST_BUCKET, y: 62}]);
+    assert.deepEqual(lone.options.markers, {size: 4});
+
+    // A line of more points hides them again
+    const line = block.transformData(aHeartbeatChart({...HEARTBEAT_SERIES, longestGaps: [62, 58]}));
+    assert.deepEqual(line.options.markers, {size: 0});
+});
+
+test('pushMetricsBlock moves the lines of the interval and the deadline, when the settings of the monitor change', async (t) => {
+    stubThemeColors(t, {});
+    const charts = stubChartEnvironment(t);
+    const responses = [
+        aHeartbeatChart(HEARTBEAT_SERIES),
+        aHeartbeatChart(HEARTBEAT_SERIES, {heartbeatInterval: 300, gracePeriod: 60}),
+    ];
+    stubFetch(t, async () => jsonResponse(responses.shift()));
+
+    const block = pushMetricsBlock(1, true, 30, CHART_LABELS, 'PT24H');
+    block.$watch = () => {};
+    // The first response is fetched by the start of the block, the second one by a refresh
+    block.init();
+    await block.pollEndpoint();
+    const [chart] = charts;
+
+    const linesOf = (update) => update.annotations.yaxis.map(line => line.y);
+    assert.deepEqual(chart.updates.map(linesOf), [[60, 90], [300, 360]]);
+    assert.deepEqual(chart.updates.map(update => update.yaxis.max), [120, 480]);
+});
+
+test('pushMetricsBlock draws a line, with a legend in the colors of the line and the dots', (t) => {
+    stubThemeColors(t, {'--tblr-primary': '#066fd1', '--tblr-red': '#d63939', '--tblr-orange': '#f76707'});
+    const charts = stubChartEnvironment(t);
+    stubFetch(t, () => new Promise(() => {}));
+
+    const block = pushMetricsBlock(1, true, 30, CHART_LABELS, 'PT24H');
+    block.$watch = () => {};
+    block.init();
+    const [chart] = charts;
+
+    assert.equal(chart.options.chart.type, 'line');
+    assert.deepEqual(chart.options.colors, ['#066fd1', '#d63939', '#f76707']);
+    assert.equal(chart.options.markers.size, 0);
+    assert.equal(chart.options.stroke.curve, 'stepline');
+    // The dots are annotations, still named by the legend, which has nothing to toggle for them
+    assert.deepEqual(
+        chart.options.legend.customLegendItems,
+        ['Time since the previous signal', 'Failures', 'Missed heartbeats'],
+    );
+    assert.equal(chart.options.legend.onItemClick.toggleDataSeries, false);
+    assert.equal(chart.options.yaxis.min, 0);
+    assert.equal(chart.options.yaxis.labels.formatter(3600), '1h');
+});
+
+test('formatSeconds shows a duration in its largest unit and the one after it', () => {
+    const cases = [
+        [null, '-'],
+        [0, '0s'],
+        [45, '45s'],
+        [60, '1m'],
+        [90.4, '1m 30s'],
+        [3600, '1h'],
+        [3661, '1h 1m'],
+        [86400, '1d'],
+        [93600, '1d 2h'],
+        [86405, '1d'],
+    ];
+    for (const [seconds, expected] of cases) {
+        assert.equal(formatSeconds(seconds), expected, `${seconds}`);
+    }
 });
 
 test('icmpMetricsBlock.transformData merges latency and packet loss, and their bands, into a single chart', () => {
@@ -1143,6 +1340,7 @@ test('the metrics blocks fetch the chart of the selected period, or of the custo
         [tcpMetricsBlock, 'tcp'],
         [dnsMetricsBlock, 'dns'],
         [dockerMetricsBlock, 'docker'],
+        [pushMetricsBlock, 'push'],
     ];
     for (const [factory, chartPath] of cases) {
         const block = factory(42, true, 60, CHART_LABELS, 'PT24H');
@@ -1163,6 +1361,24 @@ const tooltipOf = (series, dataPointIndex, collapsedSeriesIndices = []) => metri
 )({
     dataPointIndex,
     w: {config: {series}, globals: {collapsedSeriesIndices, colors: series.map(() => 'blue')}},
+});
+
+test('the tooltip of a push monitor chart shows the gap as a duration', (t) => {
+    stubThemeColors(t, {});
+    const charts = stubChartEnvironment(t);
+    stubFetch(t, () => new Promise(() => {}));
+    const block = pushMetricsBlock(1, true, 30, CHART_LABELS, 'PT24H');
+    block.$watch = () => {};
+    block.markerColors = MARKER_COLORS;
+    block.init();
+    const {series} = block.transformData(aHeartbeatChart(HEARTBEAT_SERIES));
+
+    const tooltip = charts[0].options.tooltip.custom({
+        dataPointIndex: 0,
+        w: {config: {series}, globals: {collapsedSeriesIndices: [], colors: series.map(() => 'blue')}},
+    });
+
+    assert.deepEqual(tooltipTextOf(tooltip).slice(1), ['Time since the previous signal: ', '1m 2s']);
 });
 
 test('metricsChartTooltip shows a value for a series, and the lowest and the highest reading for a band', () => {
@@ -1210,23 +1426,49 @@ test('the auto-refresh skips a custom range that is over, and refreshes the othe
     t.mock.timers.enable({apis: ['setInterval']});
     const block = metricsBlockAt(tcpMetricsBlock, NOW);
     let polls = 0;
+    const dispatched = [];
     block.pollEndpoint = () => {
         polls++;
     };
+    block.$dispatch = (eventName) => dispatched.push(eventName);
     block.startPolling();
     assert.equal(polls, 1);
+    // The first load is not a refresh
+    assert.deepEqual(dispatched, []);
 
     t.mock.timers.tick(block.pollInterval);
     assert.equal(polls, 2);
+    assert.deepEqual(dispatched, [METRICS_AUTO_REFRESHED_EVENT]);
 
     block.query = {from: '2023-12-01T00:00:00.000Z', to: '2023-12-02T00:00:00.000Z'};
     t.mock.timers.tick(block.pollInterval);
     assert.equal(polls, 2);
+    assert.deepEqual(dispatched, [METRICS_AUTO_REFRESHED_EVENT]);
 
     // A range that is not over yet is refreshed
     block.query = {from: '2023-12-01T00:00:00.000Z', to: '2024-01-01T03:00:00.000Z'};
     t.mock.timers.tick(block.pollInterval);
     assert.equal(polls, 3);
+    assert.deepEqual(dispatched, [METRICS_AUTO_REFRESHED_EVENT, METRICS_AUTO_REFRESHED_EVENT]);
+    block.stopPolling();
+});
+
+test('turning the auto-refresh back on refreshes the chart at once, and lets the rest of the block follow it', (t) => {
+    t.mock.timers.enable({apis: ['setInterval']});
+    const block = metricsBlockAt(tcpMetricsBlock, NOW);
+    let polls = 0;
+    const dispatched = [];
+    block.pollEndpoint = () => {
+        polls++;
+    };
+    block.$dispatch = (eventName) => dispatched.push(eventName);
+    block.resumePolling();
+    assert.equal(polls, 1);
+    assert.deepEqual(dispatched, [METRICS_AUTO_REFRESHED_EVENT]);
+
+    t.mock.timers.tick(block.pollInterval);
+    assert.equal(polls, 2);
+    assert.deepEqual(dispatched, [METRICS_AUTO_REFRESHED_EVENT, METRICS_AUTO_REFRESHED_EVENT]);
     block.stopPolling();
 });
 
@@ -2094,6 +2336,7 @@ test('Push populateFrom copies a source and falls back to defaults', () => {
     form.populateFrom({
         name: 'Src', heartbeatInterval: 30, gracePeriod: 5,
         failureCountThreshold: 3, clientSecret: 'secret-value', integrations: ['slack'],
+        heartbeatHistoryEnabled: true,
     });
     assert.equal(form.name, 'Src');
     assert.equal(form.heartbeatInterval, 30);
@@ -2101,6 +2344,10 @@ test('Push populateFrom copies a source and falls back to defaults', () => {
     assert.equal(form.failureCountThreshold, 3);
     assert.equal(form.clientSecret, 'secret-value');
     assert.deepEqual(form.integrations, ['slack']);
+    assert.equal(form.heartbeatHistoryEnabled, true);
+    assert.deepEqual(form.typeRequestBody(), {
+        heartbeatInterval: 30, gracePeriod: 5, clientSecret: 'secret-value', heartbeatHistoryEnabled: true,
+    });
 
     // A null source resets to the create-mode defaults; the client secret gets a fresh value
     form.populateFrom(null);
@@ -2111,6 +2358,7 @@ test('Push populateFrom copies a source and falls back to defaults', () => {
     assert.deepEqual(form.integrations, []);
     assert.equal(typeof form.clientSecret, 'string');
     assert.ok(form.clientSecret.length >= 36);
+    assert.equal(form.heartbeatHistoryEnabled, false);
 });
 
 test('ICMP populateFrom copies a source and falls back to defaults', () => {
@@ -4130,4 +4378,57 @@ test('listQuery takes the page shown by the list, which is the last one when the
     component.syncFromList({querySelector: () => null});
     assert.equal(component.navigation.page, '5');
     assert.deepEqual(reloads, []);
+});
+
+// A pushHeartbeatList the way Alpine.js sets it up, nested into a metrics block: the watchers of its filters and of the
+// query of the block are called explicitly, as there is no Alpine.js to call them on a change
+const createPushHeartbeatList = (t, filters) => {
+    const component = pushHeartbeatList({
+        filters,
+        emptyFilters: {period: null, from: null, to: null, type: null},
+        navigation: {page: '3', size: null, sortedBy: null, sortOrder: null},
+    });
+    const watchers = {};
+    component.$watch = (property, callback) => watchers[property] = callback;
+    component.$refs = {list: {id: 'the-heartbeats'}};
+    const reloads = [];
+    const originalHtmx = globalThis.htmx;
+    globalThis.htmx = {trigger: (element, eventName) => reloads.push({element: element.id, eventName})};
+    t.after(() => { globalThis.htmx = originalHtmx; });
+    component.init();
+    return {component, reloads, watchers};
+};
+
+test('pushHeartbeatList shows the period, or the range, of the chart it belongs to, keeping its type', (t) => {
+    const {component, watchers} = createPushHeartbeatList(
+        t,
+        {period: null, from: null, to: null, type: 'FAILURE'},
+    );
+
+    watchers.query({from: '2024-01-01T00:00:00.000Z', to: '2024-01-02T00:00:00.000Z'});
+    assert.deepEqual(component.filters, {
+        period: null,
+        from: '2024-01-01T00:00:00.000Z',
+        to: '2024-01-02T00:00:00.000Z',
+        type: 'FAILURE',
+    });
+    assert.equal(
+        requestPathOf(component, '/push-monitors/fragments/heartbeats/1'),
+        '/push-monitors/fragments/heartbeats/1?from=2024-01-01T00%3A00%3A00.000Z&to=2024-01-02T00%3A00%3A00.000Z' +
+        '&type=FAILURE&page=3',
+    );
+
+    watchers.query({period: 'PT1H'});
+    assert.deepEqual(component.filters, {period: 'PT1H', from: null, to: null, type: 'FAILURE'});
+});
+
+test('pushHeartbeatList starts over from the first page, when the period of the chart changes', (t) => {
+    const {component, reloads, watchers} = createPushHeartbeatList(t, {period: null, from: null, to: null, type: null});
+
+    watchers.query({period: 'P7D'});
+    // The new filters are what Alpine.js calls the watcher of the filters on
+    watchers.filters();
+
+    assert.equal(component.navigation.page, null);
+    assert.deepEqual(reloads, [{element: 'the-heartbeats', eventName: LIST_QUERY_CHANGE_EVENT}]);
 });

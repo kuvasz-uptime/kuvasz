@@ -4,6 +4,7 @@ import com.kuvaszuptime.kuvasz.DatabaseBehaviorSpec
 import com.kuvaszuptime.kuvasz.jooq.Tables.DNS_METRICS_LOG
 import com.kuvaszuptime.kuvasz.jooq.Tables.DOCKER_METRICS_LOG
 import com.kuvaszuptime.kuvasz.jooq.Tables.ICMP_METRICS_LOG
+import com.kuvaszuptime.kuvasz.jooq.Tables.PUSH_MONITOR
 import com.kuvaszuptime.kuvasz.jooq.Tables.TCP_METRICS_LOG
 import com.kuvaszuptime.kuvasz.jooq.enums.PushHeartbeatType
 import com.kuvaszuptime.kuvasz.jooq.enums.UptimeStatus
@@ -24,6 +25,7 @@ import com.kuvaszuptime.kuvasz.mocks.createPushUptimeEventRecord
 import com.kuvaszuptime.kuvasz.mocks.createTcpMonitor
 import com.kuvaszuptime.kuvasz.models.dto.monitor.chart.ChartIncidentDto
 import com.kuvaszuptime.kuvasz.models.dto.monitor.chart.DockerRestartPointDto
+import com.kuvaszuptime.kuvasz.models.dto.monitor.chart.PushHeartbeatSeriesDto
 import com.kuvaszuptime.kuvasz.repositories.DnsMonitorRepository
 import com.kuvaszuptime.kuvasz.repositories.DockerMonitorRepository
 import com.kuvaszuptime.kuvasz.repositories.HttpLatencyLogRepository
@@ -51,6 +53,10 @@ import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
 
 private const val CHARTS_PATH = "/api/internal/monitor-charts"
+private const val HEARTBEAT_INTERVAL_SECONDS = 600L
+private const val GRACE_PERIOD_SECONDS = 120L
+private const val CHANGED_HEARTBEAT_INTERVAL_SECONDS = 3600L
+private const val CHANGED_GRACE_PERIOD_SECONDS = 300L
 private const val OTHER_ZONE_OFFSET_HOURS = 5
 
 @MicronautTest
@@ -70,10 +76,22 @@ class InternalMonitorChartControllerTest(
         given("the chart of a push monitor") {
 
             `when`("the monitor has a heartbeat history, and the period is long, so it's grouped into buckets") {
-                val monitor = createPushMonitor(pushMonitorRepository, heartbeatHistoryEnabled = true)
+                val monitor = createPushMonitor(
+                    pushMonitorRepository,
+                    heartbeatInterval = HEARTBEAT_INTERVAL_SECONDS,
+                    gracePeriod = GRACE_PERIOD_SECONDS,
+                    heartbeatHistoryEnabled = true,
+                )
                 val otherMonitor = createPushMonitor(pushMonitorRepository, heartbeatHistoryEnabled = true)
                 val hour = now.truncatedTo(ChronoUnit.HOURS).minusHours(5)
-                createPushHeartbeatLogRecord(dslContext, monitor.id, createdAt = hour.minusDays(40))
+                val beforeThePeriod = hour.minusDays(40)
+                createPushHeartbeatLogRecord(dslContext, monitor.id, createdAt = beforeThePeriod)
+                createPushHeartbeatLogRecord(
+                    dslContext,
+                    monitor.id,
+                    type = PushHeartbeatType.MISSED,
+                    createdAt = hour.minusDays(35),
+                )
                 createPushHeartbeatLogRecord(dslContext, monitor.id, createdAt = hour.plusMinutes(10))
                 createPushHeartbeatLogRecord(
                     dslContext,
@@ -82,14 +100,15 @@ class InternalMonitorChartControllerTest(
                     error = "pg_dump failed",
                     createdAt = hour.plusMinutes(20),
                 )
-                createPushHeartbeatLogRecord(dslContext, monitor.id, createdAt = hour.plusMinutes(30))
+                createPushHeartbeatLogRecord(dslContext, monitor.id, createdAt = hour.plusMinutes(25))
                 createPushHeartbeatLogRecord(
                     dslContext,
                     monitor.id,
                     type = PushHeartbeatType.MISSED,
                     createdAt = hour.plusHours(1).plusMinutes(10),
                 )
-                createPushHeartbeatLogRecord(dslContext, otherMonitor.id, createdAt = hour.plusMinutes(10))
+                createPushHeartbeatLogRecord(dslContext, monitor.id, createdAt = hour.plusHours(2).plusMinutes(5))
+                createPushHeartbeatLogRecord(dslContext, otherMonitor.id, createdAt = hour.plusMinutes(5))
                 createPushUptimeEventRecord(
                     dslContext,
                     monitorId = monitor.id,
@@ -101,11 +120,27 @@ class InternalMonitorChartControllerTest(
 
                 val chart = client.getPushMonitorChart(monitor.id, Duration.ofDays(30), from = null, to = null)
 
-                then("a bucket is an hour, starting at the start of the hour, with the number of every type in it") {
-                    chart.series.timestamps shouldBe listOf(hour, hour.plusHours(1)).map { it.toEpochMillis() }
-                    chart.series.heartbeats shouldBe listOf(2, 0)
-                    chart.series.failures shouldBe listOf(1, 0)
-                    chart.series.missed shouldBe listOf(0, 1)
+                then("only the buckets with a signal are there, an hour each, starting at the start of the hour") {
+                    chart.series.timestamps shouldBe
+                        listOf(hour, hour.plusHours(1), hour.plusHours(2)).map { it.toEpochMillis() }
+                }
+
+                then("a bucket has its longest gap between two signals, its failures and its missed heartbeats") {
+                    // The first signal of the period is measured from the last one before it, missed ones left out
+                    chart.series.bucketAt(hour) shouldBe HeartbeatBucket(
+                        longestGap = Duration.between(beforeThePeriod, hour.plusMinutes(10)).seconds,
+                        failures = 1,
+                        missed = 0,
+                    )
+                    chart.series.bucketAt(hour.plusHours(1)) shouldBe
+                        HeartbeatBucket(longestGap = null, failures = 0, missed = 1)
+                    chart.series.bucketAt(hour.plusHours(2)) shouldBe
+                        HeartbeatBucket(longestGap = Duration.ofMinutes(100).seconds, failures = 0, missed = 0)
+                }
+
+                then("the settings of the monitor are returned, to compare the gaps with") {
+                    chart.heartbeatInterval shouldBe HEARTBEAT_INTERVAL_SECONDS
+                    chart.gracePeriod shouldBe GRACE_PERIOD_SECONDS
                 }
 
                 then("the incidents of the period are returned too") {
@@ -118,29 +153,78 @@ class InternalMonitorChartControllerTest(
                     )
                 }
 
-                then("a range returns only the buckets in it") {
+                then("a range returns only the buckets in it, measuring its first gap from before it") {
+                    // The range is short, so its buckets are only a few seconds long, each signal is in its own
                     val ranged = client.getPushMonitorChart(
                         monitor.id,
                         period = null,
-                        from = hour.plusHours(1),
-                        to = hour.plusHours(2),
+                        from = hour.plusMinutes(22),
+                        to = hour.plusHours(1).plusMinutes(30),
                     )
 
-                    ranged.series.missed shouldBe listOf(1)
-                    ranged.series.heartbeats shouldBe listOf(0)
+                    ranged.series.timestamps shouldBe
+                        listOf(hour.plusMinutes(25), hour.plusHours(1).plusMinutes(10)).map { it.toEpochMillis() }
+                    ranged.series.bucketAt(hour.plusMinutes(25)) shouldBe
+                        HeartbeatBucket(longestGap = Duration.ofMinutes(5).seconds, failures = 0, missed = 0)
+                    ranged.series.bucketAt(hour.plusHours(1).plusMinutes(10)) shouldBe
+                        HeartbeatBucket(longestGap = null, failures = 0, missed = 1)
+                }
+            }
+
+            `when`("the settings of the monitor change") {
+                val monitor = createPushMonitor(
+                    pushMonitorRepository,
+                    heartbeatInterval = HEARTBEAT_INTERVAL_SECONDS,
+                    gracePeriod = GRACE_PERIOD_SECONDS,
+                    heartbeatHistoryEnabled = true,
+                )
+                createPushHeartbeatLogRecord(dslContext, monitor.id, createdAt = hoursAgo(1))
+                val before = client.getPushMonitorChart(monitor.id, Duration.ofDays(1), from = null, to = null)
+                dslContext.update(PUSH_MONITOR)
+                    .set(PUSH_MONITOR.HEARTBEAT_INTERVAL, CHANGED_HEARTBEAT_INTERVAL_SECONDS)
+                    .set(PUSH_MONITOR.GRACE_PERIOD, CHANGED_GRACE_PERIOD_SECONDS)
+                    .where(PUSH_MONITOR.ID.eq(monitor.id))
+                    .execute()
+
+                then("the next chart has the new ones") {
+                    val after = client.getPushMonitorChart(monitor.id, Duration.ofDays(1), from = null, to = null)
+
+                    before.heartbeatInterval shouldBe HEARTBEAT_INTERVAL_SECONDS
+                    after.heartbeatInterval shouldBe CHANGED_HEARTBEAT_INTERVAL_SECONDS
+                    after.gracePeriod shouldBe CHANGED_GRACE_PERIOD_SECONDS
+                }
+            }
+
+            `when`("the monitor has a heartbeat history, but nothing in the period") {
+                val monitor = createPushMonitor(pushMonitorRepository, heartbeatHistoryEnabled = true)
+                createPushHeartbeatLogRecord(dslContext, monitor.id, createdAt = hoursAgo(5))
+
+                then("there are no buckets at all, so the chart can tell it has no data") {
+                    val chart = client.getPushMonitorChart(monitor.id, Duration.ofHours(1), from = null, to = null)
+
+                    chart.series shouldBe PushHeartbeatSeriesDto.empty()
                 }
             }
 
             `when`("the heartbeat history of the monitor is turned off") {
-                val monitor = createPushMonitor(pushMonitorRepository)
+                val monitor = createPushMonitor(pushMonitorRepository, gracePeriod = GRACE_PERIOD_SECONDS)
                 createPushHeartbeatLogRecord(dslContext, monitor.id)
+                createPushUptimeEventRecord(
+                    dslContext,
+                    monitorId = monitor.id,
+                    status = UptimeStatus.DOWN,
+                    startedAt = hoursAgo(1),
+                    endedAt = null,
+                    error = "Missed heartbeat",
+                )
 
-                then("the chart is empty") {
-                    val chart = client.getPushMonitorChart(monitor.id, Duration.ofHours(1), from = null, to = null)
+                then("the chart is empty, only the settings of the monitor are there") {
+                    val chart = client.getPushMonitorChart(monitor.id, Duration.ofHours(2), from = null, to = null)
 
-                    chart.series.timestamps.shouldBeEmpty()
-                    chart.series.heartbeats.shouldBeEmpty()
+                    chart.series shouldBe PushHeartbeatSeriesDto.empty()
                     chart.incidents.shouldBeEmpty()
+                    chart.heartbeatInterval shouldBe monitor.heartbeatInterval
+                    chart.gracePeriod shouldBe GRACE_PERIOD_SECONDS
                 }
             }
 
@@ -463,6 +547,13 @@ class InternalMonitorChartControllerTest(
     private fun hoursAgo(hours: Long): OffsetDateTime = now.minusHours(hours)
 
     private fun OffsetDateTime.toEpochMillis(): Long = toInstant().toEpochMilli()
+
+    private data class HeartbeatBucket(val longestGap: Long?, val failures: Int, val missed: Int)
+
+    private fun PushHeartbeatSeriesDto.bucketAt(bucketStart: OffsetDateTime): HeartbeatBucket {
+        val index = timestamps.indexOf(bucketStart.toEpochMillis())
+        return HeartbeatBucket(longestGaps[index], failures[index], missed[index])
+    }
 
     private fun insertTcpLog(monitorId: Long, createdAt: OffsetDateTime, latencyMs: Int?) {
         dslContext.insertInto(TCP_METRICS_LOG)

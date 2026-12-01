@@ -66,7 +66,11 @@ class PushMonitorToolsTest(
             }
 
             `when`("list-push-monitors is called with monitors in the DB") {
-                val monitor = createPushMonitor(pushMonitorRepository, displayName = "Listed label")
+                val monitor = createPushMonitor(
+                    pushMonitorRepository,
+                    displayName = "Listed label",
+                    heartbeatHistoryEnabled = true,
+                )
                 val response = callToolWithMcpClient(LIST_PUSH_MONITORS)
 
                 then("it should return the list in both structured and text content") {
@@ -76,6 +80,7 @@ class PushMonitorToolsTest(
                     monitorList.monitors.forOne { listed ->
                         listed.name shouldBe monitor.name
                         listed.displayName shouldBe "Listed label"
+                        listed.heartbeatHistoryEnabled shouldBe true
                     }
 
                     response.contentAs<PushMonitorListSchema>() shouldBe monitorList

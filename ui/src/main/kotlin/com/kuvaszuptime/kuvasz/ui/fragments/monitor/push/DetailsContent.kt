@@ -10,4 +10,8 @@ internal fun FlowContent.pushMonitorDetailsContent(monitor: PushMonitorDetailsDt
         typeUiConfig = MonitorTypeUiConfig.PUSH,
         monitor = monitor,
         uptimeSummary = { detailsPushUptimeSummary(monitor, stats) },
-    )
+    ) {
+        if (monitor.heartbeatHistoryEnabled) {
+            pushHeartbeatHistoryBlock(monitor)
+        }
+    }

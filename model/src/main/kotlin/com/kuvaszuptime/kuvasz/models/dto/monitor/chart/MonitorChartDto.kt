@@ -42,30 +42,34 @@ data class LatencySeriesDto(
 }
 
 /**
- * The heartbeats of a push monitor, counted per type in buckets. Unlike the other charts, the timestamp of a bucket is
- * its start, so that the columns of the types line up, and a bucket without any heartbeat is left out.
+ * How late the signals of a push monitor arrived, see [PushHeartbeatSeriesDto], with the [heartbeatInterval] and the
+ * [gracePeriod] of the monitor in seconds, as they are set now, to compare the gaps between the signals with.
  */
 @Introspected
 data class PushHeartbeatChartDto(
+    val heartbeatInterval: Long,
+    val gracePeriod: Long,
     val series: PushHeartbeatSeriesDto,
     val incidents: List<ChartIncidentDto>,
-) {
-    companion object {
-        fun empty() = PushHeartbeatChartDto(series = PushHeartbeatSeriesDto.empty(), incidents = emptyList())
-    }
-}
+)
 
+/**
+ * The signals of a push monitor in buckets: the longest time in seconds between a heartbeat or a failure and the signal
+ * before it, which is null if the bucket only has missed heartbeats, and the number of the failures and the missed
+ * heartbeats. Unlike the other charts, the timestamp of a bucket is its start, and only the buckets with a heartbeat, a
+ * failure, or a missed heartbeat in them are there.
+ */
 @Introspected
 data class PushHeartbeatSeriesDto(
     val timestamps: List<Long>,
-    val heartbeats: List<Int>,
+    val longestGaps: List<Long?>,
     val failures: List<Int>,
     val missed: List<Int>,
 ) {
     companion object {
         fun empty() = PushHeartbeatSeriesDto(
             timestamps = emptyList(),
-            heartbeats = emptyList(),
+            longestGaps = emptyList(),
             failures = emptyList(),
             missed = emptyList(),
         )

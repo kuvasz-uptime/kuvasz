@@ -667,7 +667,7 @@ The number of days to keep the finished events in the database. After this time,
     LATENCY_DATA_RETENTION_DAYS=7
     ```
 
-The number of days to keep the latency data in the database. After this time, **latency data will be cleaned up** to spare space in the database. The **minimum is 1 day**.
+The number of days to keep the latency and other metrics related data in the database. After this time, **latency & metrics data will be cleaned up** to spare space in the database. The **minimum is 1 day**.
 
 The same setting decides how long the [**heartbeat history**](../management/push-monitors.md#heartbeat-history) of the push monitors is kept.
 

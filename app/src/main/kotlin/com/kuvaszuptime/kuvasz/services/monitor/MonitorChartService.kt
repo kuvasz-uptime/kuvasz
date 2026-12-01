@@ -9,6 +9,7 @@ import com.kuvaszuptime.kuvasz.models.dto.monitor.chart.DockerChartDto
 import com.kuvaszuptime.kuvasz.models.dto.monitor.chart.IcmpChartDto
 import com.kuvaszuptime.kuvasz.models.dto.monitor.chart.LatencyChartDto
 import com.kuvaszuptime.kuvasz.models.dto.monitor.chart.PushHeartbeatChartDto
+import com.kuvaszuptime.kuvasz.models.dto.monitor.chart.PushHeartbeatSeriesDto
 import com.kuvaszuptime.kuvasz.repositories.IncidentRepository
 import com.kuvaszuptime.kuvasz.repositories.toStatsDto
 import com.kuvaszuptime.kuvasz.services.check.dns.DnsMonitorTypeSupport
@@ -57,14 +58,18 @@ class MonitorChartService(
     private fun pushChart(monitorId: Long, chartPeriod: ChartPeriod): PushHeartbeatChartDto {
         val (from, to, bucketWidth) = chartPeriod
         val monitor = push.repository.findById(monitorId, null) ?: throw MonitorNotFoundException(monitorId)
-        return if (!monitor.heartbeatHistoryEnabled) {
-            PushHeartbeatChartDto.empty()
-        } else {
-            PushHeartbeatChartDto(
-                series = push.heartbeatLogRepository.fetchBuckets(monitorId, from, to, bucketWidth),
-                incidents = incidentsOf(IncidentType.PUSH, monitorId, from, to),
-            )
-        }
+        val hasHistory = monitor.heartbeatHistoryEnabled
+        // The settings are the current ones on every refresh, so the chart follows their changes
+        return PushHeartbeatChartDto(
+            heartbeatInterval = monitor.heartbeatInterval,
+            gracePeriod = monitor.gracePeriod,
+            series = if (hasHistory) {
+                push.heartbeatLogRepository.fetchBuckets(monitorId, from, to, bucketWidth)
+            } else {
+                PushHeartbeatSeriesDto.empty()
+            },
+            incidents = if (hasHistory) incidentsOf(IncidentType.PUSH, monitorId, from, to) else emptyList(),
+        )
     }
 
     private fun icmpChart(monitorId: Long, chartPeriod: ChartPeriod): IcmpChartDto {
