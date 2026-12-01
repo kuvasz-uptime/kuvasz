@@ -5,11 +5,13 @@ import com.kuvaszuptime.kuvasz.jooq.enums.DnsResponseCode
 import com.kuvaszuptime.kuvasz.jooq.enums.DnsTransport
 import com.kuvaszuptime.kuvasz.jooq.enums.HttpMethod
 import com.kuvaszuptime.kuvasz.jooq.tables.PendingFailure.PENDING_FAILURE
+import com.kuvaszuptime.kuvasz.jooq.tables.PushHeartbeatLog.PUSH_HEARTBEAT_LOG
 import com.kuvaszuptime.kuvasz.mocks.createDnsMonitor
 import com.kuvaszuptime.kuvasz.mocks.createDockerMonitor
 import com.kuvaszuptime.kuvasz.mocks.createHttpMonitor
 import com.kuvaszuptime.kuvasz.mocks.createIcmpMonitor
 import com.kuvaszuptime.kuvasz.mocks.createPendingFailure
+import com.kuvaszuptime.kuvasz.mocks.createPushHeartbeatLogRecord
 import com.kuvaszuptime.kuvasz.mocks.createPushMonitor
 import com.kuvaszuptime.kuvasz.mocks.createTcpMonitor
 import com.kuvaszuptime.kuvasz.models.MonitorType
@@ -850,6 +852,33 @@ class MonitorImporterTest(
                 }
             }
 
+            `when`("an import turns the heartbeat history of push monitors off, or leaves it on") {
+                monitorImporter.importPushMonitorConfigs(
+                    listOf(
+                        pushAdapter("push-history-off", heartbeatHistoryEnabled = true),
+                        pushAdapter("push-history-kept", heartbeatHistoryEnabled = true),
+                    ),
+                    dryRun = false,
+                )
+                val turnedOff = pushMonitorRepository.findByName("push-history-off").shouldNotBeNull()
+                val kept = pushMonitorRepository.findByName("push-history-kept").shouldNotBeNull()
+                createPushHeartbeatLogRecord(dslContext, turnedOff.id)
+                createPushHeartbeatLogRecord(dslContext, kept.id)
+
+                monitorImporter.importPushMonitorConfigs(
+                    listOf(
+                        pushAdapter("push-history-off", heartbeatHistoryEnabled = false),
+                        pushAdapter("push-history-kept", heartbeatHistoryEnabled = true),
+                    ),
+                    dryRun = false,
+                )
+
+                then("only the history that is turned off is deleted") {
+                    dslContext.fetchCount(PUSH_HEARTBEAT_LOG, PUSH_HEARTBEAT_LOG.MONITOR_ID.eq(turnedOff.id)) shouldBe 0
+                    dslContext.fetchCount(PUSH_HEARTBEAT_LOG, PUSH_HEARTBEAT_LOG.MONITOR_ID.eq(kept.id)) shouldBe 1
+                }
+            }
+
             `when`("an import leaves the failure counting settings of an existing push monitor intact") {
                 monitorImporter.importPushMonitorConfigs(listOf(pushAdapter("push-untouched")), dryRun = false)
                 val monitor = pushMonitorRepository.findByName("push-untouched").shouldNotBeNull()
@@ -961,6 +990,7 @@ class MonitorImporterTest(
         heartbeatInterval: Long = 60,
         gracePeriod: Long = 30,
         failureCountThreshold: Long = 1,
+        heartbeatHistoryEnabled: Boolean = false,
     ) = PushMonitorImportAdapter(
         PushMonitorExportDto(
             name = name,
@@ -972,6 +1002,7 @@ class MonitorImporterTest(
             failureCountThreshold = failureCountThreshold,
             category = null,
             ignoreConnectivityCheck = false,
+            heartbeatHistoryEnabled = heartbeatHistoryEnabled,
         )
     )
 

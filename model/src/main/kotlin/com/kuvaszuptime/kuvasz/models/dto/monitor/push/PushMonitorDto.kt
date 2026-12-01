@@ -37,6 +37,8 @@ data class PushMonitorDto(
     val category: String? = null,
     @param:Schema(description = MonitorDocs.IGNORE_CONNECTIVITY_CHECK, required = true)
     val ignoreConnectivityCheck: Boolean,
+    @param:Schema(description = PushMonitorDocs.HEARTBEAT_HISTORY_ENABLED, required = true)
+    val heartbeatHistoryEnabled: Boolean,
 ) {
     companion object {
         fun fromMonitorRecord(record: PushMonitorRecord) =
@@ -54,7 +56,8 @@ data class PushMonitorDto(
                 updatedAt = record.updatedAt,
                 failureCountThreshold = record.failureCountThreshold,
                 category = record.category,
-            ignoreConnectivityCheck = record.ignoreConnectivityCheck,
+                ignoreConnectivityCheck = record.ignoreConnectivityCheck,
+                heartbeatHistoryEnabled = record.heartbeatHistoryEnabled,
             )
     }
 }

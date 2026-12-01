@@ -88,6 +88,7 @@ class AppBootstrappingPushMonitorYamlConfigTest : StringSpec({
         monitorsInDb.forOne { secondMonitor ->
             secondMonitor.name shouldBe "test2"
             secondMonitor.ignoreConnectivityCheck shouldBe MonitorDefaults.IGNORE_CONNECTIVITY_CHECK
+            secondMonitor.heartbeatHistoryEnabled shouldBe PushMonitorDefaults.HEARTBEAT_HISTORY_ENABLED
             secondMonitor.heartbeatInterval shouldBe 60
             secondMonitor.gracePeriod shouldBe 0
             secondMonitor.enabled shouldBe PushMonitorDefaults.MONITOR_ENABLED
@@ -101,6 +102,7 @@ class AppBootstrappingPushMonitorYamlConfigTest : StringSpec({
             thirdMonitor.name shouldBe "test3"
             // Explicitly set in the YAML, as opposed to the other two
             thirdMonitor.ignoreConnectivityCheck shouldBe true
+            thirdMonitor.heartbeatHistoryEnabled shouldBe true
             thirdMonitor.heartbeatInterval shouldBe 120
             thirdMonitor.gracePeriod shouldBe 0
             thirdMonitor.enabled shouldBe true

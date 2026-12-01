@@ -2,6 +2,7 @@ package com.kuvaszuptime.kuvasz.services
 
 import com.kuvaszuptime.kuvasz.DatabaseBehaviorSpec
 import com.kuvaszuptime.kuvasz.jooq.Tables.HTTP_LATENCY_LOG
+import com.kuvaszuptime.kuvasz.jooq.Tables.PUSH_HEARTBEAT_LOG
 import com.kuvaszuptime.kuvasz.jooq.enums.IntegrationThreadSubject
 import com.kuvaszuptime.kuvasz.jooq.tables.records.HttpLatencyLogRecord
 import com.kuvaszuptime.kuvasz.jooq.tables.records.IntegrationThreadRecord
@@ -14,6 +15,7 @@ import com.kuvaszuptime.kuvasz.mocks.createIcmpMetricsLogRecord
 import com.kuvaszuptime.kuvasz.mocks.createIcmpMonitor
 import com.kuvaszuptime.kuvasz.mocks.createIcmpUptimeEventRecord
 import com.kuvaszuptime.kuvasz.mocks.createMaintenanceWindow
+import com.kuvaszuptime.kuvasz.mocks.createPushHeartbeatLogRecord
 import com.kuvaszuptime.kuvasz.mocks.createPushMonitor
 import com.kuvaszuptime.kuvasz.mocks.createPushUptimeEventRecord
 import com.kuvaszuptime.kuvasz.mocks.createSSLEventRecord
@@ -43,6 +45,7 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
+import io.kotest.matchers.shouldBe
 import io.micronaut.context.annotation.Property
 import io.micronaut.test.extensions.kotest5.annotation.MicronautTest
 import java.time.OffsetDateTime
@@ -185,6 +188,27 @@ class DatabaseCleanerTest(
 
                 then("it should delete it") {
                     latencyLogRepository.fetchLatestByMonitorId(monitor.id).shouldBeEmpty()
+                }
+            }
+
+            `when`("there is a PUSH_HEARTBEAT_LOG record with a creation date greater than retention limit") {
+                val monitor = createPushMonitor(pushMonitorRepository)
+                createPushHeartbeatLogRecord(dslContext, monitor.id, createdAt = getCurrentTimestamp().minusDays(4))
+                databaseCleaner.cleanObsoleteData()
+
+                then("it should not delete it") {
+                    dslContext.fetchCount(PUSH_HEARTBEAT_LOG, PUSH_HEARTBEAT_LOG.MONITOR_ID.eq(monitor.id)) shouldBe 1
+                }
+            }
+
+            // Older than the latency data retention, but not older than the event data retention
+            `when`("there is a PUSH_HEARTBEAT_LOG record with a creation date less than retention limit") {
+                val monitor = createPushMonitor(pushMonitorRepository)
+                createPushHeartbeatLogRecord(dslContext, monitor.id, createdAt = getCurrentTimestamp().minusDays(6))
+                databaseCleaner.cleanObsoleteData()
+
+                then("it should delete it") {
+                    dslContext.fetchCount(PUSH_HEARTBEAT_LOG, PUSH_HEARTBEAT_LOG.MONITOR_ID.eq(monitor.id)) shouldBe 0
                 }
             }
 

@@ -21,6 +21,7 @@ import com.kuvaszuptime.kuvasz.jooq.tables.IncidentNote;
 import com.kuvaszuptime.kuvasz.jooq.tables.IntegrationThread;
 import com.kuvaszuptime.kuvasz.jooq.tables.MaintenanceWindow;
 import com.kuvaszuptime.kuvasz.jooq.tables.PendingFailure;
+import com.kuvaszuptime.kuvasz.jooq.tables.PushHeartbeatLog;
 import com.kuvaszuptime.kuvasz.jooq.tables.PushMonitor;
 import com.kuvaszuptime.kuvasz.jooq.tables.PushUptimeEvent;
 import com.kuvaszuptime.kuvasz.jooq.tables.SslEvent;
@@ -120,6 +121,11 @@ public class Tables {
      * The table <code>kuvasz.pending_failure</code>.
      */
     public static final PendingFailure PENDING_FAILURE = PendingFailure.PENDING_FAILURE;
+
+    /**
+     * The table <code>kuvasz.push_heartbeat_log</code>.
+     */
+    public static final PushHeartbeatLog PUSH_HEARTBEAT_LOG = PushHeartbeatLog.PUSH_HEARTBEAT_LOG;
 
     /**
      * The table <code>kuvasz.push_monitor</code>.

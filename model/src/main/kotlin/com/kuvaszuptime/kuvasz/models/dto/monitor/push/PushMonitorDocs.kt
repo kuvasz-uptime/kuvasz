@@ -9,5 +9,7 @@ object PushMonitorDocs {
     const val NEXT_EXPECTED_HEARTBEAT = "The timestamp until which the next heartbeat is expected"
     const val MONITORS_405_REASON =
         "Push monitors are in read-only mode, because they are loaded from a YAML config file"
+    const val HEARTBEAT_HISTORY_ENABLED = "Whether every received heartbeat and failure signal, and every missed " +
+        "heartbeat is stored in the heartbeat history of the monitor"
     const val EXPLICIT_FAILURE_MESSAGE = "The optional, explicit error that is signaled manually for a push monitor"
 }

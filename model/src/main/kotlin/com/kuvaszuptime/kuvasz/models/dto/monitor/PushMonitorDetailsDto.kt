@@ -56,4 +56,6 @@ data class PushMonitorDetailsDto(
     override val category: String?,
     @param:Schema(description = MonitorDocs.IGNORE_CONNECTIVITY_CHECK, required = true)
     override val ignoreConnectivityCheck: Boolean,
+    @param:Schema(description = PushMonitorDocs.HEARTBEAT_HISTORY_ENABLED, required = true)
+    val heartbeatHistoryEnabled: Boolean,
 ) : MonitorDetailsDto

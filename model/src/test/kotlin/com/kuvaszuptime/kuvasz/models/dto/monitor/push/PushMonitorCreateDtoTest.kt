@@ -165,13 +165,18 @@ class PushMonitorCreateDtoDefaultsTest : BehaviorSpec({
             dto.failureCountThreshold shouldBe 1
             dto.category shouldBe null
             dto.ignoreConnectivityCheck shouldBe MonitorDefaults.IGNORE_CONNECTIVITY_CHECK
+            dto.heartbeatHistoryEnabled shouldBe PushMonitorDefaults.HEARTBEAT_HISTORY_ENABLED
         }
 
-        then("the flag should be carried over to the record") {
+        then("the flags should be carried over to the record") {
             dto.toMonitorRecord(emptySet()).ignoreConnectivityCheck shouldBe
                 MonitorDefaults.IGNORE_CONNECTIVITY_CHECK
             dto.copy(ignoreConnectivityCheck = true).toMonitorRecord(emptySet())
                 .ignoreConnectivityCheck shouldBe true
+            dto.toMonitorRecord(emptySet()).heartbeatHistoryEnabled shouldBe
+                PushMonitorDefaults.HEARTBEAT_HISTORY_ENABLED
+            dto.copy(heartbeatHistoryEnabled = true).toMonitorRecord(emptySet())
+                .heartbeatHistoryEnabled shouldBe true
         }
     }
 

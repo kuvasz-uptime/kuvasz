@@ -21,6 +21,7 @@
       grace-period: 2 # (3)!
       failure-count-threshold: 3 # (7)!
       ignore-connectivity-check: false # (9)!
+      heartbeat-history-enabled: true # (11)!
       client-secret: "d6d5a85c-82c0-4bea-9926-c3eed32de32a" # (4)!
       enabled: true # (5)!
       integrations: # (6)!
@@ -38,6 +39,7 @@
       8. **Category**: An optional, free-form category to group the monitor on the status pages (e.g. a product or service name).
       9. **Ignore connectivity check**: Whether the monitor should keep being checked even while _Kuvasz_ considers its own outbound connectivity lost. Defaults to false.
       10. **Display name**: An optional name that is shown instead of the name, e.g. on the status pages and in the notifications. It doesn't have to be unique, and you can change it without losing the history of the monitor.
+      11. **Heartbeat history**: Whether every received heartbeat and failure, and every missed heartbeat is stored, so you can see them on the monitor's page. Defaults to false.
 
 === "API (expert)"
 
@@ -127,6 +129,23 @@ The number of **consecutive failures** that should occur before the monitor is c
 For push monitors a failure means a **missed heartbeat**, which is counted **at most once per heartbeat interval**, even if the last heartbeat was received a long time ago. So with a threshold of 3 the monitor goes down roughly after three heartbeat intervals of silence, regardless of how often _Kuvasz_ evaluates it in the meantime.
 
 The already recorded failures of a monitor are **reset** when a heartbeat arrives, and also when its **heartbeat interval**, **grace period** or **failure count threshold** is updated, since they were counted against the previous values of those settings. Changing anything else on the monitor keeps them.
+
+### Heartbeat history
+
+<!-- md:version 4.10.0 -->
+<!-- md:default `false` -->
+<!-- md:type boolean -->
+<!-- md:yaml_prop `heartbeat-history-enabled` -->
+
+Whether _Kuvasz_ should keep a **history of the heartbeats** of the monitor. It's turned off by default. When it's on, you can see on the monitor's page when each heartbeat and each failure arrived, so you can tell whether your job ran on time, ran late, failed, or didn't run at all. It also helps you to check whether the heartbeat interval and the grace period are set right.
+
+These are stored, while the monitor is enabled:
+
+- every **heartbeat** that arrives,
+- every **failure** that arrives, with its error message. This includes the failures that don't make the monitor DOWN yet, because the [failure count threshold](#failure-count-threshold) isn't reached.
+- every **missed heartbeat**: one for each heartbeat interval in which nothing arrived. Nothing is stored for the time when the monitor is in a [maintenance window](maintenance-windows.md), or when _Kuvasz_ has no [outbound connectivity](../features/connectivity-check.md), because the monitor isn't checked then.
+
+The history is kept for as many days as the [**latency data retention**](../setup/configuration.md#latency-data-retention) is set to (7 days by default). If you turn the setting off, the **already stored history of the monitor is deleted**.
 
 ### Client secret
 

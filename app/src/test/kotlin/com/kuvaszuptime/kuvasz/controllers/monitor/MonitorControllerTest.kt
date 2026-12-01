@@ -19,6 +19,7 @@ import com.kuvaszuptime.kuvasz.models.dto.monitor.docker.DockerMonitorExportDto
 import com.kuvaszuptime.kuvasz.models.dto.monitor.http.HttpMonitorDefaults
 import com.kuvaszuptime.kuvasz.models.dto.monitor.http.HttpMonitorExportDto
 import com.kuvaszuptime.kuvasz.models.dto.monitor.icmp.IcmpMonitorExportDto
+import com.kuvaszuptime.kuvasz.models.dto.monitor.push.PushMonitorDefaults
 import com.kuvaszuptime.kuvasz.models.dto.monitor.push.PushMonitorExportDto
 import com.kuvaszuptime.kuvasz.models.dto.monitor.tcp.TcpMonitorExportDto
 import com.kuvaszuptime.kuvasz.models.handlers.IntegrationID
@@ -200,6 +201,7 @@ class MonitorControllerTest(
                     gracePeriod = 54321,
                     clientSecret = "ab".repeat(18),
                     failureCountThreshold = 3,
+                    heartbeatHistoryEnabled = true,
                 )
                 val icmpMonitor = createIcmpMonitor(
                     icmpMonitorRepository,
@@ -354,6 +356,7 @@ class MonitorControllerTest(
                         firstMonitor.clientSecret shouldBe pushMonitor.clientSecret
                         firstMonitor.enabled shouldBe pushMonitor.enabled
                         firstMonitor.ignoreConnectivityCheck shouldBe pushMonitor.ignoreConnectivityCheck
+                        firstMonitor.heartbeatHistoryEnabled shouldBe false
                         firstMonitor.failureCountThreshold shouldBe pushMonitor.failureCountThreshold
                         firstMonitor.integrations shouldContainExactlyInAnyOrder setOf(
                             IntegrationID(IntegrationType.EMAIL, "Global-343"),
@@ -367,6 +370,7 @@ class MonitorControllerTest(
                         secondMonitor.clientSecret shouldBe pushMonitor2.clientSecret
                         secondMonitor.enabled shouldBe pushMonitor2.enabled
                         secondMonitor.ignoreConnectivityCheck shouldBe pushMonitor2.ignoreConnectivityCheck
+                        secondMonitor.heartbeatHistoryEnabled shouldBe true
                         secondMonitor.failureCountThreshold shouldBe pushMonitor2.failureCountThreshold
                         secondMonitor.integrations.shouldBeEmpty()
                     }
@@ -524,7 +528,7 @@ class MonitorControllerTest(
 
         given("MonitorController's importYamlMonitors() endpoint") {
 
-            `when`("a YAML file taken before ignoreConnectivityCheck and displayName existed is uploaded") {
+            `when`("a YAML file taken before the newer optional fields existed is uploaded") {
                 // A backup from an older version simply doesn't carry the fields at all, so they're stripped from an
                 // otherwise valid export here, instead of hand-writing the whole payload
                 val currentYaml = buildYamlImportContent(
@@ -555,11 +559,26 @@ class MonitorControllerTest(
                             category = null,
                             ignoreConnectivityCheck = false,
                         )
-                    )
+                    ),
+                    pushMonitors = listOf(
+                        PushMonitorExportDto(
+                            name = "legacy-push",
+                            heartbeatInterval = 60,
+                            gracePeriod = 0,
+                            clientSecret = "ab".repeat(18),
+                            enabled = true,
+                            integrations = emptySet(),
+                            failureCountThreshold = 1,
+                            heartbeatHistoryEnabled = true,
+                        )
+                    ),
                 )
                 val legacyYaml = currentYaml.decodeToString()
                     .lineSequence()
-                    .filterNot { it.contains("ignore-connectivity-check") || it.contains("display-name") }
+                    .filterNot { line ->
+                        listOf("ignore-connectivity-check", "display-name", "heartbeat-history-enabled")
+                            .any { line.contains(it) }
+                    }
                     .joinToString("\n")
                     .toByteArray()
 
@@ -579,6 +598,8 @@ class MonitorControllerTest(
                         ignoreConnectivityCheck shouldBe MonitorDefaults.IGNORE_CONNECTIVITY_CHECK
                         displayName.shouldBeNull()
                     }
+                    pushMonitorRepository.findByName("legacy-push").shouldNotBeNull()
+                        .heartbeatHistoryEnabled shouldBe PushMonitorDefaults.HEARTBEAT_HISTORY_ENABLED
                 }
             }
 

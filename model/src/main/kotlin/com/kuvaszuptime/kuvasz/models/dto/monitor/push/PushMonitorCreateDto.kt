@@ -36,4 +36,10 @@ data class PushMonitorCreateDto(
         defaultValue = MonitorDefaults.IGNORE_CONNECTIVITY_CHECK.toString(),
     )
     override val ignoreConnectivityCheck: Boolean = MonitorDefaults.IGNORE_CONNECTIVITY_CHECK,
+    @param:Schema(
+        description = PushMonitorDocs.HEARTBEAT_HISTORY_ENABLED,
+        required = false,
+        defaultValue = PushMonitorDefaults.HEARTBEAT_HISTORY_ENABLED.toString(),
+    )
+    override val heartbeatHistoryEnabled: Boolean = PushMonitorDefaults.HEARTBEAT_HISTORY_ENABLED,
 ) : PushMonitorCreator

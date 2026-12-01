@@ -136,6 +136,7 @@ class PushMonitorConfigDefaultValuesTest(applicationContext: ApplicationContext)
                 monitorConfig.integrations shouldBe null
                 monitorConfig.failureCountThreshold shouldBe PushMonitorDefaults.FAILURE_COUNT_THRESHOLD
                 monitorConfig.ignoreConnectivityCheck shouldBe MonitorDefaults.IGNORE_CONNECTIVITY_CHECK
+                monitorConfig.heartbeatHistoryEnabled shouldBe PushMonitorDefaults.HEARTBEAT_HISTORY_ENABLED
             }
         }
     }

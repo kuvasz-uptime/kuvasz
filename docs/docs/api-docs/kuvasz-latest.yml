@@ -8964,6 +8964,11 @@ components:
             \ believes that it has no outbound connectivity. Useful for monitors that\
             \ target the local network, since those don't depend on it at all."
           default: false
+        heartbeatHistoryEnabled:
+          type: boolean
+          description: "Whether every received heartbeat and failure signal, and every\
+            \ missed heartbeat is stored in the heartbeat history of the monitor"
+          default: false
     PushMonitorDetailsDto:
       required:
       - category
@@ -8974,6 +8979,7 @@ components:
       - enabled
       - failureCountThreshold
       - gracePeriod
+      - heartbeatHistoryEnabled
       - heartbeatInterval
       - id
       - ignoreConnectivityCheck
@@ -9106,6 +9112,10 @@ components:
           description: "Whether the monitor should keep being checked even when Kuvasz\
             \ believes that it has no outbound connectivity. Useful for monitors that\
             \ target the local network, since those don't depend on it at all."
+        heartbeatHistoryEnabled:
+          type: boolean
+          description: "Whether every received heartbeat and failure signal, and every\
+            \ missed heartbeat is stored in the heartbeat history of the monitor"
     PushMonitorDto:
       required:
       - category
@@ -9115,6 +9125,7 @@ components:
       - enabled
       - failureCountThreshold
       - gracePeriod
+      - heartbeatHistoryEnabled
       - heartbeatInterval
       - id
       - ignoreConnectivityCheck
@@ -9192,6 +9203,10 @@ components:
           description: "Whether the monitor should keep being checked even when Kuvasz\
             \ believes that it has no outbound connectivity. Useful for monitors that\
             \ target the local network, since those don't depend on it at all."
+        heartbeatHistoryEnabled:
+          type: boolean
+          description: "Whether every received heartbeat and failure signal, and every\
+            \ missed heartbeat is stored in the heartbeat history of the monitor"
     PushMonitorFailureDetailsDto:
       type: object
       properties:
@@ -9303,6 +9318,11 @@ components:
           description: "Whether the monitor should keep being checked even when Kuvasz\
             \ believes that it has no outbound connectivity. Useful for monitors that\
             \ target the local network, since those don't depend on it at all."
+          nullable: false
+        heartbeatHistoryEnabled:
+          type: boolean
+          description: "Whether every received heartbeat and failure signal, and every\
+            \ missed heartbeat is stored in the heartbeat history of the monitor"
           nullable: false
     PushMonitoringStatsDto:
       required:

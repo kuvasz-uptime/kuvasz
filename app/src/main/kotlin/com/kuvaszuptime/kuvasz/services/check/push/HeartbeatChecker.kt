@@ -5,6 +5,7 @@ import com.kuvaszuptime.kuvasz.i18n.Messages
 import com.kuvaszuptime.kuvasz.models.events.PushMonitorDownEvent
 import com.kuvaszuptime.kuvasz.models.monitor.push.monitorId
 import com.kuvaszuptime.kuvasz.repositories.PendingFailureRepository
+import com.kuvaszuptime.kuvasz.repositories.PushHeartbeatLogRepository
 import com.kuvaszuptime.kuvasz.repositories.PushMonitorRepository
 import com.kuvaszuptime.kuvasz.repositories.PushUptimeEventRepository
 import com.kuvaszuptime.kuvasz.services.EventDispatcher
@@ -26,6 +27,7 @@ class HeartbeatChecker(
     private val uptimeEventRepository: PushUptimeEventRepository,
     private val databaseEventHandler: DatabaseEventHandler,
     private val pendingFailureRepository: PendingFailureRepository,
+    private val heartbeatLogRepository: PushHeartbeatLogRepository,
     private val maintenanceWindowService: MaintenanceWindowService,
     private val connectivityChecker: ConnectivityChecker?,
 ) {
@@ -42,6 +44,10 @@ class HeartbeatChecker(
                 // Skip monitors that are under maintenance
                 if (maintenanceWindowService.isUnderMaintenance(monitor.monitorId(), monitor.category)) {
                     return@mapNotNull null
+                }
+                // Recorded even if the missed heartbeat doesn't reach the threshold of the monitor
+                if (monitor.heartbeatHistoryEnabled) {
+                    heartbeatLogRepository.insertMissedIfSilent(monitor, txCtx)
                 }
                 PushMonitorDownEvent(
                     monitor,

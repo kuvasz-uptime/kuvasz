@@ -59,4 +59,8 @@ data class PushMonitorUpdateDto(
     @get:NotNull
     @param:Schema(description = MonitorDocs.IGNORE_CONNECTIVITY_CHECK, required = false, nullable = false)
     val ignoreConnectivityCheck: Boolean?,
+
+    @get:NotNull
+    @param:Schema(description = PushMonitorDocs.HEARTBEAT_HISTORY_ENABLED, required = false, nullable = false)
+    val heartbeatHistoryEnabled: Boolean?,
 ) : WithCategory

@@ -36,6 +36,7 @@ data class PushMonitorSchema(
     val category: String?,
     val ignoreConnectivityCheck: Boolean,
     val failureCountThreshold: Long,
+    val heartbeatHistoryEnabled: Boolean,
 ) {
     companion object {
         fun fromDto(dto: PushMonitorDto) = PushMonitorSchema(
@@ -53,6 +54,7 @@ data class PushMonitorSchema(
             category = dto.category,
             ignoreConnectivityCheck = dto.ignoreConnectivityCheck,
             failureCountThreshold = dto.failureCountThreshold,
+            heartbeatHistoryEnabled = dto.heartbeatHistoryEnabled,
         )
     }
 }
@@ -72,6 +74,7 @@ data class PushMonitorDetailsSchema(
     val updatedAt: OffsetDateTime,
     val category: String?,
     val ignoreConnectivityCheck: Boolean,
+    val heartbeatHistoryEnabled: Boolean,
     val uptimeStatus: UptimeStatus?,
     val uptimeStatusStartedAt: OffsetDateTime?,
     val lastUptimeCheck: OffsetDateTime?,
@@ -97,6 +100,7 @@ data class PushMonitorDetailsSchema(
             updatedAt = dto.updatedAt,
             category = dto.category,
             ignoreConnectivityCheck = dto.ignoreConnectivityCheck,
+            heartbeatHistoryEnabled = dto.heartbeatHistoryEnabled,
             uptimeStatus = dto.uptimeStatus,
             uptimeStatusStartedAt = dto.uptimeStatusStartedAt,
             lastUptimeCheck = dto.lastUptimeCheck,
@@ -177,6 +181,7 @@ data class PushMonitorCreatorSchema(
     val failureCountThreshold: Long?,
     val category: String? = null,
     val ignoreConnectivityCheck: Boolean?,
+    val heartbeatHistoryEnabled: Boolean?,
 ) {
     fun toDto() = PushMonitorCreateDto(
         name = name,
@@ -189,6 +194,7 @@ data class PushMonitorCreatorSchema(
         failureCountThreshold = failureCountThreshold ?: PushMonitorDefaults.FAILURE_COUNT_THRESHOLD,
         category = category,
         ignoreConnectivityCheck = ignoreConnectivityCheck ?: MonitorDefaults.IGNORE_CONNECTIVITY_CHECK,
+        heartbeatHistoryEnabled = heartbeatHistoryEnabled ?: PushMonitorDefaults.HEARTBEAT_HISTORY_ENABLED,
     )
 }
 

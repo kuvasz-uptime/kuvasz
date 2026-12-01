@@ -21,6 +21,7 @@ import com.kuvaszuptime.kuvasz.jooq.tables.IncidentNote;
 import com.kuvaszuptime.kuvasz.jooq.tables.IntegrationThread;
 import com.kuvaszuptime.kuvasz.jooq.tables.MaintenanceWindow;
 import com.kuvaszuptime.kuvasz.jooq.tables.PendingFailure;
+import com.kuvaszuptime.kuvasz.jooq.tables.PushHeartbeatLog;
 import com.kuvaszuptime.kuvasz.jooq.tables.PushMonitor;
 import com.kuvaszuptime.kuvasz.jooq.tables.PushUptimeEvent;
 import com.kuvaszuptime.kuvasz.jooq.tables.SslEvent;
@@ -138,6 +139,11 @@ public class Kuvasz extends SchemaImpl {
     public final PendingFailure PENDING_FAILURE = PendingFailure.PENDING_FAILURE;
 
     /**
+     * The table <code>kuvasz.push_heartbeat_log</code>.
+     */
+    public final PushHeartbeatLog PUSH_HEARTBEAT_LOG = PushHeartbeatLog.PUSH_HEARTBEAT_LOG;
+
+    /**
      * The table <code>kuvasz.push_monitor</code>.
      */
     public final PushMonitor PUSH_MONITOR = PushMonitor.PUSH_MONITOR;
@@ -214,6 +220,7 @@ public class Kuvasz extends SchemaImpl {
             IntegrationThread.INTEGRATION_THREAD,
             MaintenanceWindow.MAINTENANCE_WINDOW,
             PendingFailure.PENDING_FAILURE,
+            PushHeartbeatLog.PUSH_HEARTBEAT_LOG,
             PushMonitor.PUSH_MONITOR,
             PushUptimeEvent.PUSH_UPTIME_EVENT,
             SslEvent.SSL_EVENT,

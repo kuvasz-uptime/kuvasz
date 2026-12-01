@@ -17,6 +17,7 @@ import com.kuvaszuptime.kuvasz.mocks.createPushMonitor
 import com.kuvaszuptime.kuvasz.mocks.createStatusPage
 import com.kuvaszuptime.kuvasz.models.MonitorType
 import com.kuvaszuptime.kuvasz.models.dto.monitor.MonitorDefaults
+import com.kuvaszuptime.kuvasz.models.dto.monitor.push.PushMonitorDefaults
 import com.kuvaszuptime.kuvasz.models.monitor.MonitorID
 import com.kuvaszuptime.kuvasz.repositories.PushMonitorRepository
 import com.kuvaszuptime.kuvasz.testutils.shouldHaveError
@@ -91,6 +92,7 @@ class PushMonitorToolsTest(
                     details.name shouldBe monitor.name
                     details.displayName shouldBe "Details label"
                     details.ignoreConnectivityCheck shouldBe monitor.ignoreConnectivityCheck
+                    details.heartbeatHistoryEnabled shouldBe monitor.heartbeatHistoryEnabled
 
                     response.contentAs<PushMonitorDetailsSchema>() shouldBe details
                 }
@@ -168,6 +170,7 @@ class PushMonitorToolsTest(
                         enabled shouldBe true
 
                         ignoreConnectivityCheck shouldBe MonitorDefaults.IGNORE_CONNECTIVITY_CHECK
+                        heartbeatHistoryEnabled shouldBe PushMonitorDefaults.HEARTBEAT_HISTORY_ENABLED
 
                         response.contentAs<PushMonitorSchema>() shouldBe this
                     }
@@ -192,6 +195,27 @@ class PushMonitorToolsTest(
                         .ignoreConnectivityCheck shouldBe true
                     pushMonitorRepository.findByName("mcp-created-push-monitor-ignoring-connectivity").shouldNotBeNull()
                         .ignoreConnectivityCheck shouldBe true
+                }
+            }
+
+            `when`("create-push-monitor is called with heartbeatHistoryEnabled set") {
+                val response = callToolWithMcpClient(
+                    CREATE_PUSH_MONITOR,
+                    mapOf(
+                        "name" to "mcp-created-push-monitor-with-history",
+                        "heartbeatInterval" to 300,
+                        "clientSecret" to "yet-another-secret-that-is-long-enough-abc123",
+                        "heartbeatHistoryEnabled" to true,
+                    )
+                )
+
+                then("the created monitor should keep a heartbeat history") {
+                    response.isError shouldBe false
+
+                    response.structuredContentAs<PushMonitorSchema>().shouldNotBeNull()
+                        .heartbeatHistoryEnabled shouldBe true
+                    pushMonitorRepository.findByName("mcp-created-push-monitor-with-history").shouldNotBeNull()
+                        .heartbeatHistoryEnabled shouldBe true
                 }
             }
 

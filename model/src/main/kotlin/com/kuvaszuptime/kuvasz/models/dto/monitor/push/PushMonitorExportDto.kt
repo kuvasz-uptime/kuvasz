@@ -17,6 +17,7 @@ data class PushMonitorExportDto(
     val failureCountThreshold: Long,
     val category: String? = null,
     val ignoreConnectivityCheck: Boolean = MonitorDefaults.IGNORE_CONNECTIVITY_CHECK,
+    val heartbeatHistoryEnabled: Boolean = PushMonitorDefaults.HEARTBEAT_HISTORY_ENABLED,
 ) {
     companion object {
         fun fromMonitorRecord(record: PushMonitorRecord): PushMonitorExportDto {
@@ -31,6 +32,7 @@ data class PushMonitorExportDto(
                 failureCountThreshold = record.failureCountThreshold,
                 category = record.category,
                 ignoreConnectivityCheck = record.ignoreConnectivityCheck,
+                heartbeatHistoryEnabled = record.heartbeatHistoryEnabled,
             )
         }
     }

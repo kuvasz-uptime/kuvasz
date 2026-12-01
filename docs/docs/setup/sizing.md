@@ -85,6 +85,10 @@ check). _Kuvasz_ keeps it for 7 days by default, but you can change this with th
 How much space it needs depends on **how often your monitors are checked**, not only on how many monitors you have:
 every check takes about **200 bytes** on the disk, and a check of a Docker monitor about **330 bytes**.
 
+The [heartbeat history](../management/push-monitors.md#heartbeat-history) of the push monitors (if you turn it on) is
+kept for the same number of days. Each heartbeat is stored like a check, so a push monitor needs about as much space
+as a monitor that is checked as often as the heartbeats arrive.
+
 The uptime events (when a monitor went up or down) need very little space, even if you keep them for a year.
 
 ### How to calculate it

@@ -232,6 +232,21 @@ public class PushMonitorRecord extends UpdatableRecordImpl<PushMonitorRecord> im
         return (String) get(13);
     }
 
+    /**
+     * Setter for <code>kuvasz.push_monitor.heartbeat_history_enabled</code>.
+     */
+    public PushMonitorRecord setHeartbeatHistoryEnabled(Boolean value) {
+        set(14, value);
+        return this;
+    }
+
+    /**
+     * Getter for <code>kuvasz.push_monitor.heartbeat_history_enabled</code>.
+     */
+    public Boolean getHeartbeatHistoryEnabled() {
+        return (Boolean) get(14);
+    }
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -255,7 +270,7 @@ public class PushMonitorRecord extends UpdatableRecordImpl<PushMonitorRecord> im
     /**
      * Create a detached, initialised PushMonitorRecord
      */
-    public PushMonitorRecord(Long id, String name, Long heartbeatInterval, Long gracePeriod, OffsetDateTime lastHeartbeat, Boolean enabled, String clientSecret, IntegrationID[] integrations, OffsetDateTime createdAt, OffsetDateTime updatedAt, Long failureCountThreshold, String category, Boolean ignoreConnectivityCheck, String displayName) {
+    public PushMonitorRecord(Long id, String name, Long heartbeatInterval, Long gracePeriod, OffsetDateTime lastHeartbeat, Boolean enabled, String clientSecret, IntegrationID[] integrations, OffsetDateTime createdAt, OffsetDateTime updatedAt, Long failureCountThreshold, String category, Boolean ignoreConnectivityCheck, String displayName, Boolean heartbeatHistoryEnabled) {
         super(PushMonitor.PUSH_MONITOR);
 
         setId(id);
@@ -272,6 +287,7 @@ public class PushMonitorRecord extends UpdatableRecordImpl<PushMonitorRecord> im
         setCategory(category);
         setIgnoreConnectivityCheck(ignoreConnectivityCheck);
         setDisplayName(displayName);
+        setHeartbeatHistoryEnabled(heartbeatHistoryEnabled);
         resetTouchedOnNotNull();
     }
 
@@ -296,6 +312,7 @@ public class PushMonitorRecord extends UpdatableRecordImpl<PushMonitorRecord> im
             setCategory(value.getCategory());
             setIgnoreConnectivityCheck(value.getIgnoreConnectivityCheck());
             setDisplayName(value.getDisplayName());
+            setHeartbeatHistoryEnabled(value.getHeartbeatHistoryEnabled());
             resetTouchedOnNotNull();
         }
     }
