@@ -1,7 +1,9 @@
 package com.kuvaszuptime.kuvasz.services.check.push
 
 import com.kuvaszuptime.kuvasz.DatabaseBehaviorSpec
+import com.kuvaszuptime.kuvasz.jooq.enums.PushHeartbeatType
 import com.kuvaszuptime.kuvasz.jooq.enums.UptimeStatus
+import com.kuvaszuptime.kuvasz.jooq.tables.PushHeartbeatLog.PUSH_HEARTBEAT_LOG
 import com.kuvaszuptime.kuvasz.jooq.tables.records.PendingFailureRecord
 import com.kuvaszuptime.kuvasz.jooq.tables.records.PushUptimeEventRecord
 import com.kuvaszuptime.kuvasz.mocks.createMaintenanceWindow
@@ -23,6 +25,7 @@ import com.kuvaszuptime.kuvasz.testutils.forwardToSubscriber
 import com.kuvaszuptime.kuvasz.testutils.shouldBe
 import com.kuvaszuptime.kuvasz.util.getCurrentTimestamp
 import io.kotest.inspectors.forOne
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.date.shouldBeAfter
 import io.kotest.matchers.nulls.shouldBeNull
@@ -48,6 +51,11 @@ class PushMonitorActionsTest(
     private val pendingFailureRepository: PendingFailureRepository,
 ) : DatabaseBehaviorSpec() {
     init {
+
+        fun heartbeatLogsOf(monitorId: Long) = dslContext
+            .selectFrom(PUSH_HEARTBEAT_LOG)
+            .where(PUSH_HEARTBEAT_LOG.MONITOR_ID.eq(monitorId))
+            .fetch()
 
         given("the getStatusPageDataOfEnabledMonitors() method") {
 
@@ -211,6 +219,7 @@ class PushMonitorActionsTest(
                     pushMonitorRepository,
                     enabled = false,
                     clientSecret = testSecret,
+                    heartbeatHistoryEnabled = true,
                 )
                 val testSubscriber = TestSubscriber<PushUptimeMonitorEvent>()
                 eventDispatcher.subscribeToPushMonitorEvents { it.forwardToSubscriber(testSubscriber) }
@@ -223,6 +232,10 @@ class PushMonitorActionsTest(
                     testSubscriber.assertNoValues()
                     monitorAfterUpdate.lastHeartbeat shouldBe testTimestamp
                     monitorAfterUpdate.updatedAt shouldBeAfter testMonitor.updatedAt
+                }
+
+                then("it should not record the heartbeat in the history of the monitor") {
+                    heartbeatLogsOf(testMonitor.id).shouldBeEmpty()
                 }
             }
 
@@ -261,6 +274,40 @@ class PushMonitorActionsTest(
                     dispatchedEvent.monitor.updatedAt shouldBeAfter testMonitor.updatedAt
                     dispatchedEvent.previousEvent shouldBe uptimeEventRecord
                 }
+
+                then("it should not record the heartbeat, because the monitor has no heartbeat history") {
+                    heartbeatLogsOf(testMonitor.id).shouldBeEmpty()
+                }
+            }
+
+            `when`("it is called for an existing, enabled monitor with a heartbeat history") {
+                val testSecret = "secret1"
+                val testTimestamp = getCurrentTimestamp()
+                val testMonitor = createPushMonitor(
+                    pushMonitorRepository,
+                    enabled = true,
+                    clientSecret = testSecret,
+                    heartbeatHistoryEnabled = true,
+                )
+                val eventRepoMock = getMock(uptimeEventRepository)
+                val pendingFailureRepoMock = getMock(pendingFailureRepository)
+                every { eventRepoMock.getPreviousEventByMonitorId(testMonitor.id, any()) } returns
+                    PushUptimeEventRecord().apply {
+                        id = 3
+                        monitorId = testMonitor.id
+                        status = UptimeStatus.UP
+                    }
+                every { eventRepoMock.updateEvent(any(), any(), any()) } returns 1
+                every { pendingFailureRepoMock.deleteByMonitorId(testMonitor.id, any()) } returns 1
+
+                pushMonitorActions.updateLastHeartbeat(testSecret, testTimestamp)
+
+                then("it should record the heartbeat with the time it was received") {
+                    val log = heartbeatLogsOf(testMonitor.id).single()
+                    log.type shouldBe PushHeartbeatType.HEARTBEAT
+                    log.error.shouldBeNull()
+                    log.createdAt shouldBe testTimestamp
+                }
             }
         }
 
@@ -284,6 +331,7 @@ class PushMonitorActionsTest(
                     pushMonitorRepository,
                     enabled = false,
                     clientSecret = "secret1",
+                    heartbeatHistoryEnabled = true,
                 )
                 val testSubscriber = TestSubscriber<PushUptimeMonitorEvent>()
                 eventDispatcher.subscribeToPushMonitorEvents { it.forwardToSubscriber(testSubscriber) }
@@ -292,6 +340,10 @@ class PushMonitorActionsTest(
 
                 then("it should not dispatch an uptime event") {
                     testSubscriber.assertNoValues()
+                }
+
+                then("it should not record the failure in the history of the monitor") {
+                    heartbeatLogsOf(testMonitor.id).shouldBeEmpty()
                 }
             }
 
@@ -325,6 +377,10 @@ class PushMonitorActionsTest(
                     dispatchedEvent.error shouldBe "oh my gosh"
                     dispatchedEvent.isManual shouldBe true
                     dispatchedEvent.previousEvent shouldBe null
+                }
+
+                then("it should not record the failure, because the monitor has no heartbeat history") {
+                    heartbeatLogsOf(testMonitor.id).shouldBeEmpty()
                 }
             }
 
@@ -402,6 +458,7 @@ class PushMonitorActionsTest(
                     enabled = true,
                     clientSecret = "secret1",
                     failureCountThreshold = 3,
+                    heartbeatHistoryEnabled = true,
                 )
                 val eventRepoMock = getMock(uptimeEventRepository)
                 val pendingFailureRepoMock = getMock(pendingFailureRepository)
@@ -428,6 +485,12 @@ class PushMonitorActionsTest(
                 then("it should NOT dispatch a DOWN event") {
 
                     testSubscriber.assertNoValues()
+                }
+
+                then("it should record the failure anyway, with its error") {
+                    val log = heartbeatLogsOf(testMonitor.id).single()
+                    log.type shouldBe PushHeartbeatType.FAILURE
+                    log.error shouldBe "oh my gosh"
                 }
             }
 

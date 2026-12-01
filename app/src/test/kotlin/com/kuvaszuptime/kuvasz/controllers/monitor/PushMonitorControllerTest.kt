@@ -4,7 +4,10 @@ import com.kuvaszuptime.kuvasz.DatabaseBehaviorSpec
 import com.kuvaszuptime.kuvasz.config.AppConfig
 import com.kuvaszuptime.kuvasz.jooq.enums.UptimeStatus
 import com.kuvaszuptime.kuvasz.jooq.tables.PendingFailure.PENDING_FAILURE
+import com.kuvaszuptime.kuvasz.jooq.enums.PushHeartbeatType
+import com.kuvaszuptime.kuvasz.jooq.tables.PushHeartbeatLog.PUSH_HEARTBEAT_LOG
 import com.kuvaszuptime.kuvasz.mocks.createMaintenanceWindow
+import com.kuvaszuptime.kuvasz.mocks.createPushHeartbeatLogRecord
 import com.kuvaszuptime.kuvasz.mocks.createPushMonitor
 import com.kuvaszuptime.kuvasz.mocks.createPushUptimeEventRecord
 import com.kuvaszuptime.kuvasz.mocks.createStatusPage
@@ -15,6 +18,7 @@ import com.kuvaszuptime.kuvasz.models.ServiceError
 import com.kuvaszuptime.kuvasz.models.dto.MonitorValidationMessages
 import com.kuvaszuptime.kuvasz.models.dto.monitor.IntegrationDetailsDto
 import com.kuvaszuptime.kuvasz.models.dto.monitor.push.PushMonitorCreateDto
+import com.kuvaszuptime.kuvasz.models.dto.monitor.push.PushMonitorDto
 import com.kuvaszuptime.kuvasz.models.dto.monitor.push.PushMonitorUpdateDto
 import com.kuvaszuptime.kuvasz.models.dto.monitor.push.PushMonitoringStatsDto
 import com.kuvaszuptime.kuvasz.models.dto.monitor.stats.ActualUptimeStats
@@ -885,8 +889,10 @@ class PushMonitorControllerTest(
                     heartbeatInterval = 10,
                     gracePeriod = 0,
                     clientSecret = randomClientSecret(),
+                    heartbeatHistoryEnabled = true,
                 )
                 val createdMonitor = monitorClient.createMonitor(monitorToCreate)
+                createPushHeartbeatLogRecord(dslContext, createdMonitor.id)
                 val deleteRequest = HttpRequest.DELETE<Any>("/api/v2/push-monitors/${createdMonitor.id}")
                 val subscriber = TestSubscriber<MonitorLifecycleEvent>()
                 eventDispatcher.subscribeToMonitorLifecycleEvents { it.forwardToSubscriber(subscriber) }
@@ -894,9 +900,13 @@ class PushMonitorControllerTest(
                 val response = client.exchange(deleteRequest).awaitFirst()
                 val monitorInDb = monitorRepository.findById(createdMonitor.id, null)
 
-                then("it should delete the monitor") {
+                then("it should delete the monitor, together with its heartbeat history") {
                     response.status shouldBe HttpStatus.NO_CONTENT
                     monitorInDb shouldBe null
+                    dslContext.fetchCount(
+                        PUSH_HEARTBEAT_LOG,
+                        PUSH_HEARTBEAT_LOG.MONITOR_ID.eq(createdMonitor.id),
+                    ) shouldBe 0
 
                     // A delete event should be dispatched
                     val expectedEvent = subscriber.awaitCount(1).values().first()
@@ -2022,6 +2032,188 @@ class PushMonitorControllerTest(
                 then("the details projection should expose the new value too") {
                     monitorRepository.getMonitorWithDetails(monitor.id).shouldNotBeNull()
                         .ignoreConnectivityCheck shouldBe true
+                }
+            }
+
+            `when`("monitors are created with and without heartbeatHistoryEnabled") {
+                val withHistory = PushMonitorCreateDto(
+                    name = randomClientSecret(),
+                    heartbeatInterval = 60,
+                    clientSecret = randomClientSecret(),
+                    heartbeatHistoryEnabled = true,
+                )
+                val withoutHistory = mapper.createObjectNode()
+                    .put("name", randomClientSecret())
+                    .put("heartbeatInterval", 60)
+                    .put("clientSecret", randomClientSecret())
+
+                val responses = listOf(withHistory, withoutHistory).map { body ->
+                    client.exchange(
+                        HttpRequest.POST("/api/v2/push-monitors/", body).header("X-Api-Key", "test"),
+                        PushMonitorDto::class.java
+                    ).awaitFirst()
+                }
+
+                then("the history should be enabled only where it was asked for, and disabled by default") {
+                    responses.map { it.status } shouldBe listOf(HttpStatus.CREATED, HttpStatus.CREATED)
+                    responses.map { it.body().shouldNotBeNull().heartbeatHistoryEnabled } shouldBe listOf(true, false)
+                    monitorRepository.findByName(withHistory.name).shouldNotBeNull()
+                        .heartbeatHistoryEnabled shouldBe true
+                }
+            }
+
+            `when`("disabled monitors are created with and without heartbeatHistoryEnabled") {
+                suspend fun create(enabled: Boolean, historyEnabled: Boolean) = client.exchange(
+                    HttpRequest.POST(
+                        "/api/v2/push-monitors/",
+                        mapper.createObjectNode()
+                            .put("name", randomClientSecret())
+                            .put("heartbeatInterval", 60)
+                            .put("clientSecret", randomClientSecret())
+                            .put("enabled", enabled)
+                            .put("heartbeatHistoryEnabled", historyEnabled),
+                    ).header("X-Api-Key", "test"),
+                    PushMonitorDto::class.java
+                ).awaitFirst().body().shouldNotBeNull()
+
+                val pausedWithHistory = create(enabled = false, historyEnabled = true)
+                val pausedWithoutHistory = create(enabled = false, historyEnabled = false)
+                val enabledWithHistory = create(enabled = true, historyEnabled = true)
+
+                then("only the disabled one with a history should start with a pause") {
+                    fun typesOf(monitorId: Long) = dslContext
+                        .select(PUSH_HEARTBEAT_LOG.TYPE)
+                        .from(PUSH_HEARTBEAT_LOG)
+                        .where(PUSH_HEARTBEAT_LOG.MONITOR_ID.eq(monitorId))
+                        .fetch(PUSH_HEARTBEAT_LOG.TYPE)
+
+                    typesOf(pausedWithHistory.id) shouldContainExactly listOf(PushHeartbeatType.PAUSED)
+                    typesOf(pausedWithoutHistory.id) shouldBe emptyList()
+                    typesOf(enabledWithHistory.id) shouldBe emptyList()
+                }
+            }
+
+            `when`("heartbeatHistoryEnabled is switched on") {
+                val monitor = createPushMonitor(monitorRepository)
+                val updateNode = mapper.createObjectNode().put("heartbeatHistoryEnabled", true)
+
+                val response = client.exchange(
+                    HttpRequest.PATCH("/api/v2/push-monitors/${monitor.id}", updateNode).header("X-Api-Key", "test"),
+                    String::class.java
+                ).awaitFirst()
+
+                then("it should persist the new value and expose it in the details too") {
+                    response.status shouldBe HttpStatus.OK
+                    monitorRepository.findById(monitor.id, null).shouldNotBeNull()
+                        .heartbeatHistoryEnabled shouldBe true
+                    monitorRepository.getMonitorWithDetails(monitor.id).shouldNotBeNull()
+                        .heartbeatHistoryEnabled shouldBe true
+                }
+            }
+
+            `when`("heartbeatHistoryEnabled is switched off on a monitor with a recorded history") {
+                val monitor = createPushMonitor(monitorRepository, heartbeatHistoryEnabled = true)
+                val otherMonitor = createPushMonitor(monitorRepository, heartbeatHistoryEnabled = true)
+                createPushHeartbeatLogRecord(dslContext, monitor.id)
+                createPushHeartbeatLogRecord(dslContext, otherMonitor.id)
+
+                monitorClient.updateMonitor(monitor.id, mapper.createObjectNode().put("heartbeatHistoryEnabled", false))
+                monitorClient.updateMonitor(otherMonitor.id, mapper.createObjectNode().put("enabled", false))
+
+                then("it should delete the history of that monitor only") {
+                    fun historySizeOf(monitorId: Long) =
+                        dslContext.fetchCount(PUSH_HEARTBEAT_LOG, PUSH_HEARTBEAT_LOG.MONITOR_ID.eq(monitorId))
+
+                    historySizeOf(monitor.id) shouldBe 0
+                    // Its heartbeat, and that it was paused
+                    historySizeOf(otherMonitor.id) shouldBe 2
+                }
+            }
+
+            `when`("monitors with or without a heartbeat history are enabled again, or updated otherwise") {
+                fun disabledMonitor(historyEnabled: Boolean) =
+                    createPushMonitor(monitorRepository, enabled = false, heartbeatHistoryEnabled = historyEnabled)
+                        .also { createPushHeartbeatLogRecord(dslContext, it.id) }
+
+                val resumed = disabledMonitor(historyEnabled = true)
+                val withoutHistory = disabledMonitor(historyEnabled = false)
+                val historyTurnedOff = disabledMonitor(historyEnabled = true)
+                val historyTurnedOn = disabledMonitor(historyEnabled = false)
+                val stillDisabled = disabledMonitor(historyEnabled = true)
+                val alreadyEnabled = createPushMonitor(monitorRepository, heartbeatHistoryEnabled = true)
+
+                monitorClient.updateMonitor(resumed.id, mapper.createObjectNode().put("enabled", true))
+                monitorClient.updateMonitor(withoutHistory.id, mapper.createObjectNode().put("enabled", true))
+                monitorClient.updateMonitor(
+                    historyTurnedOff.id,
+                    mapper.createObjectNode().put("enabled", true).put("heartbeatHistoryEnabled", false),
+                )
+                monitorClient.updateMonitor(
+                    historyTurnedOn.id,
+                    mapper.createObjectNode().put("enabled", true).put("heartbeatHistoryEnabled", true),
+                )
+                monitorClient.updateMonitor(stillDisabled.id, mapper.createObjectNode().put("gracePeriod", 10))
+                monitorClient.updateMonitor(alreadyEnabled.id, mapper.createObjectNode().put("enabled", true))
+
+                then("only the re-enabled monitor that keeps its history should record that it was resumed") {
+                    fun typesOf(monitorId: Long) = dslContext
+                        .select(PUSH_HEARTBEAT_LOG.TYPE)
+                        .from(PUSH_HEARTBEAT_LOG)
+                        .where(PUSH_HEARTBEAT_LOG.MONITOR_ID.eq(monitorId))
+                        .orderBy(PUSH_HEARTBEAT_LOG.ID)
+                        .fetch(PUSH_HEARTBEAT_LOG.TYPE)
+
+                    typesOf(resumed.id) shouldContainExactly
+                        listOf(PushHeartbeatType.HEARTBEAT, PushHeartbeatType.RESUMED)
+                    // A history that is just turned on has no gap to cut yet
+                    listOf(withoutHistory, historyTurnedOn, stillDisabled).forAll {
+                        typesOf(it.id) shouldContainExactly listOf(PushHeartbeatType.HEARTBEAT)
+                    }
+                    typesOf(historyTurnedOff.id) shouldBe emptyList()
+                    typesOf(alreadyEnabled.id) shouldBe emptyList()
+                }
+            }
+
+            `when`("monitors are disabled, or their heartbeat history is turned on while they are disabled") {
+                fun monitorWithHeartbeat(enabled: Boolean, historyEnabled: Boolean) =
+                    createPushMonitor(monitorRepository, enabled = enabled, heartbeatHistoryEnabled = historyEnabled)
+                        .also { createPushHeartbeatLogRecord(dslContext, it.id) }
+
+                val paused = monitorWithHeartbeat(enabled = true, historyEnabled = true)
+                val historyOnWhileDisabled = monitorWithHeartbeat(enabled = false, historyEnabled = false)
+                val disabledWithHistoryOn = monitorWithHeartbeat(enabled = true, historyEnabled = false)
+                val disabledWithoutHistory = monitorWithHeartbeat(enabled = true, historyEnabled = false)
+                val disabledWithHistoryOff = monitorWithHeartbeat(enabled = true, historyEnabled = true)
+
+                monitorClient.updateMonitor(paused.id, mapper.createObjectNode().put("enabled", false))
+                monitorClient.updateMonitor(
+                    historyOnWhileDisabled.id,
+                    mapper.createObjectNode().put("heartbeatHistoryEnabled", true),
+                )
+                monitorClient.updateMonitor(
+                    disabledWithHistoryOn.id,
+                    mapper.createObjectNode().put("enabled", false).put("heartbeatHistoryEnabled", true),
+                )
+                monitorClient.updateMonitor(disabledWithoutHistory.id, mapper.createObjectNode().put("enabled", false))
+                monitorClient.updateMonitor(
+                    disabledWithHistoryOff.id,
+                    mapper.createObjectNode().put("enabled", false).put("heartbeatHistoryEnabled", false),
+                )
+
+                then("the monitors that are paused with their history on should record it, the others not") {
+                    fun typesOf(monitorId: Long) = dslContext
+                        .select(PUSH_HEARTBEAT_LOG.TYPE)
+                        .from(PUSH_HEARTBEAT_LOG)
+                        .where(PUSH_HEARTBEAT_LOG.MONITOR_ID.eq(monitorId))
+                        .orderBy(PUSH_HEARTBEAT_LOG.ID)
+                        .fetch(PUSH_HEARTBEAT_LOG.TYPE)
+
+                    listOf(paused, historyOnWhileDisabled, disabledWithHistoryOn).forAll { pausedMonitor ->
+                        typesOf(pausedMonitor.id) shouldContainExactly
+                            listOf(PushHeartbeatType.HEARTBEAT, PushHeartbeatType.PAUSED)
+                    }
+                    typesOf(disabledWithoutHistory.id) shouldContainExactly listOf(PushHeartbeatType.HEARTBEAT)
+                    typesOf(disabledWithHistoryOff.id) shouldBe emptyList()
                 }
             }
 

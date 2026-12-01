@@ -139,5 +139,14 @@ internal fun FlowContent.pushMonitorCreateUpdateModal(
                 }
             }
         }
+        div {
+            classes(MB_4)
+            toggleSwitch(
+                propName = "heartbeatHistoryEnabled",
+                label = Messages.heartbeatHistorySwitchLabel(),
+                description = Messages.heartbeatHistorySwitchDescription(),
+                isDisabled = isReadOnlyMode,
+            )
+        }
     }
 }

@@ -1,26 +1,32 @@
 package com.kuvaszuptime.kuvasz.mcp
 
 import com.kuvaszuptime.kuvasz.config.AppConfig
+import com.kuvaszuptime.kuvasz.jooq.enums.PushHeartbeatType
 import com.kuvaszuptime.kuvasz.mcp.ToolNames.CREATE_PUSH_MONITOR
 import com.kuvaszuptime.kuvasz.mcp.ToolNames.DELETE_PUSH_MONITOR
 import com.kuvaszuptime.kuvasz.mcp.ToolNames.GET_PUSH_MONITOR_DETAILS
 import com.kuvaszuptime.kuvasz.mcp.ToolNames.GET_PUSH_MONITOR_STATS
 import com.kuvaszuptime.kuvasz.mcp.ToolNames.LIST_PUSH_MONITORS
+import com.kuvaszuptime.kuvasz.mcp.ToolNames.LIST_PUSH_MONITOR_HEARTBEATS
 import com.kuvaszuptime.kuvasz.mcp.ToolNames.TOGGLE_PUSH_MONITOR
 import com.kuvaszuptime.kuvasz.mcp.schemas.DeleteResultSchema
+import com.kuvaszuptime.kuvasz.mcp.schemas.PushHeartbeatListSchema
 import com.kuvaszuptime.kuvasz.mcp.schemas.PushMonitorDetailsSchema
 import com.kuvaszuptime.kuvasz.mcp.schemas.PushMonitorListSchema
 import com.kuvaszuptime.kuvasz.mcp.schemas.PushMonitorSchema
 import com.kuvaszuptime.kuvasz.mcp.schemas.PushMonitorStatsSchema
 import com.kuvaszuptime.kuvasz.mocks.createMaintenanceWindow
+import com.kuvaszuptime.kuvasz.mocks.createPushHeartbeatLogRecord
 import com.kuvaszuptime.kuvasz.mocks.createPushMonitor
 import com.kuvaszuptime.kuvasz.mocks.createStatusPage
 import com.kuvaszuptime.kuvasz.models.MonitorType
 import com.kuvaszuptime.kuvasz.models.dto.monitor.MonitorDefaults
+import com.kuvaszuptime.kuvasz.models.dto.monitor.push.PushMonitorDefaults
 import com.kuvaszuptime.kuvasz.models.monitor.MonitorID
 import com.kuvaszuptime.kuvasz.repositories.PushMonitorRepository
 import com.kuvaszuptime.kuvasz.testutils.shouldHaveError
 import com.kuvaszuptime.kuvasz.testutils.shouldHaveInputValidationError
+import com.kuvaszuptime.kuvasz.util.getCurrentTimestamp
 import io.kotest.inspectors.forOne
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -60,7 +66,11 @@ class PushMonitorToolsTest(
             }
 
             `when`("list-push-monitors is called with monitors in the DB") {
-                val monitor = createPushMonitor(pushMonitorRepository, displayName = "Listed label")
+                val monitor = createPushMonitor(
+                    pushMonitorRepository,
+                    displayName = "Listed label",
+                    heartbeatHistoryEnabled = true,
+                )
                 val response = callToolWithMcpClient(LIST_PUSH_MONITORS)
 
                 then("it should return the list in both structured and text content") {
@@ -70,6 +80,7 @@ class PushMonitorToolsTest(
                     monitorList.monitors.forOne { listed ->
                         listed.name shouldBe monitor.name
                         listed.displayName shouldBe "Listed label"
+                        listed.heartbeatHistoryEnabled shouldBe true
                     }
 
                     response.contentAs<PushMonitorListSchema>() shouldBe monitorList
@@ -91,6 +102,7 @@ class PushMonitorToolsTest(
                     details.name shouldBe monitor.name
                     details.displayName shouldBe "Details label"
                     details.ignoreConnectivityCheck shouldBe monitor.ignoreConnectivityCheck
+                    details.heartbeatHistoryEnabled shouldBe monitor.heartbeatHistoryEnabled
 
                     response.contentAs<PushMonitorDetailsSchema>() shouldBe details
                 }
@@ -168,6 +180,7 @@ class PushMonitorToolsTest(
                         enabled shouldBe true
 
                         ignoreConnectivityCheck shouldBe MonitorDefaults.IGNORE_CONNECTIVITY_CHECK
+                        heartbeatHistoryEnabled shouldBe PushMonitorDefaults.HEARTBEAT_HISTORY_ENABLED
 
                         response.contentAs<PushMonitorSchema>() shouldBe this
                     }
@@ -192,6 +205,27 @@ class PushMonitorToolsTest(
                         .ignoreConnectivityCheck shouldBe true
                     pushMonitorRepository.findByName("mcp-created-push-monitor-ignoring-connectivity").shouldNotBeNull()
                         .ignoreConnectivityCheck shouldBe true
+                }
+            }
+
+            `when`("create-push-monitor is called with heartbeatHistoryEnabled set") {
+                val response = callToolWithMcpClient(
+                    CREATE_PUSH_MONITOR,
+                    mapOf(
+                        "name" to "mcp-created-push-monitor-with-history",
+                        "heartbeatInterval" to 300,
+                        "clientSecret" to "yet-another-secret-that-is-long-enough-abc123",
+                        "heartbeatHistoryEnabled" to true,
+                    )
+                )
+
+                then("the created monitor should keep a heartbeat history") {
+                    response.isError shouldBe false
+
+                    response.structuredContentAs<PushMonitorSchema>().shouldNotBeNull()
+                        .heartbeatHistoryEnabled shouldBe true
+                    pushMonitorRepository.findByName("mcp-created-push-monitor-with-history").shouldNotBeNull()
+                        .heartbeatHistoryEnabled shouldBe true
                 }
             }
 
@@ -226,6 +260,100 @@ class PushMonitorToolsTest(
                         McpSchema.ErrorCodes.INVALID_PARAMS,
                         "There is already a monitor with the given name",
                     )
+                }
+            }
+        }
+
+        given("the list-push-monitor-heartbeats tool") {
+
+            `when`("it is called with a type filter, paging and sorting") {
+                val monitor = createPushMonitor(pushMonitorRepository, heartbeatHistoryEnabled = true)
+                val now = getCurrentTimestamp()
+                val olderFailure = createPushHeartbeatLogRecord(
+                    dslContext,
+                    monitor.id,
+                    type = PushHeartbeatType.FAILURE,
+                    error = "older",
+                    createdAt = now.minusMinutes(20),
+                )
+                createPushHeartbeatLogRecord(
+                    dslContext,
+                    monitor.id,
+                    type = PushHeartbeatType.FAILURE,
+                    error = "newer",
+                    createdAt = now.minusMinutes(10),
+                )
+                createPushHeartbeatLogRecord(dslContext, monitor.id, createdAt = now.minusMinutes(5))
+                val response = callToolWithMcpClient(
+                    LIST_PUSH_MONITOR_HEARTBEATS,
+                    mapOf(
+                        "monitorId" to monitor.id,
+                        "type" to "failure",
+                        "size" to 1,
+                        "sortedBy" to "created_at",
+                        "sortOrder" to "asc",
+                    ),
+                )
+
+                then("it should return the requested page of the matching ones, with the totals") {
+                    response.isError shouldBe false
+
+                    val list = response.structuredContentAs<PushHeartbeatListSchema>().shouldNotBeNull()
+                    list.heartbeats.map { it.id } shouldBe listOf(olderFailure.id)
+                    list.heartbeats.single().error shouldBe "older"
+                    list.heartbeats.single().type shouldBe PushHeartbeatType.FAILURE
+                    list.totalCount shouldBe 2
+                    list.totalPages shouldBe 2
+
+                    response.contentAs<PushHeartbeatListSchema>() shouldBe list
+                }
+            }
+
+            `when`("it is called with a range") {
+                val monitor = createPushMonitor(pushMonitorRepository, heartbeatHistoryEnabled = true)
+                val now = getCurrentTimestamp()
+                createPushHeartbeatLogRecord(dslContext, monitor.id, createdAt = now.minusDays(3))
+                val inRange = createPushHeartbeatLogRecord(dslContext, monitor.id, createdAt = now.minusDays(2))
+                val response = callToolWithMcpClient(
+                    LIST_PUSH_MONITOR_HEARTBEATS,
+                    mapOf(
+                        "monitorId" to monitor.id,
+                        "from" to now.minusDays(2).minusHours(1).toString(),
+                        "to" to now.minusDays(1).toString(),
+                    ),
+                )
+
+                then("it should return the heartbeats of the range only") {
+                    response.structuredContentAs<PushHeartbeatListSchema>().shouldNotBeNull()
+                        .heartbeats.map { it.id } shouldBe listOf(inRange.id)
+                }
+            }
+
+            `when`("it is called with invalid arguments") {
+                val monitor = createPushMonitor(pushMonitorRepository, heartbeatHistoryEnabled = true)
+
+                then("an unknown type should be an invalid-params error") {
+                    callTool(LIST_PUSH_MONITOR_HEARTBEATS, mapOf("monitorId" to monitor.id, "type" to "nope"))
+                        .shouldHaveError(McpSchema.ErrorCodes.INVALID_PARAMS, "Unknown type: 'nope'")
+                }
+
+                then("a range without its end should be an invalid-params error") {
+                    callTool(
+                        LIST_PUSH_MONITOR_HEARTBEATS,
+                        mapOf("monitorId" to monitor.id, "from" to "2026-11-01T00:00:00Z"),
+                    ).shouldHaveError(McpSchema.ErrorCodes.INVALID_PARAMS, "has to be set")
+                }
+
+                then("an unparsable date-time should be an invalid-request error") {
+                    callTool(
+                        LIST_PUSH_MONITOR_HEARTBEATS,
+                        mapOf("monitorId" to monitor.id, "from" to "yesterday", "to" to "today"),
+                    ).shouldHaveError(McpSchema.ErrorCodes.INVALID_REQUEST, "could not be parsed")
+                }
+
+                then("a non-existent monitor should be a resource-not-found error") {
+                    callTool(LIST_PUSH_MONITOR_HEARTBEATS, mapOf("monitorId" to -999L))
+                        .shouldHaveError(McpSchema.ErrorCodes.RESOURCE_NOT_FOUND)
                 }
             }
         }

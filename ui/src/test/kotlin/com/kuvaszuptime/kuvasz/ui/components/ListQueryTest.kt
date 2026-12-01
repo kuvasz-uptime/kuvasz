@@ -8,6 +8,7 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
+import java.time.OffsetDateTime
 
 private enum class TestSortField { NAME, STARTED_AT }
 
@@ -25,7 +26,8 @@ private class OtherFilters(params: QueryParams) : ListFilters {
     val resolved = yesNoOptions().let { options ->
         defaultedChoiceFilter(params, "resolved", label = "Resolved", options, default = options.first())
     }
-    override val all: List<ListFilter> = listOf(id, resolved)
+    val since = dateTimeFilter(params, "since", label = "Since")
+    override val all: List<ListFilter> = listOf(id, resolved, since)
 }
 
 private fun otherQueryOf(vararg params: Pair<String, String>): ListQuery<TestSortField, OtherFilters> {
@@ -159,6 +161,25 @@ class ListQueryTest : BehaviorSpec({
             then("it's set") {
                 query.filters.id.value shouldBe 42
                 query.url shouldBe "/others?id=42"
+                query.activeFilterCount shouldBe 1
+            }
+        }
+
+        `when`("a date-time filter is not an ISO-8601 date-time with an offset") {
+
+            then("it's not set") {
+                listOf("yesterday", "2026-11-30", "2026-11-30T10:00:00", "").forEach { since ->
+                    otherQueryOf("since" to since).filters.since.value.shouldBeNull()
+                }
+            }
+        }
+
+        `when`("a date-time filter is an ISO-8601 date-time with an offset") {
+            val query = otherQueryOf("since" to " 2026-11-30T10:00:00+01:00 ")
+
+            then("it's set, and put into the URL the same way") {
+                query.filters.since.value shouldBe OffsetDateTime.parse("2026-11-30T10:00:00+01:00")
+                query.url shouldBe "/others?since=2026-11-30T10%3A00%2B01%3A00"
                 query.activeFilterCount shouldBe 1
             }
         }
@@ -331,7 +352,8 @@ class ListQueryTest : BehaviorSpec({
 
             then("they are empty") {
                 otherQueryOf().alpineState() shouldBe
-                    """{"filters":{"id":"","resolved":null},"emptyFilters":{"id":"","resolved":null},""" +
+                    """{"filters":{"id":"","resolved":null,"since":null},""" +
+                    """"emptyFilters":{"id":"","resolved":null,"since":null},""" +
                     """"navigation":{"page":null,"size":null,"sortedBy":null,"sortOrder":null}}"""
             }
         }
@@ -339,8 +361,9 @@ class ListQueryTest : BehaviorSpec({
         `when`("the filters have other values") {
 
             then("they are the values of the URL") {
-                otherQueryOf("id" to "7", "resolved" to "false").alpineState() shouldBe
-                    """{"filters":{"id":"7","resolved":"false"},"emptyFilters":{"id":"","resolved":null},""" +
+                otherQueryOf("id" to "7", "resolved" to "false", "since" to "2026-11-30T10:00Z").alpineState() shouldBe
+                    """{"filters":{"id":"7","resolved":"false","since":"2026-11-30T10:00Z"},""" +
+                    """"emptyFilters":{"id":"","resolved":null,"since":null},""" +
                     """"navigation":{"page":null,"size":null,"sortedBy":null,"sortOrder":null}}"""
             }
         }

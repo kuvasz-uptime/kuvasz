@@ -5,6 +5,7 @@ import com.kuvaszuptime.kuvasz.models.dto.pagination.SortOrder
 import com.kuvaszuptime.kuvasz.models.pagination.PageRequest
 import com.kuvaszuptime.kuvasz.models.pagination.Sorting
 import com.kuvaszuptime.kuvasz.ui.utils.*
+import java.time.OffsetDateTime
 
 // The values of a query parameter of a request by its name, none if it's absent
 typealias QueryParams = (String) -> List<String>
@@ -47,6 +48,18 @@ class NumberFilter internal constructor(
     override val stateValue: Any = value?.toString().orEmpty()
 
     override val emptyStateValue: Any = ""
+}
+
+/** A filter of a moment, e.g. one end of a range. Anything but an ISO-8601 date-time with an offset is no filter. */
+class DateTimeFilter internal constructor(
+    param: String,
+    label: String,
+    val value: OffsetDateTime?,
+) : ListFilter(param, label, listOfNotNull(value?.toString())) {
+
+    override val stateValue: Any? = value?.toString()
+
+    override val emptyStateValue: Any? = null
 }
 
 /** A choice of the filters with options: [queryValue] is how [value] appears in the URL. */
@@ -107,6 +120,12 @@ internal fun textFilter(params: QueryParams, param: String, label: String, place
 
 internal fun numberFilter(params: QueryParams, param: String, label: String) =
     NumberFilter(param, label, value = params(param).firstOrNull()?.trim()?.toLongOrNull()?.takeIf { it > 0 })
+
+internal fun dateTimeFilter(params: QueryParams, param: String, label: String) = DateTimeFilter(
+    param,
+    label,
+    value = params(param).firstOrNull()?.trim()?.let { runCatching { OffsetDateTime.parse(it) }.getOrNull() },
+)
 
 // The case of the values doesn't matter, and a value that isn't one of the options is ignored, as if it wasn't there
 internal fun <V> choiceFilter(

@@ -33,6 +33,7 @@ public class PushMonitor implements Serializable {
     private String category;
     private Boolean ignoreConnectivityCheck;
     private String displayName;
+    private Boolean heartbeatHistoryEnabled;
 
     public PushMonitor() {}
 
@@ -51,6 +52,7 @@ public class PushMonitor implements Serializable {
         this.category = value.category;
         this.ignoreConnectivityCheck = value.ignoreConnectivityCheck;
         this.displayName = value.displayName;
+        this.heartbeatHistoryEnabled = value.heartbeatHistoryEnabled;
     }
 
     public PushMonitor(
@@ -67,7 +69,8 @@ public class PushMonitor implements Serializable {
         Long failureCountThreshold,
         String category,
         Boolean ignoreConnectivityCheck,
-        String displayName
+        String displayName,
+        Boolean heartbeatHistoryEnabled
     ) {
         this.id = id;
         this.name = name;
@@ -83,6 +86,7 @@ public class PushMonitor implements Serializable {
         this.category = category;
         this.ignoreConnectivityCheck = ignoreConnectivityCheck;
         this.displayName = displayName;
+        this.heartbeatHistoryEnabled = heartbeatHistoryEnabled;
     }
 
     /**
@@ -295,6 +299,21 @@ public class PushMonitor implements Serializable {
         return this;
     }
 
+    /**
+     * Getter for <code>kuvasz.push_monitor.heartbeat_history_enabled</code>.
+     */
+    public Boolean getHeartbeatHistoryEnabled() {
+        return this.heartbeatHistoryEnabled;
+    }
+
+    /**
+     * Setter for <code>kuvasz.push_monitor.heartbeat_history_enabled</code>.
+     */
+    public PushMonitor setHeartbeatHistoryEnabled(Boolean heartbeatHistoryEnabled) {
+        this.heartbeatHistoryEnabled = heartbeatHistoryEnabled;
+        return this;
+    }
+
     @Override
     public boolean equals(Object obj) {
         if (this == obj)
@@ -388,6 +407,12 @@ public class PushMonitor implements Serializable {
         }
         else if (!this.displayName.equals(other.displayName))
             return false;
+        if (this.heartbeatHistoryEnabled == null) {
+            if (other.heartbeatHistoryEnabled != null)
+                return false;
+        }
+        else if (!this.heartbeatHistoryEnabled.equals(other.heartbeatHistoryEnabled))
+            return false;
         return true;
     }
 
@@ -409,6 +434,7 @@ public class PushMonitor implements Serializable {
         result = prime * result + ((this.category == null) ? 0 : this.category.hashCode());
         result = prime * result + ((this.ignoreConnectivityCheck == null) ? 0 : this.ignoreConnectivityCheck.hashCode());
         result = prime * result + ((this.displayName == null) ? 0 : this.displayName.hashCode());
+        result = prime * result + ((this.heartbeatHistoryEnabled == null) ? 0 : this.heartbeatHistoryEnabled.hashCode());
         return result;
     }
 
@@ -430,6 +456,7 @@ public class PushMonitor implements Serializable {
         sb.append(", ").append(category);
         sb.append(", ").append(ignoreConnectivityCheck);
         sb.append(", ").append(displayName);
+        sb.append(", ").append(heartbeatHistoryEnabled);
 
         sb.append(")");
         return sb.toString();

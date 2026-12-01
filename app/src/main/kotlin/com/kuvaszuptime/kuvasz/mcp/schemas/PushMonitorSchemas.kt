@@ -1,10 +1,12 @@
 package com.kuvaszuptime.kuvasz.mcp.schemas
 
 import com.fasterxml.jackson.annotation.JsonInclude
+import com.kuvaszuptime.kuvasz.jooq.enums.PushHeartbeatType
 import com.kuvaszuptime.kuvasz.jooq.enums.UptimeStatus
 import com.kuvaszuptime.kuvasz.models.dto.Validation
 import com.kuvaszuptime.kuvasz.models.dto.monitor.MonitorDefaults
 import com.kuvaszuptime.kuvasz.models.dto.monitor.PushMonitorDetailsDto
+import com.kuvaszuptime.kuvasz.models.dto.monitor.push.PushHeartbeatDto
 import com.kuvaszuptime.kuvasz.models.dto.monitor.push.PushMonitorCreateDto
 import com.kuvaszuptime.kuvasz.models.dto.monitor.push.PushMonitorDefaults
 import com.kuvaszuptime.kuvasz.models.dto.monitor.push.PushMonitorDto
@@ -36,6 +38,7 @@ data class PushMonitorSchema(
     val category: String?,
     val ignoreConnectivityCheck: Boolean,
     val failureCountThreshold: Long,
+    val heartbeatHistoryEnabled: Boolean,
 ) {
     companion object {
         fun fromDto(dto: PushMonitorDto) = PushMonitorSchema(
@@ -53,6 +56,7 @@ data class PushMonitorSchema(
             category = dto.category,
             ignoreConnectivityCheck = dto.ignoreConnectivityCheck,
             failureCountThreshold = dto.failureCountThreshold,
+            heartbeatHistoryEnabled = dto.heartbeatHistoryEnabled,
         )
     }
 }
@@ -72,6 +76,7 @@ data class PushMonitorDetailsSchema(
     val updatedAt: OffsetDateTime,
     val category: String?,
     val ignoreConnectivityCheck: Boolean,
+    val heartbeatHistoryEnabled: Boolean,
     val uptimeStatus: UptimeStatus?,
     val uptimeStatusStartedAt: OffsetDateTime?,
     val lastUptimeCheck: OffsetDateTime?,
@@ -97,6 +102,7 @@ data class PushMonitorDetailsSchema(
             updatedAt = dto.updatedAt,
             category = dto.category,
             ignoreConnectivityCheck = dto.ignoreConnectivityCheck,
+            heartbeatHistoryEnabled = dto.heartbeatHistoryEnabled,
             uptimeStatus = dto.uptimeStatus,
             uptimeStatusStartedAt = dto.uptimeStatusStartedAt,
             lastUptimeCheck = dto.lastUptimeCheck,
@@ -128,6 +134,7 @@ data class PushMonitorSummarySchema(
     val uptimeError: String?,
     val category: String?,
     val ignoreConnectivityCheck: Boolean,
+    val heartbeatHistoryEnabled: Boolean,
 ) {
     companion object {
         fun fromDto(dto: PushMonitorDetailsDto) = PushMonitorSummarySchema(
@@ -144,6 +151,7 @@ data class PushMonitorSummarySchema(
             uptimeError = dto.uptimeError,
             category = dto.category,
             ignoreConnectivityCheck = dto.ignoreConnectivityCheck,
+            heartbeatHistoryEnabled = dto.heartbeatHistoryEnabled,
         )
     }
 }
@@ -152,6 +160,34 @@ data class PushMonitorSummarySchema(
 @Introspected
 data class PushMonitorListSchema(
     val monitors: List<PushMonitorSummarySchema>,
+    val page: Int,
+    val size: Int,
+    val totalCount: Long,
+    val totalPages: Int,
+)
+
+@Introspected
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class PushHeartbeatSchema(
+    val id: Long,
+    val type: PushHeartbeatType,
+    val error: String?,
+    val createdAt: OffsetDateTime,
+) {
+    companion object {
+        fun fromDto(dto: PushHeartbeatDto) = PushHeartbeatSchema(
+            id = dto.id,
+            type = dto.type,
+            error = dto.error,
+            createdAt = dto.createdAt,
+        )
+    }
+}
+
+@JsonSchema
+@Introspected
+data class PushHeartbeatListSchema(
+    val heartbeats: List<PushHeartbeatSchema>,
     val page: Int,
     val size: Int,
     val totalCount: Long,
@@ -177,6 +213,7 @@ data class PushMonitorCreatorSchema(
     val failureCountThreshold: Long?,
     val category: String? = null,
     val ignoreConnectivityCheck: Boolean?,
+    val heartbeatHistoryEnabled: Boolean?,
 ) {
     fun toDto() = PushMonitorCreateDto(
         name = name,
@@ -189,6 +226,7 @@ data class PushMonitorCreatorSchema(
         failureCountThreshold = failureCountThreshold ?: PushMonitorDefaults.FAILURE_COUNT_THRESHOLD,
         category = category,
         ignoreConnectivityCheck = ignoreConnectivityCheck ?: MonitorDefaults.IGNORE_CONNECTIVITY_CHECK,
+        heartbeatHistoryEnabled = heartbeatHistoryEnabled ?: PushMonitorDefaults.HEARTBEAT_HISTORY_ENABLED,
     )
 }
 

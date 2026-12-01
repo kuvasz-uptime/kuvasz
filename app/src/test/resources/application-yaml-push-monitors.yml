@@ -16,3 +16,4 @@ push-monitors:
     client-secret: somesecretsomesecretsomesecretsomesecretsomesecretsomesecretsomesecretsomesecretsomesecret3
     enabled: true
     ignore-connectivity-check: true
+    heartbeat-history-enabled: true

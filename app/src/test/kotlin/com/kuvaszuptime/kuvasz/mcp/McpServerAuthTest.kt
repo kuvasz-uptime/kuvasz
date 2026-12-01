@@ -45,6 +45,7 @@ import com.kuvaszuptime.kuvasz.mcp.ToolNames.LIST_INTEGRATIONS
 import com.kuvaszuptime.kuvasz.mcp.ToolNames.LIST_MAINTENANCE_WINDOWS
 import com.kuvaszuptime.kuvasz.mcp.ToolNames.LIST_PROXIES
 import com.kuvaszuptime.kuvasz.mcp.ToolNames.LIST_PUSH_MONITORS
+import com.kuvaszuptime.kuvasz.mcp.ToolNames.LIST_PUSH_MONITOR_HEARTBEATS
 import com.kuvaszuptime.kuvasz.mcp.ToolNames.LIST_STATUS_PAGES
 import com.kuvaszuptime.kuvasz.mcp.ToolNames.LIST_TCP_MONITORS
 import com.kuvaszuptime.kuvasz.mcp.ToolNames.TOGGLE_DNS_MONITOR
@@ -175,6 +176,7 @@ class McpServerAuthTest(
                         LIST_INCIDENTS,
                         LIST_INTEGRATIONS,
                         LIST_PUSH_MONITORS,
+                        LIST_PUSH_MONITOR_HEARTBEATS,
                         LIST_STATUS_PAGES,
                         DELETE_HTTP_MONITOR,
                         DELETE_ICMP_MONITOR,

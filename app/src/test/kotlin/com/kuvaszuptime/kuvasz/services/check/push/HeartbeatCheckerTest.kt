@@ -3,6 +3,9 @@ package com.kuvaszuptime.kuvasz.services.check.push
 import com.kuvaszuptime.kuvasz.DatabaseBehaviorSpec
 import com.kuvaszuptime.kuvasz.handlers.DatabaseEventHandler
 import com.kuvaszuptime.kuvasz.i18n.Messages
+import com.kuvaszuptime.kuvasz.jooq.enums.PushHeartbeatType
+import com.kuvaszuptime.kuvasz.jooq.enums.UptimeStatus
+import com.kuvaszuptime.kuvasz.jooq.tables.PushHeartbeatLog.PUSH_HEARTBEAT_LOG
 import com.kuvaszuptime.kuvasz.jooq.tables.PendingFailure.PENDING_FAILURE
 import com.kuvaszuptime.kuvasz.jooq.tables.records.PendingFailureRecord
 import com.kuvaszuptime.kuvasz.jooq.tables.records.PushMonitorRecord
@@ -12,6 +15,7 @@ import com.kuvaszuptime.kuvasz.models.events.PushMonitorDownEvent
 import com.kuvaszuptime.kuvasz.models.events.PushUptimeMonitorEvent
 import com.kuvaszuptime.kuvasz.models.monitor.push.monitorId
 import com.kuvaszuptime.kuvasz.repositories.PendingFailureRepository
+import com.kuvaszuptime.kuvasz.repositories.PushHeartbeatLogRepository
 import com.kuvaszuptime.kuvasz.repositories.PushMonitorRepository
 import com.kuvaszuptime.kuvasz.repositories.PushUptimeEventRepository
 import com.kuvaszuptime.kuvasz.services.EventDispatcher
@@ -22,6 +26,7 @@ import com.kuvaszuptime.kuvasz.util.getCurrentTimestamp
 import io.kotest.inspectors.forAll
 import io.kotest.inspectors.forOne
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
@@ -38,6 +43,8 @@ class HeartbeatCheckerTest(
     pushMonitorRepository: PushMonitorRepository,
     pushUptimeEventRepository: PushUptimeEventRepository,
     pendingFailureRepository: PendingFailureRepository,
+    pushHeartbeatLogRepository: PushHeartbeatLogRepository,
+    databaseEventHandler: DatabaseEventHandler,
 ) : DatabaseBehaviorSpec() {
     init {
 
@@ -46,6 +53,7 @@ class HeartbeatCheckerTest(
         val uptimeEventRepoMock = mockk<PushUptimeEventRepository>()
         val mockDbEventHandler = mockk<DatabaseEventHandler>(relaxed = true)
         val mockPendingFailureRepo = mockk<PendingFailureRepository>()
+        val mockHeartbeatLogRepo = mockk<PushHeartbeatLogRepository>(relaxed = true)
         val maintenanceWindowServiceMock = mockk<MaintenanceWindowService> {
             every { isUnderMaintenance(any(), any()) } returns false
         }
@@ -59,6 +67,7 @@ class HeartbeatCheckerTest(
             uptimeEventRepository = uptimeEventRepoMock,
             databaseEventHandler = mockDbEventHandler,
             pendingFailureRepository = mockPendingFailureRepo,
+            heartbeatLogRepository = mockHeartbeatLogRepo,
             maintenanceWindowService = maintenanceWindowServiceMock,
             connectivityChecker = connectivityCheckerMock,
         )
@@ -69,6 +78,20 @@ class HeartbeatCheckerTest(
             uptimeEventRepository = pushUptimeEventRepository,
             databaseEventHandler = mockDbEventHandler,
             pendingFailureRepository = pendingFailureRepository,
+            heartbeatLogRepository = pushHeartbeatLogRepository,
+            maintenanceWindowService = maintenanceWindowServiceMock,
+            connectivityChecker = connectivityCheckerMock,
+        )
+
+        // Persists the uptime events too, so a monitor that goes down really stays down for the next checks
+        val checkerWithRealEventHandling = HeartbeatChecker(
+            dslCtx = dslContext,
+            eventDispatcher = dispatcher,
+            pushMonitorRepository = pushMonitorRepository,
+            uptimeEventRepository = pushUptimeEventRepository,
+            databaseEventHandler = databaseEventHandler,
+            pendingFailureRepository = pendingFailureRepository,
+            heartbeatLogRepository = pushHeartbeatLogRepository,
             maintenanceWindowService = maintenanceWindowServiceMock,
             connectivityChecker = connectivityCheckerMock,
         )
@@ -78,6 +101,12 @@ class HeartbeatCheckerTest(
             .from(PENDING_FAILURE)
             .where(PENDING_FAILURE.MONITOR_ID.eq(monitorId))
             .fetchOne(PENDING_FAILURE.FAILURE_COUNT)
+
+        fun missedHeartbeatsOf(monitorId: Long) = dslContext
+            .selectFrom(PUSH_HEARTBEAT_LOG)
+            .where(PUSH_HEARTBEAT_LOG.MONITOR_ID.eq(monitorId))
+            .fetch()
+            .onEach { log -> log.type shouldBe PushHeartbeatType.MISSED }
 
         // Simulating the passing of time by moving the monitor's last heartbeat and its already recorded failures
         // backwards, since both of them are taken into account when the next countable heartbeat is calculated
@@ -97,6 +126,10 @@ class HeartbeatCheckerTest(
                         .where(PENDING_FAILURE.MONITOR_ID.eq(monitor.id))
                         .execute()
                 }
+            dslContext.selectFrom(PUSH_HEARTBEAT_LOG)
+                .where(PUSH_HEARTBEAT_LOG.MONITOR_ID.eq(monitor.id))
+                .fetch()
+                .forEach { log -> log.setCreatedAt(log.createdAt.minusSeconds(seconds)).store() }
         }
 
         given("the HeartbeatChecker logic") {
@@ -118,21 +151,26 @@ class HeartbeatCheckerTest(
                         id = 1
                         setName("monitor-1")
                         failureCountThreshold = 1
+                        heartbeatHistoryEnabled = true
                     },
                     PushMonitorRecord().apply {
                         id = 2
                         setName("monitor-2")
                         failureCountThreshold = 1
+                        heartbeatHistoryEnabled = false
                     },
                     PushMonitorRecord().apply {
                         id = 3
                         setName("monitor-3")
                         failureCountThreshold = 2
+                        heartbeatHistoryEnabled = false
                     },
+                    // Its missed heartbeat doesn't reach the threshold, but it's recorded anyway
                     PushMonitorRecord().apply {
                         id = 4
                         setName("monitor-4")
                         failureCountThreshold = 2
+                        heartbeatHistoryEnabled = true
                     },
                 )
                 val mockUptimeEventRecord = PushUptimeEventRecord().apply { id = 12 }
@@ -179,6 +217,93 @@ class HeartbeatCheckerTest(
                         // As a part of the transaction of the check
                         mockDbEventHandler.handleUptimeMonitorEvent(any<PushMonitorDownEvent>(), isNull(inverse = true))
                     }
+                }
+
+                then("it should record the missed heartbeats of the monitors with a heartbeat history only") {
+                    verify(exactly = 1) {
+                        mockHeartbeatLogRepo.insertMissedIfSilent(mockMonitorList[0], isNull(inverse = true))
+                        mockHeartbeatLogRepo.insertMissedIfSilent(mockMonitorList[3], isNull(inverse = true))
+                    }
+                    verify(exactly = 2) { mockHeartbeatLogRepo.insertMissedIfSilent(any(), any()) }
+                }
+            }
+
+            `when`("a monitor with a heartbeat history stays down") {
+                val monitor = createPushMonitor(
+                    pushMonitorRepository,
+                    enabled = true,
+                    heartbeatInterval = 10,
+                    lastHeartbeat = getCurrentTimestamp().minusSeconds(11),
+                    heartbeatHistoryEnabled = true,
+                )
+
+                then("it should record a single missed heartbeat for every interval without any heartbeat") {
+                    // Simulating the scheduled checks that keep finding the monitor while it's down
+                    repeat(3) { checkerWithRealRepos.checkHeartbeats() }
+                    missedHeartbeatsOf(monitor.id) shouldHaveSize 1
+
+                    elapse(monitor, 9)
+                    repeat(3) { checkerWithRealRepos.checkHeartbeats() }
+                    missedHeartbeatsOf(monitor.id) shouldHaveSize 1
+
+                    elapse(monitor, 1)
+                    repeat(3) { checkerWithRealRepos.checkHeartbeats() }
+                    missedHeartbeatsOf(monitor.id) shouldHaveSize 2
+                }
+            }
+
+            `when`("a monitor with a heartbeat history and a failure count threshold misses its heartbeats") {
+                val monitor = createPushMonitor(
+                    pushMonitorRepository,
+                    enabled = true,
+                    heartbeatInterval = 10,
+                    failureCountThreshold = 3,
+                    lastHeartbeat = getCurrentTimestamp().minusSeconds(11),
+                    heartbeatHistoryEnabled = true,
+                )
+
+                // Simulating the scheduled checks that are running way more frequently than the heartbeat interval
+                fun simulateChecksOfWindow() = repeat(3) { checkerWithRealEventHandling.checkHeartbeats() }
+
+                then("it should record every counted missed heartbeat once, then one for every interval while down") {
+                    simulateChecksOfWindow()
+                    pendingFailureCountOf(monitor.id) shouldBe 1L
+                    missedHeartbeatsOf(monitor.id) shouldHaveSize 1
+
+                    elapse(monitor, 10)
+                    simulateChecksOfWindow()
+                    pendingFailureCountOf(monitor.id) shouldBe 2L
+                    missedHeartbeatsOf(monitor.id) shouldHaveSize 2
+
+                    elapse(monitor, 10)
+                    simulateChecksOfWindow()
+                    pendingFailureCountOf(monitor.id).shouldBeNull()
+                    pushUptimeEventRepository.fetchByMonitorId(monitor.id).single().status shouldBe UptimeStatus.DOWN
+                    missedHeartbeatsOf(monitor.id) shouldHaveSize 3
+
+                    // Down: the monitor is found by every check from now on, but only a whole interval adds a row
+                    elapse(monitor, 9)
+                    simulateChecksOfWindow()
+                    missedHeartbeatsOf(monitor.id) shouldHaveSize 3
+
+                    elapse(monitor, 1)
+                    simulateChecksOfWindow()
+                    missedHeartbeatsOf(monitor.id) shouldHaveSize 4
+                }
+            }
+
+            `when`("a monitor without a heartbeat history misses its heartbeat") {
+                val monitor = createPushMonitor(
+                    pushMonitorRepository,
+                    enabled = true,
+                    heartbeatInterval = 10,
+                    lastHeartbeat = getCurrentTimestamp().minusSeconds(11),
+                )
+
+                then("it should not record anything") {
+                    checkerWithRealRepos.checkHeartbeats()
+
+                    missedHeartbeatsOf(monitor.id).shouldBeEmpty()
                 }
             }
 
@@ -257,11 +382,13 @@ class HeartbeatCheckerTest(
                     // `WithCategory` exposes it as a val, so the record's own setter is the way in
                     setCategory("Payments")
                     failureCountThreshold = 1
+                    heartbeatHistoryEnabled = true
                 }
                 val normalMonitor = PushMonitorRecord().apply {
                     id = 11
                     setName("normal")
                     failureCountThreshold = 1
+                    heartbeatHistoryEnabled = true
                 }
                 every { monitorRepoMock.fetchWithMissedHeartbeats(any()) } returns listOf(
                     maintainedMonitor,
@@ -283,7 +410,9 @@ class HeartbeatCheckerTest(
                             match<PushMonitorDownEvent> { it.monitor == maintainedMonitor },
                             any(),
                         )
+                        mockHeartbeatLogRepo.insertMissedIfSilent(maintainedMonitor, any())
                     }
+                    verify(exactly = 1) { mockHeartbeatLogRepo.insertMissedIfSilent(normalMonitor, any()) }
                 }
             }
 
@@ -295,6 +424,7 @@ class HeartbeatCheckerTest(
                     id = 20
                     setName("suppressed")
                     failureCountThreshold = 1
+                    heartbeatHistoryEnabled = true
                 }
                 // A monitor that opted out of the connectivity check, e.g. because its client is on the LAN
                 val optedOutMonitor = PushMonitorRecord().apply {
@@ -302,6 +432,7 @@ class HeartbeatCheckerTest(
                     setName("opted-out")
                     failureCountThreshold = 1
                     ignoreConnectivityCheck = true
+                    heartbeatHistoryEnabled = true
                 }
                 every { monitorRepoMock.fetchWithMissedHeartbeats(any()) } returns listOf(
                     suppressedMonitor,
@@ -322,7 +453,9 @@ class HeartbeatCheckerTest(
                             match<PushMonitorDownEvent> { it.monitor == suppressedMonitor },
                             any(),
                         )
+                        mockHeartbeatLogRepo.insertMissedIfSilent(suppressedMonitor, any())
                     }
+                    verify(exactly = 1) { mockHeartbeatLogRepo.insertMissedIfSilent(optedOutMonitor, any()) }
                 }
             }
         }

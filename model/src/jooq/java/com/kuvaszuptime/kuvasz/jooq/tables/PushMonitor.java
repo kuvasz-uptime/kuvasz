@@ -8,6 +8,7 @@ import com.kuvaszuptime.kuvasz.jooq.Indexes;
 import com.kuvaszuptime.kuvasz.jooq.Keys;
 import com.kuvaszuptime.kuvasz.jooq.Kuvasz;
 import com.kuvaszuptime.kuvasz.jooq.TextArrayToIntegrationIdArrayConverter;
+import com.kuvaszuptime.kuvasz.jooq.tables.PushHeartbeatLog.PushHeartbeatLogPath;
 import com.kuvaszuptime.kuvasz.jooq.tables.PushUptimeEvent.PushUptimeEventPath;
 import com.kuvaszuptime.kuvasz.jooq.tables.records.PushMonitorRecord;
 import com.kuvaszuptime.kuvasz.models.handlers.IntegrationID;
@@ -134,6 +135,11 @@ public class PushMonitor extends TableImpl<PushMonitorRecord> {
      */
     public final TableField<PushMonitorRecord, String> DISPLAY_NAME = createField(DSL.name("display_name"), SQLDataType.CLOB, this, "");
 
+    /**
+     * The column <code>kuvasz.push_monitor.heartbeat_history_enabled</code>.
+     */
+    public final TableField<PushMonitorRecord, Boolean> HEARTBEAT_HISTORY_ENABLED = createField(DSL.name("heartbeat_history_enabled"), SQLDataType.BOOLEAN.nullable(false).defaultValue(DSL.field(DSL.raw("false"), SQLDataType.BOOLEAN)), this, "");
+
     private PushMonitor(Name alias, Table<PushMonitorRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
     }
@@ -219,6 +225,19 @@ public class PushMonitor extends TableImpl<PushMonitorRecord> {
     @Override
     public List<UniqueKey<PushMonitorRecord>> getUniqueKeys() {
         return Arrays.asList(Keys.UNIQUE_PUSH_CLIENT_SECRET, Keys.UNIQUE_PUSH_MONITOR_NAME);
+    }
+
+    private transient PushHeartbeatLogPath _pushHeartbeatLog;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>kuvasz.push_heartbeat_log</code> table
+     */
+    public PushHeartbeatLogPath pushHeartbeatLog() {
+        if (_pushHeartbeatLog == null)
+            _pushHeartbeatLog = new PushHeartbeatLogPath(this, null, Keys.PUSH_HEARTBEAT_LOG__PUSH_HEARTBEAT_LOG_MONITOR_ID_FKEY.getInverseKey());
+
+        return _pushHeartbeatLog;
     }
 
     private transient PushUptimeEventPath _pushUptimeEvent;

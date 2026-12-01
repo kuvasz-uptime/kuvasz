@@ -16,4 +16,5 @@ class PushMonitorImportAdapter(dto: PushMonitorExportDto) : PushMonitorCreator {
     override val failureCountThreshold: Long = dto.failureCountThreshold
     override val category: String? = dto.category
     override val ignoreConnectivityCheck: Boolean = dto.ignoreConnectivityCheck
+    override val heartbeatHistoryEnabled: Boolean = dto.heartbeatHistoryEnabled
 }

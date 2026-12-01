@@ -24,6 +24,17 @@ If you specify a heartbeat interval of 60 seconds and a grace period of 10 secon
 
     You can send heartbeats or even signal explicit failures by sending a `POST` or `GET` request to the right endpoints using your client secret. More details can be found [**here**](../management/push-monitors.md#sending-heartbeats-signaling-failures).
 
+## Heartbeat history
+
+<!-- md:version 4.10.0 -->
+
+If you turn on the [**heartbeat history**](../management/push-monitors.md#heartbeat-history) of a monitor, _Kuvasz_ stores every heartbeat and failure it receives, and every missed heartbeat. You can see them on the monitor's page, so you can tell whether your job ran on time, ran late, failed, or didn't run at all:
+
+- a **chart** shows how long after the previous signal each heartbeat and failure arrived. The times when the monitor was disabled are shaded, as nothing is recorded then.
+- a **list** below the chart shows each of them with its time, and the error message of the failures. You can filter it by type.
+
+You can choose the period of both of them, just like on the charts of the other monitors: one of the predefined periods (e.g. the last 24 hours or the last 7 days), or a range between two dates. You can also select a part of the chart with your mouse to zoom into it.
+
 ## Configuration <!-- md:config ../management/push-monitors.md -->
 
 Please refer to the [**Managing push monitors**](../management/push-monitors.md) section of the documentation for more information on how to configure push monitoring.

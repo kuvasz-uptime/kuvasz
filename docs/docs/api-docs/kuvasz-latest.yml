@@ -3766,6 +3766,118 @@ paths:
       security:
       - apiKey: []
       - bearerAuth: []
+  /api/v3/push-monitors/{monitorId}/heartbeats:
+    get:
+      tags:
+      - Push monitors
+      summary: "Get the recorded heartbeats, failures and missed heartbeats of the\
+        \ given monitor, page by page"
+      description: Only the monitors with an enabled heartbeat history record them
+      operationId: getHeartbeatsPage
+      parameters:
+      - name: monitorId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: period
+        in: query
+        explode: false
+        schema:
+          type: string
+          description: "An ISO-8601 Duration string, e.g. PT24H: returns the items\
+            \ of this long period until now. Use it instead of from and to. If none\
+            \ of them is given, it's PT24H."
+          nullable: true
+      - name: from
+        in: query
+        description: "The start of a range (inclusive), as an ISO-8601 date-time.\
+          \ It has to be given together with to, instead of period."
+        explode: false
+        schema:
+          type: string
+          format: date-time
+          nullable: true
+      - name: to
+        in: query
+        description: "The end of a range (inclusive), as an ISO-8601 date-time, later\
+          \ than from. It has to be given together with from, instead of period."
+        explode: false
+        schema:
+          type: string
+          format: date-time
+          nullable: true
+      - name: type
+        in: query
+        description: Returns only the heartbeats of this type
+        explode: false
+        schema:
+          nullable: true
+          allOf:
+          - $ref: "#/components/schemas/PushHeartbeatType"
+      - name: page
+        in: query
+        description: "The number of the page to return, starting from 1. A page after\
+          \ the last one returns no items."
+        required: false
+        explode: false
+        schema:
+          minimum: 1
+          type: integer
+          format: int32
+          default: 1
+      - name: size
+        in: query
+        description: The number of items on a page
+        required: false
+        explode: false
+        schema:
+          minimum: 1
+          type: integer
+          format: int32
+          default: 25
+      - name: sortedBy
+        in: query
+        description: "The field to sort the heartbeats by. Without sortedBy and sortOrder,\
+          \ the newest heartbeats come first (CREATED_AT, DESC). TYPE sorts in the\
+          \ order HEARTBEAT, FAILURE, MISSED, PAUSED, RESUMED. Heartbeats with the\
+          \ same value are sorted by their ID."
+        explode: false
+        schema:
+          nullable: true
+          allOf:
+          - $ref: "#/components/schemas/PushHeartbeatSortField"
+      - name: sortOrder
+        in: query
+        description: "The order of the sorting, ASC if it's not given"
+        explode: false
+        schema:
+          nullable: true
+          allOf:
+          - $ref: "#/components/schemas/SortOrder"
+      responses:
+        "200":
+          description: Successful query
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PagedResult_PushHeartbeatDto_"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceError"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceError"
+      security:
+      - apiKey: []
+      - bearerAuth: []
   /api/v3/push-monitors/{monitorId}/uptime-events:
     get:
       tags:
@@ -8634,6 +8746,36 @@ components:
           type: integer
           description: "The number of pages, 0 if nothing matches the filters"
           format: int32
+    PagedResult_PushHeartbeatDto_:
+      required:
+      - page
+      - result
+      - size
+      - totalCount
+      - totalPages
+      type: object
+      properties:
+        result:
+          type: array
+          description: The items on the requested page
+          items:
+            $ref: "#/components/schemas/PushHeartbeatDto"
+        page:
+          type: integer
+          description: "The number of the requested page, starting from 1"
+          format: int32
+        size:
+          type: integer
+          description: The requested page size
+          format: int32
+        totalCount:
+          type: integer
+          description: "The number of items matching the filters, on all the pages"
+          format: int64
+        totalPages:
+          type: integer
+          description: "The number of pages, 0 if nothing matches the filters"
+          format: int32
     PagedResult_PushMonitorDetailsDto_:
       required:
       - page
@@ -8887,6 +9029,49 @@ components:
       x-enum-descriptions:
       - "An HTTP proxy, tunneling every connection with the CONNECT method"
       - A SOCKS5 proxy
+    PushHeartbeatDto:
+      required:
+      - createdAt
+      - error
+      - id
+      - type
+      type: object
+      properties:
+        id:
+          type: integer
+          description: The unique identifier of the recorded heartbeat
+          format: int64
+        type:
+          description: "HEARTBEAT for a received heartbeat, FAILURE for a received\
+            \ failure signal, MISSED for a heartbeat interval in which nothing was\
+            \ received, PAUSED for the monitor being disabled, and RESUMED for it\
+            \ being enabled again, as nothing else is recorded while it's disabled"
+          allOf:
+          - $ref: "#/components/schemas/PushHeartbeatType"
+        error:
+          type: string
+          description: "The error of a FAILURE, null otherwise"
+          nullable: true
+        createdAt:
+          type: string
+          description: "When the heartbeat or the failure was received, when the missed\
+            \ heartbeat was detected, or when the monitor was disabled or enabled\
+            \ again"
+          format: date-time
+    PushHeartbeatSortField:
+      type: string
+      enum:
+      - ID
+      - TYPE
+      - CREATED_AT
+    PushHeartbeatType:
+      type: string
+      enum:
+      - HEARTBEAT
+      - FAILURE
+      - MISSED
+      - PAUSED
+      - RESUMED
     PushMonitorCreateDto:
       required:
       - clientSecret
@@ -8964,6 +9149,11 @@ components:
             \ believes that it has no outbound connectivity. Useful for monitors that\
             \ target the local network, since those don't depend on it at all."
           default: false
+        heartbeatHistoryEnabled:
+          type: boolean
+          description: "Whether every received heartbeat and failure signal, and every\
+            \ missed heartbeat is stored in the heartbeat history of the monitor"
+          default: false
     PushMonitorDetailsDto:
       required:
       - category
@@ -8974,6 +9164,7 @@ components:
       - enabled
       - failureCountThreshold
       - gracePeriod
+      - heartbeatHistoryEnabled
       - heartbeatInterval
       - id
       - ignoreConnectivityCheck
@@ -9106,6 +9297,10 @@ components:
           description: "Whether the monitor should keep being checked even when Kuvasz\
             \ believes that it has no outbound connectivity. Useful for monitors that\
             \ target the local network, since those don't depend on it at all."
+        heartbeatHistoryEnabled:
+          type: boolean
+          description: "Whether every received heartbeat and failure signal, and every\
+            \ missed heartbeat is stored in the heartbeat history of the monitor"
     PushMonitorDto:
       required:
       - category
@@ -9115,6 +9310,7 @@ components:
       - enabled
       - failureCountThreshold
       - gracePeriod
+      - heartbeatHistoryEnabled
       - heartbeatInterval
       - id
       - ignoreConnectivityCheck
@@ -9192,6 +9388,10 @@ components:
           description: "Whether the monitor should keep being checked even when Kuvasz\
             \ believes that it has no outbound connectivity. Useful for monitors that\
             \ target the local network, since those don't depend on it at all."
+        heartbeatHistoryEnabled:
+          type: boolean
+          description: "Whether every received heartbeat and failure signal, and every\
+            \ missed heartbeat is stored in the heartbeat history of the monitor"
     PushMonitorFailureDetailsDto:
       type: object
       properties:
@@ -9303,6 +9503,11 @@ components:
           description: "Whether the monitor should keep being checked even when Kuvasz\
             \ believes that it has no outbound connectivity. Useful for monitors that\
             \ target the local network, since those don't depend on it at all."
+          nullable: false
+        heartbeatHistoryEnabled:
+          type: boolean
+          description: "Whether every received heartbeat and failure signal, and every\
+            \ missed heartbeat is stored in the heartbeat history of the monitor"
           nullable: false
     PushMonitoringStatsDto:
       required:

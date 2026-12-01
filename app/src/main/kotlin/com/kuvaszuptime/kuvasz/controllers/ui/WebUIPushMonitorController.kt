@@ -82,6 +82,32 @@ class WebUIPushMonitorController(
         }
     }
 
+    /**
+     * The heartbeats of a monitor on its details page, in the period or the range of the chart above them. Their page
+     * is not put into the URL, since it's the one of the details page.
+     */
+    @Get("/push-monitors/fragments/heartbeats/{monitorId}")
+    @WebSecured
+    @ExecuteOn(TaskExecutors.BLOCKING)
+    @Produces(MediaType.TEXT_HTML)
+    fun pushMonitorHeartbeats(@PathVariable monitorId: Long, request: HttpRequest<*>): String {
+        val query = pushHeartbeatListQuery(request.queryParams(), monitorId)
+        val filters = query.filters
+        val range = filters.range
+        val heartbeats = fetchListPage(query.pageRequest) { pageRequest ->
+            monitorActions.getHeartbeatsPage(
+                monitorId = monitorId,
+                period = if (range == null) filters.period.value else null,
+                from = range?.first,
+                to = range?.second,
+                type = filters.type.value,
+                sorting = query.sorting,
+                pageRequest = pageRequest,
+            )
+        }
+        return renderPushHeartbeats(heartbeats, query.withPage(heartbeats.page))
+    }
+
     @Get("/push-monitors/fragments/details-heading/{monitorId}")
     @WebSecured
     @ExecuteOn(TaskExecutors.BLOCKING)

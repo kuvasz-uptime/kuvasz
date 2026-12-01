@@ -222,6 +222,7 @@ class PushMonitorRepository(
                 .set(PUSH_MONITOR.FAILURE_COUNT_THRESHOLD, updatedMonitor.failureCountThreshold)
                 .set(PUSH_MONITOR.CATEGORY, updatedMonitor.normalizedCategory)
                 .set(PUSH_MONITOR.IGNORE_CONNECTIVITY_CHECK, updatedMonitor.ignoreConnectivityCheck)
+                .set(PUSH_MONITOR.HEARTBEAT_HISTORY_ENABLED, updatedMonitor.heartbeatHistoryEnabled)
                 .set(PUSH_MONITOR.UPDATED_AT, getCurrentTimestamp())
                 .where(PUSH_MONITOR.ID.eq(updatedMonitor.id))
                 .returning(PUSH_MONITOR.asterisk())
@@ -273,6 +274,8 @@ class PushMonitorRepository(
             PUSH_MONITOR.CATEGORY.`as`(PushMonitorDetailsDto::category.name),
             PUSH_MONITOR.IGNORE_CONNECTIVITY_CHECK
                 .`as`(PushMonitorDetailsDto::ignoreConnectivityCheck.name),
+            PUSH_MONITOR.HEARTBEAT_HISTORY_ENABLED
+                .`as`(PushMonitorDetailsDto::heartbeatHistoryEnabled.name),
             PUSH_MONITOR.HEARTBEAT_INTERVAL.`as`(PushMonitorDetailsDto::heartbeatInterval.name),
             PUSH_MONITOR.GRACE_PERIOD.`as`(PushMonitorDetailsDto::gracePeriod.name),
             PUSH_MONITOR.CLIENT_SECRET.`as`(PushMonitorDetailsDto::clientSecret.name),

@@ -95,14 +95,15 @@ The MCP server exposes the following tools to connected clients:
 
 <!-- md:version 4.0.0 -->
 
-| Tool                       | Description                                                                         |
-|----------------------------|-------------------------------------------------------------------------------------|
-| `list-push-monitors`       | List all push monitors with their current uptime status                             |
-| `get-push-monitor-details` | Get detailed information about a push monitor by ID                                 |
-| `get-push-monitor-stats`   | Get uptime statistics (configurable look-back window)                               |
-| `create-push-monitor`      | Create a new push monitor                                                           |
-| `toggle-push-monitor`      | Enable or disable a push monitor                                                    |
-| `delete-push-monitor`      | Permanently delete a push monitor by ID, including all its history and events       |
+| Tool                           | Description                                                                                                                                                            |
+|--------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `list-push-monitors`           | List all push monitors with their current uptime status                                                                                                                |
+| `get-push-monitor-details`     | Get detailed information about a push monitor by ID                                                                                                                    |
+| `get-push-monitor-stats`       | Get uptime statistics (configurable look-back window)                                                                                                                  |
+| `list-push-monitor-heartbeats` | List the received heartbeats, failures and missed heartbeats of a push monitor, if its [**heartbeat history**](../management/push-monitors.md#heartbeat-history) is on |
+| `create-push-monitor`          | Create a new push monitor                                                                                                                                              |
+| `toggle-push-monitor`          | Enable or disable a push monitor                                                                                                                                       |
+| `delete-push-monitor`          | Permanently delete a push monitor by ID, including all its history and events                                                                                          |
 
 ### TCP (port) monitors
 

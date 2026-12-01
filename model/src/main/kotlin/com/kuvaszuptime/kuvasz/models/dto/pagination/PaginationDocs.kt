@@ -16,6 +16,18 @@ object PaginationDocs {
         "The field to sort the events by. Without sortedBy and sortOrder, the newest events come first " +
             "(STARTED_AT, DESC). Events with the same value are sorted by their ID. When sorted by ENDED_AT, the " +
             "ongoing events (which haven't ended yet) come last, whatever the order is."
+    const val HEARTBEAT_SORTED_BY =
+        "The field to sort the heartbeats by. Without sortedBy and sortOrder, the newest heartbeats come first " +
+            "(CREATED_AT, DESC). TYPE sorts in the order HEARTBEAT, FAILURE, MISSED, PAUSED, RESUMED. " +
+            "Heartbeats with the same value are sorted by their ID."
+    const val HEARTBEAT_TYPE_FILTER = "Returns only the heartbeats of this type"
+    const val HISTORY_PERIOD =
+        "An ISO-8601 Duration string, e.g. PT24H: returns the items of this long period until now. Use it instead " +
+            "of from and to. If none of them is given, it's PT24H."
+    const val HISTORY_FROM = "The start of a range (inclusive), as an ISO-8601 date-time. It has to be given " +
+        "together with to, instead of period."
+    const val HISTORY_TO = "The end of a range (inclusive), as an ISO-8601 date-time, later than from. It has to be " +
+        "given together with from, instead of period."
     const val INCIDENT_SORTED_BY =
         "The field to sort the incidents by. Without sortedBy and sortOrder, the latest started incidents come " +
             "first (STARTED_AT, DESC). ID is the ID of the event of the incident. MONITOR_NAME sorts by the display " +

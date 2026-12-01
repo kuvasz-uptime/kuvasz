@@ -80,6 +80,7 @@ class MonitorRoundTripE2ETest(
                     clientSecret = "ab".repeat(18),
                     failureCountThreshold = 3,
                     category = "roundtrip-category",
+                    heartbeatHistoryEnabled = true,
                 )
                 val icmpMonitor = createIcmpMonitor(
                     icmpMonitorRepository,
@@ -210,6 +211,7 @@ class MonitorRoundTripE2ETest(
                     restoredPush.failureCountThreshold shouldBe pushMonitor.failureCountThreshold
                     restoredPush.category shouldBe "roundtrip-category"
                     restoredPush.displayName shouldBe "Round trip PUSH"
+                    restoredPush.heartbeatHistoryEnabled shouldBe true
 
                     val restoredIcmp = icmpMonitorRepository.findByName("roundtrip-icmp").shouldNotBeNull()
                     restoredIcmp.host shouldBe icmpMonitor.host

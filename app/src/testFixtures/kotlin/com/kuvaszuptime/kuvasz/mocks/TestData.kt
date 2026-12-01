@@ -4,6 +4,7 @@ import com.kuvaszuptime.kuvasz.jooq.enums.DnsResponseCode
 import com.kuvaszuptime.kuvasz.jooq.enums.DnsTransport
 import com.kuvaszuptime.kuvasz.jooq.enums.HttpMethod
 import com.kuvaszuptime.kuvasz.jooq.enums.InvestigationStatus
+import com.kuvaszuptime.kuvasz.jooq.enums.PushHeartbeatType
 import com.kuvaszuptime.kuvasz.jooq.enums.SslStatus
 import com.kuvaszuptime.kuvasz.jooq.enums.UptimeStatus
 import com.kuvaszuptime.kuvasz.jooq.tables.DnsMetricsLog.DNS_METRICS_LOG
@@ -14,6 +15,7 @@ import com.kuvaszuptime.kuvasz.jooq.tables.IcmpUptimeEvent.ICMP_UPTIME_EVENT
 import com.kuvaszuptime.kuvasz.jooq.tables.IncidentNote.INCIDENT_NOTE
 import com.kuvaszuptime.kuvasz.jooq.tables.MaintenanceWindow.MAINTENANCE_WINDOW
 import com.kuvaszuptime.kuvasz.jooq.tables.PendingFailure.PENDING_FAILURE
+import com.kuvaszuptime.kuvasz.jooq.tables.PushHeartbeatLog.PUSH_HEARTBEAT_LOG
 import com.kuvaszuptime.kuvasz.jooq.tables.PushUptimeEvent.PUSH_UPTIME_EVENT
 import com.kuvaszuptime.kuvasz.jooq.tables.SslEvent.SSL_EVENT
 import com.kuvaszuptime.kuvasz.jooq.tables.StatusPage.STATUS_PAGE
@@ -29,6 +31,7 @@ import com.kuvaszuptime.kuvasz.jooq.tables.records.IcmpUptimeEventRecord
 import com.kuvaszuptime.kuvasz.jooq.tables.records.IncidentNoteRecord
 import com.kuvaszuptime.kuvasz.jooq.tables.records.MaintenanceWindowRecord
 import com.kuvaszuptime.kuvasz.jooq.tables.records.PendingFailureRecord
+import com.kuvaszuptime.kuvasz.jooq.tables.records.PushHeartbeatLogRecord
 import com.kuvaszuptime.kuvasz.jooq.tables.records.PushMonitorRecord
 import com.kuvaszuptime.kuvasz.jooq.tables.records.PushUptimeEventRecord
 import com.kuvaszuptime.kuvasz.jooq.tables.records.SslEventRecord
@@ -136,6 +139,7 @@ fun createPushMonitor(
     lastHeartbeat: OffsetDateTime? = null,
     failureCountThreshold: Long = 1L,
     category: String? = null,
+    heartbeatHistoryEnabled: Boolean = false,
 ): PushMonitorRecord {
     val monitor = PushMonitorRecord()
         .setName(monitorName)
@@ -149,8 +153,27 @@ fun createPushMonitor(
         .setLastHeartbeat(lastHeartbeat)
         .setFailureCountThreshold(failureCountThreshold)
         .setCategory(category)
+        .setHeartbeatHistoryEnabled(heartbeatHistoryEnabled)
     return repository.returningInsert(monitor)
 }
+
+fun createPushHeartbeatLogRecord(
+    dslContext: DSLContext,
+    monitorId: Long,
+    type: PushHeartbeatType = PushHeartbeatType.HEARTBEAT,
+    error: String? = null,
+    createdAt: OffsetDateTime = getCurrentTimestamp(),
+) = dslContext
+    .insertInto(PUSH_HEARTBEAT_LOG)
+    .set(
+        PushHeartbeatLogRecord()
+            .setMonitorId(monitorId)
+            .setType(type)
+            .setError(error)
+            .setCreatedAt(createdAt)
+    )
+    .returning(PUSH_HEARTBEAT_LOG.asterisk())
+    .fetchOneOrThrow<PushHeartbeatLogRecord>()
 
 fun createPendingFailure(
     dslContext: DSLContext,

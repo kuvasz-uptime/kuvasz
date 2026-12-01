@@ -39,6 +39,8 @@ interface PushMonitorCreator : MonitorCreator<PushMonitorRecord> {
     @get:Positive(message = MonitorValidationMessages.FAILURE_COUNT_THRESHOLD_POSITIVE)
     val failureCountThreshold: Long
 
+    val heartbeatHistoryEnabled: Boolean
+
     override fun toMonitorRecord(validatedIntegrations: Set<IntegrationID>): PushMonitorRecord =
         PushMonitorRecord()
             .setName(name)
@@ -51,4 +53,5 @@ interface PushMonitorCreator : MonitorCreator<PushMonitorRecord> {
             .setFailureCountThreshold(failureCountThreshold)
             .setCategory(normalizedCategory)
             .setIgnoreConnectivityCheck(ignoreConnectivityCheck)
+            .setHeartbeatHistoryEnabled(heartbeatHistoryEnabled)
 }

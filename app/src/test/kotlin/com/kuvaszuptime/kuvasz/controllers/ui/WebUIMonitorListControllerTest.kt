@@ -1,10 +1,12 @@
 package com.kuvaszuptime.kuvasz.controllers.ui
 
 import com.kuvaszuptime.kuvasz.DatabaseBehaviorSpec
+import com.kuvaszuptime.kuvasz.jooq.enums.PushHeartbeatType
 import com.kuvaszuptime.kuvasz.mocks.createDnsMonitor
 import com.kuvaszuptime.kuvasz.mocks.createDockerMonitor
 import com.kuvaszuptime.kuvasz.mocks.createHttpMonitor
 import com.kuvaszuptime.kuvasz.mocks.createIcmpMonitor
+import com.kuvaszuptime.kuvasz.mocks.createPushHeartbeatLogRecord
 import com.kuvaszuptime.kuvasz.mocks.createPushMonitor
 import com.kuvaszuptime.kuvasz.mocks.createTcpMonitor
 import com.kuvaszuptime.kuvasz.repositories.DnsMonitorRepository
@@ -13,6 +15,8 @@ import com.kuvaszuptime.kuvasz.repositories.HttpMonitorRepository
 import com.kuvaszuptime.kuvasz.repositories.IcmpMonitorRepository
 import com.kuvaszuptime.kuvasz.repositories.PushMonitorRepository
 import com.kuvaszuptime.kuvasz.repositories.TcpMonitorRepository
+import com.kuvaszuptime.kuvasz.util.getCurrentTimestamp
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.assertions.withClue
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
@@ -23,13 +27,17 @@ import io.micronaut.http.HttpResponse
 import io.micronaut.http.HttpStatus
 import io.micronaut.http.client.HttpClient
 import io.micronaut.http.client.annotation.Client
+import io.micronaut.http.client.exceptions.HttpClientResponseException
 import io.micronaut.test.extensions.kotest5.annotation.MicronautTest
 import io.micronaut.views.htmx.http.HtmxResponseHeaders
 import kotlinx.coroutines.reactive.awaitFirst
 
+private const val HEARTBEAT_COUNT = 12
+
 /**
- * The HTTP contract of the monitor list pages of the web UI: the binding of the query parameters of the lists, and the
- * URL their fragments give htmx to replace the one of the page with. What the lists render is covered by the UI tests.
+ * The HTTP contract of the monitor list pages of the web UI, and of the heartbeat list of a push monitor's details
+ * page: the binding of the query parameters of the lists, and the URL their fragments give htmx to replace the one of
+ * the page with. What the lists render is covered by the UI tests.
  */
 @MicronautTest
 @Property(name = "micronaut.security.enabled", value = "false")
@@ -134,6 +142,60 @@ class WebUIMonitorListControllerTest(
                             get("$listPath?page=2").header(HtmxResponseHeaders.HX_REPLACE_URL).shouldBeNull()
                         }
                     }
+                }
+            }
+        }
+
+        given("the heartbeat list on the details page of a push monitor") {
+
+            `when`("it's requested with a page and the filters of the chart") {
+                val monitor = createPushMonitor(pushMonitorRepository, heartbeatHistoryEnabled = true)
+                repeat(HEARTBEAT_COUNT) { index ->
+                    createPushHeartbeatLogRecord(
+                        dslContext,
+                        monitor.id,
+                        type = PushHeartbeatType.FAILURE,
+                        createdAt = getCurrentTimestamp().minusMinutes(index + 1L),
+                    )
+                }
+                val response =
+                    get("/push-monitors/fragments/heartbeats/${monitor.id}?period=PT1H&type=FAILURE&size=10&page=2")
+
+                then("the page is shown, without replacing the URL of the details page") {
+                    response.status shouldBe HttpStatus.OK
+                    response.header(HtmxResponseHeaders.HX_REPLACE_URL).shouldBeNull()
+                    response.body() shouldContain """data-list-page="2""""
+                }
+            }
+
+            `when`("its parameters were edited by hand") {
+                val monitor = createPushMonitor(pushMonitorRepository, heartbeatHistoryEnabled = true)
+                val queries = listOf(
+                    "period=nope",
+                    "type=nope",
+                    "from=yesterday&to=today",
+                    "from=2026-11-30T12:00:00Z&to=2026-11-30T10:00:00Z",
+                    "from=2026-11-30T10:00:00Z",
+                    "page=999",
+                )
+
+                then("they fall back to their defaults instead of failing the request") {
+                    queries.forEach { query ->
+                        withClue(query) {
+                            get("/push-monitors/fragments/heartbeats/${monitor.id}?$query").status shouldBe
+                                HttpStatus.OK
+                        }
+                    }
+                }
+            }
+
+            `when`("the monitor doesn't exist") {
+
+                then("a 404 is returned") {
+                    val exception = shouldThrow<HttpClientResponseException> {
+                        get("/push-monitors/fragments/heartbeats/1234")
+                    }
+                    exception.status shouldBe HttpStatus.NOT_FOUND
                 }
             }
         }

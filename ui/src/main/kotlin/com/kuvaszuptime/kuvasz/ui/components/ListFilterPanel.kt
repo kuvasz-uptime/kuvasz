@@ -2,6 +2,7 @@ package com.kuvaszuptime.kuvasz.ui.components
 
 import com.iodesystems.htmx.Htmx.Companion.hx
 import com.kuvaszuptime.kuvasz.i18n.Messages
+import com.kuvaszuptime.kuvasz.ui.*
 import com.kuvaszuptime.kuvasz.ui.CSSClass.*
 import com.kuvaszuptime.kuvasz.ui.icons.*
 import com.kuvaszuptime.kuvasz.ui.utils.*
@@ -101,20 +102,7 @@ private fun FlowContent.filterControl(filter: ListFilter) {
 
         is ChoiceFilter<*> -> {
             formLabel(filter.label, inputName = inputId)
-            choiceSelect(inputId, stateValue) {
-                option {
-                    value = NO_PARAMETER_OPTION
-                    selected = filter.selected == null
-                    +filter.anyLabel
-                }
-                filter.options.forEach { option ->
-                    option {
-                        value = option.queryValue.asJsonString()
-                        selected = option == filter.selected
-                        +option.label
-                    }
-                }
-            }
+            choiceFilterSelect(filter)
         }
 
         is DefaultedChoiceFilter<*> -> {
@@ -130,6 +118,9 @@ private fun FlowContent.filterControl(filter: ListFilter) {
                 }
             }
         }
+
+        // Only used by lists that get it from elsewhere (e.g. the heartbeat history from its chart), not from a panel
+        is DateTimeFilter -> Unit
 
         is MultiChoiceFilter<*> -> {
             formLabel(filter.label)
@@ -156,6 +147,27 @@ private fun FlowContent.filterControl(filter: ListFilter) {
     }
 }
 
+/**
+ * The select of a [ChoiceFilter], bound to the state of the listQuery Alpine.js component it's in, see kuvasz.js. It's
+ * a part of the filter panel, but it can stand on its own too, e.g. next to a list without a panel.
+ */
+internal fun FlowContent.choiceFilterSelect(filter: ChoiceFilter<*>, cssClasses: Set<CSSClass> = emptySet()) {
+    choiceSelect("list-filter-${filter.param}", "filters['${filter.param}']", cssClasses) {
+        option {
+            value = NO_PARAMETER_OPTION
+            selected = filter.selected == null
+            +filter.anyLabel
+        }
+        filter.options.forEach { option ->
+            option {
+                value = option.queryValue.asJsonString()
+                selected = option == filter.selected
+                +option.label
+            }
+        }
+    }
+}
+
 // The value of the option of a select that leaves the parameter out, see choiceSelect()
 private const val NO_PARAMETER_OPTION = "null"
 
@@ -163,9 +175,14 @@ private const val NO_PARAMETER_OPTION = "null"
  * The select of a choice filter. The values of its options are JSON, so leaving the parameter out (null) and an empty
  * parameter, like the one of the monitors without a category, can be told apart.
  */
-private fun FlowContent.choiceSelect(inputId: String, stateValue: String, options: SELECT.() -> Unit) {
+private fun FlowContent.choiceSelect(
+    inputId: String,
+    stateValue: String,
+    cssClasses: Set<CSSClass> = emptySet(),
+    options: SELECT.() -> Unit,
+) {
     select {
-        classes(FORM_SELECT)
+        classes(setOf(FORM_SELECT) + cssClasses)
         id = inputId
         testId(inputId)
         xBindValue("JSON.stringify($stateValue)")

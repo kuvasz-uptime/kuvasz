@@ -9,6 +9,7 @@ import tools.jackson.databind.ObjectMapper
 import tools.jackson.databind.node.ObjectNode
 import tools.jackson.module.kotlin.jacksonObjectMapper
 import java.time.Duration
+import java.time.OffsetDateTime
 
 private val objectMapper: ObjectMapper = jacksonObjectMapper()
 
@@ -16,6 +17,8 @@ fun monitorToggleUpdate(enabled: Boolean): ObjectNode =
     objectMapper.createObjectNode().put(MonitorDetailsDto::enabled.name, enabled)
 
 fun String?.asDuration() = this?.ifBlank { null }?.let { Duration.parse(it) }
+
+fun String?.asOffsetDateTime() = this?.ifBlank { null }?.let { OffsetDateTime.parse(it) }
 
 /** The page a list tool returns: the first one, with the same size as the API's, if the args are omitted. */
 fun pageRequestOf(page: Int?, size: Int?): PageRequest {

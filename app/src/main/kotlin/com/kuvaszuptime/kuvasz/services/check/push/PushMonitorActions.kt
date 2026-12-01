@@ -2,6 +2,7 @@ package com.kuvaszuptime.kuvasz.services.check.push
 
 import com.kuvaszuptime.kuvasz.config.AppConfig
 import com.kuvaszuptime.kuvasz.handlers.DatabaseEventHandler
+import com.kuvaszuptime.kuvasz.jooq.enums.PushHeartbeatType
 import com.kuvaszuptime.kuvasz.jooq.enums.UptimeStatus
 import com.kuvaszuptime.kuvasz.jooq.tables.pojos.PushMonitor
 import com.kuvaszuptime.kuvasz.jooq.tables.records.PushMonitorRecord
@@ -12,6 +13,8 @@ import com.kuvaszuptime.kuvasz.models.dto.event.PushUptimeEventDto
 import com.kuvaszuptime.kuvasz.models.dto.monitor.PushMonitorDetailsDto
 import com.kuvaszuptime.kuvasz.models.dto.monitor.monitorId
 import com.kuvaszuptime.kuvasz.models.dto.monitor.monitorsWithCategory
+import com.kuvaszuptime.kuvasz.models.dto.monitor.push.PushHeartbeatDto
+import com.kuvaszuptime.kuvasz.models.dto.monitor.push.PushHeartbeatSortField
 import com.kuvaszuptime.kuvasz.models.dto.monitor.push.PushMonitorCreateDto
 import com.kuvaszuptime.kuvasz.models.dto.monitor.push.PushMonitorSortField
 import com.kuvaszuptime.kuvasz.models.dto.monitor.push.PushMonitorStatsDto
@@ -22,6 +25,7 @@ import com.kuvaszuptime.kuvasz.models.events.PushMonitorDownEvent
 import com.kuvaszuptime.kuvasz.models.events.PushMonitorUpEvent
 import com.kuvaszuptime.kuvasz.models.monitor.CategoryFilter
 import com.kuvaszuptime.kuvasz.models.monitor.MonitorID
+import com.kuvaszuptime.kuvasz.models.pagination.ListDefaults
 import com.kuvaszuptime.kuvasz.models.pagination.PageRequest
 import com.kuvaszuptime.kuvasz.models.pagination.Sorting
 import com.kuvaszuptime.kuvasz.repositories.PushUptimeEventRepository
@@ -32,8 +36,10 @@ import com.kuvaszuptime.kuvasz.services.check.isDownNow
 import com.kuvaszuptime.kuvasz.services.integrations.IntegrationRepository
 import com.kuvaszuptime.kuvasz.services.maintenance.MaintenanceWindowService
 import com.kuvaszuptime.kuvasz.services.monitor.MonitorActions
+import com.kuvaszuptime.kuvasz.services.monitor.historyPeriodOf
 import com.kuvaszuptime.kuvasz.services.statuspage.StatusPageCacheInvalidator
 import com.kuvaszuptime.kuvasz.services.statuspage.StatusPageMonitorDataProvider
+import com.kuvaszuptime.kuvasz.util.getCurrentTimestamp
 import com.kuvaszuptime.kuvasz.util.transactionResultWithError
 import com.kuvaszuptime.kuvasz.validation.IntegrationIdValidator
 import io.micronaut.validation.validator.Validator
@@ -45,6 +51,7 @@ import java.time.Duration
 import java.time.OffsetDateTime
 
 @Singleton
+@Suppress("TooManyFunctions")
 class PushMonitorActions(
     private val uptimeEventRepository: PushUptimeEventRepository,
     private val dslContext: DSLContext,
@@ -75,6 +82,8 @@ class PushMonitorActions(
 
     private val monitorRepository = monitorTypeSupport.repository
     private val pendingFailureRepository = monitorTypeSupport.pendingFailureRepository
+    private val heartbeatLogRepository = monitorTypeSupport.heartbeatLogRepository
+    private val typeSupport = monitorTypeSupport
 
     fun getMonitorDetails(monitorId: Long): PushMonitorDetailsDto {
         val monitorFromRepo =
@@ -100,6 +109,15 @@ class PushMonitorActions(
             monitorRepository.updateLastHeartbeat(clientSecret, timestamp, txCtx)
                 ?.takeIf { it.enabled }
                 ?.let { updatedMonitor ->
+                    if (updatedMonitor.heartbeatHistoryEnabled) {
+                        heartbeatLogRepository.insertLog(
+                            updatedMonitor.id,
+                            PushHeartbeatType.HEARTBEAT,
+                            error = null,
+                            createdAt = timestamp,
+                            txCtx = txCtx,
+                        )
+                    }
                     PushMonitorUpEvent(
                         monitor = updatedMonitor,
                         previousEvent = uptimeEventRepository.getPreviousEventByMonitorId(updatedMonitor.id, txCtx),
@@ -152,7 +170,10 @@ class PushMonitorActions(
         val validatedIntegrations =
             integrationIdValidator.validateIntegrationIds(monitorCreateDto.integrations.orEmpty())
 
+        // Not in one transaction with the rest: the uniqueness of the client secret is only checked on commit (it's a
+        // deferred constraint), which the duplication check of the insert couldn't catch then
         return monitorRepository.returningInsert(monitorCreateDto.toMonitorRecord(validatedIntegrations))
+            .also { created -> typeSupport.onUpserted(previous = null, upserted = created, txCtx = dslContext) }
             .also { announceCreation() }
     }
 
@@ -186,6 +207,28 @@ class PushMonitorActions(
         monitorRepository.findById(monitorId, null)
             .orThrowNotFound(monitorId)
             .let { monitor -> uptimeEventRepository.getEventsPage(monitor.id, sorting, pageRequest) }
+
+    /**
+     * The recorded heartbeats of a monitor in a [period] until now, or between [from] and [to]. If none of them is
+     * given, it's the last [ListDefaults.HEARTBEAT_PERIOD].
+     */
+    fun getHeartbeatsPage(
+        monitorId: Long,
+        period: Duration?,
+        from: OffsetDateTime?,
+        to: OffsetDateTime?,
+        type: PushHeartbeatType?,
+        sorting: Sorting<PushHeartbeatSortField>,
+        pageRequest: PageRequest,
+    ): PagedResult<PushHeartbeatDto> {
+        val defaultedPeriod = period ?: ListDefaults.HEARTBEAT_PERIOD.takeIf { from == null && to == null }
+        val history = historyPeriodOf(defaultedPeriod, from, to)
+        return monitorRepository.findById(monitorId, null)
+            .orThrowNotFound(monitorId)
+            .let { monitor ->
+                heartbeatLogRepository.getLogsPage(monitor.id, history.from, history.to, type, sorting, pageRequest)
+            }
+    }
 
     fun getMonitorStats(monitorId: Long, period: Duration): PushMonitorStatsDto =
         withUptimeHistory(monitorId, period) { monitor, uptimeHistory ->
@@ -231,6 +274,16 @@ class PushMonitorActions(
         val monitorWithEvent = dslContext.transactionResultWithError { config ->
             val txCtx = config.dsl()
             monitorRepository.findEnabledByClientSecret(clientSecret, txCtx)?.let { monitor ->
+                // Recorded even if the failure doesn't reach the threshold of the monitor, as it was received anyway
+                if (monitor.heartbeatHistoryEnabled) {
+                    heartbeatLogRepository.insertLog(
+                        monitor.id,
+                        PushHeartbeatType.FAILURE,
+                        error,
+                        createdAt = getCurrentTimestamp(),
+                        txCtx = txCtx,
+                    )
+                }
                 val event = PushMonitorDownEvent(
                     monitor,
                     error,

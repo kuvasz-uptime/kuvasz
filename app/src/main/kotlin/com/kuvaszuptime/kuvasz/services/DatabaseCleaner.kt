@@ -9,6 +9,7 @@ import com.kuvaszuptime.kuvasz.repositories.IcmpMetricsLogRepository
 import com.kuvaszuptime.kuvasz.repositories.IcmpUptimeEventRepository
 import com.kuvaszuptime.kuvasz.repositories.IntegrationThreadRepository
 import com.kuvaszuptime.kuvasz.repositories.MaintenanceWindowRepository
+import com.kuvaszuptime.kuvasz.repositories.PushHeartbeatLogRepository
 import com.kuvaszuptime.kuvasz.repositories.PushUptimeEventRepository
 import com.kuvaszuptime.kuvasz.repositories.SSLEventRepository
 import com.kuvaszuptime.kuvasz.repositories.DockerMetricsLogRepository
@@ -37,6 +38,7 @@ class DatabaseCleaner(
     private val tcpMetricsLogRepository: TcpMetricsLogRepository,
     private val dnsMetricsLogRepository: DnsMetricsLogRepository,
     private val dockerMetricsLogRepository: DockerMetricsLogRepository,
+    private val pushHeartbeatLogRepository: PushHeartbeatLogRepository,
     private val sslEventRepository: SSLEventRepository,
     private val maintenanceWindowRepository: MaintenanceWindowRepository,
     private val maintenanceWindowCalculator: MaintenanceWindowCalculator,
@@ -65,6 +67,7 @@ class DatabaseCleaner(
         val deletedTcpMetricsLogs = tcpMetricsLogRepository.deleteLogsBeforeDate(latencyLimit)
         val deletedDnsMetricsLogs = dnsMetricsLogRepository.deleteLogsBeforeDate(latencyLimit)
         val deletedDockerMetricsLogs = dockerMetricsLogRepository.deleteLogsBeforeDate(latencyLimit)
+        val deletedPushHeartbeatLogs = pushHeartbeatLogRepository.deleteLogsBeforeDate(latencyLimit)
         val activeWindowIds = maintenanceWindowRepository.fetchByEnabled(enabled = true)
             .filter { window -> maintenanceWindowCalculator.isActive(window) }
             .map { window -> window.id }
@@ -81,6 +84,7 @@ class DatabaseCleaner(
         logger.info("$deletedTcpMetricsLogs TCP_METRICS_LOG record has been deleted")
         logger.info("$deletedDnsMetricsLogs DNS_METRICS_LOG record has been deleted")
         logger.info("$deletedDockerMetricsLogs DOCKER_METRICS_LOG record has been deleted")
+        logger.info("$deletedPushHeartbeatLogs PUSH_HEARTBEAT_LOG record has been deleted")
         logger.info("$deletedSSLEvents SSL_EVENT record has been deleted")
         logger.info("$deletedMaintenanceThreads orphaned maintenance INTEGRATION_THREAD record has been deleted")
     }
