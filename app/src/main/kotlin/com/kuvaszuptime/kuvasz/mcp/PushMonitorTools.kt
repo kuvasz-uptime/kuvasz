@@ -3,7 +3,10 @@ package com.kuvaszuptime.kuvasz.mcp
 import com.kuvaszuptime.kuvasz.controllers.monitor.CheckPushMonitorsWritable
 import com.kuvaszuptime.kuvasz.mcp.ToolNames.GET_APP_SETTINGS
 import com.kuvaszuptime.kuvasz.mcp.ToolNames.LIST_INTEGRATIONS
+import com.kuvaszuptime.kuvasz.jooq.enums.PushHeartbeatType
 import com.kuvaszuptime.kuvasz.mcp.schemas.DeleteResultSchema
+import com.kuvaszuptime.kuvasz.mcp.schemas.PushHeartbeatListSchema
+import com.kuvaszuptime.kuvasz.mcp.schemas.PushHeartbeatSchema
 import com.kuvaszuptime.kuvasz.mcp.schemas.PushMonitorCreatorSchema
 import com.kuvaszuptime.kuvasz.mcp.schemas.PushMonitorDetailsSchema
 import com.kuvaszuptime.kuvasz.mcp.schemas.PushMonitorListSchema
@@ -98,6 +101,52 @@ class PushMonitorTools(
             period = period.asDuration() ?: DEFAULT_STATS_PERIOD,
         )
         return PushMonitorStatsSchema.fromDto(stats)
+    }
+
+    @Tool(
+        name = ToolNames.LIST_PUSH_MONITOR_HEARTBEATS,
+        description = "Lists the recorded heartbeats, failures and missed heartbeats of a push (heartbeat) monitor, " +
+            "the newest first by default. They show whether a job ran on time, ran late, failed (with its error), " +
+            "or didn't run at all. Only the monitors with 'heartbeatHistoryEnabled' record them, and only for as " +
+            "long as the latency data retention ('latencyDataRetentionDays' from the $GET_APP_SETTINGS tool). " +
+            "Defaults to the last 24 hours." + ListToolArgs.PAGINATION_NOTE,
+        annotations = Tool.ToolAnnotations(readOnlyHint = true, destructiveHint = false, idempotentHint = false)
+    )
+    fun listPushMonitorHeartbeats(
+        @ToolArg(description = "The numeric ID of the push monitor") monitorId: Long,
+        @ToolArg(description = "ISO 8601 duration look-back window, e.g. 'PT24H' or 'P7D'. Use it instead of " +
+            "'from' and 'to'. Defaults to PT24H if none of them is given.")
+        period: String? = null,
+        @ToolArg(description = "The start of a range (inclusive) as an ISO 8601 date-time with an offset, e.g. " +
+            "'2026-11-30T08:00:00Z'. Give it together with 'to', instead of 'period'.")
+        from: String? = null,
+        @ToolArg(description = "The end of a range (inclusive) as an ISO 8601 date-time with an offset, later than " +
+            "'from'. Give it together with 'from', instead of 'period'.")
+        to: String? = null,
+        @ToolArg(description = "Filter by the type of the heartbeats, one of: 'HEARTBEAT', 'FAILURE', 'MISSED'. " +
+            "Omit for every type.")
+        type: String? = null,
+        @ToolArg(description = ListToolArgs.PAGE) page: Int? = null,
+        @ToolArg(description = ListToolArgs.SIZE) size: Int? = null,
+        @ToolArg(description = ListToolArgs.SORTED_BY) sortedBy: String? = null,
+        @ToolArg(description = ListToolArgs.SORT_ORDER) sortOrder: String? = null,
+    ): PushHeartbeatListSchema {
+        val heartbeats = pushMonitorActions.getHeartbeatsPage(
+            monitorId = monitorId,
+            period = period.asDuration(),
+            from = from.asOffsetDateTime(),
+            to = to.asOffsetDateTime(),
+            type = type?.ifBlank { null }?.toEnumArg<PushHeartbeatType>("type"),
+            sorting = sortingOf(sortedBy, sortOrder, default = ListDefaults.HEARTBEAT_SORTING),
+            pageRequest = pageRequestOf(page, size),
+        )
+        return PushHeartbeatListSchema(
+            heartbeats = heartbeats.result.map { PushHeartbeatSchema.fromDto(it) },
+            page = heartbeats.page,
+            size = heartbeats.size,
+            totalCount = heartbeats.totalCount,
+            totalPages = heartbeats.totalPages,
+        )
     }
 
     @Tool(

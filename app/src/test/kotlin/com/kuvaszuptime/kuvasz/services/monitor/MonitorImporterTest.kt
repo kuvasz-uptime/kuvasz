@@ -879,6 +879,22 @@ class MonitorImporterTest(
                 }
             }
 
+            `when`("an import leaves out a push monitor with a heartbeat history") {
+                monitorImporter.importPushMonitorConfigs(
+                    listOf(pushAdapter("push-removed", heartbeatHistoryEnabled = true)),
+                    dryRun = false,
+                )
+                val removed = pushMonitorRepository.findByName("push-removed").shouldNotBeNull()
+                createPushHeartbeatLogRecord(dslContext, removed.id)
+
+                monitorImporter.importPushMonitorConfigs(emptyList(), dryRun = false)
+
+                then("the monitor is deleted, together with its heartbeat history") {
+                    pushMonitorRepository.findById(removed.id, null).shouldBeNull()
+                    dslContext.fetchCount(PUSH_HEARTBEAT_LOG, PUSH_HEARTBEAT_LOG.MONITOR_ID.eq(removed.id)) shouldBe 0
+                }
+            }
+
             `when`("an import leaves the failure counting settings of an existing push monitor intact") {
                 monitorImporter.importPushMonitorConfigs(listOf(pushAdapter("push-untouched")), dryRun = false)
                 val monitor = pushMonitorRepository.findByName("push-untouched").shouldNotBeNull()

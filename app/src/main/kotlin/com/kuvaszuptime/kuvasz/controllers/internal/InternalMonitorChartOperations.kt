@@ -3,6 +3,7 @@ package com.kuvaszuptime.kuvasz.controllers.internal
 import com.kuvaszuptime.kuvasz.models.dto.monitor.chart.DockerChartDto
 import com.kuvaszuptime.kuvasz.models.dto.monitor.chart.IcmpChartDto
 import com.kuvaszuptime.kuvasz.models.dto.monitor.chart.LatencyChartDto
+import com.kuvaszuptime.kuvasz.models.dto.monitor.chart.PushHeartbeatChartDto
 import io.micronaut.http.annotation.Get
 import io.micronaut.http.annotation.PathVariable
 import io.micronaut.http.annotation.QueryValue
@@ -54,4 +55,12 @@ interface InternalMonitorChartOperations {
         @QueryValue from: OffsetDateTime?,
         @QueryValue to: OffsetDateTime?,
     ): DockerChartDto
+
+    @Get("/push/{monitorId}")
+    fun getPushMonitorChart(
+        @PathVariable monitorId: Long,
+        @QueryValue period: Duration?,
+        @QueryValue from: OffsetDateTime?,
+        @QueryValue to: OffsetDateTime?,
+    ): PushHeartbeatChartDto
 }

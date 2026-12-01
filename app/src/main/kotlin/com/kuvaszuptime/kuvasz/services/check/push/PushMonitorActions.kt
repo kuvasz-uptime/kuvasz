@@ -13,6 +13,8 @@ import com.kuvaszuptime.kuvasz.models.dto.event.PushUptimeEventDto
 import com.kuvaszuptime.kuvasz.models.dto.monitor.PushMonitorDetailsDto
 import com.kuvaszuptime.kuvasz.models.dto.monitor.monitorId
 import com.kuvaszuptime.kuvasz.models.dto.monitor.monitorsWithCategory
+import com.kuvaszuptime.kuvasz.models.dto.monitor.push.PushHeartbeatDto
+import com.kuvaszuptime.kuvasz.models.dto.monitor.push.PushHeartbeatSortField
 import com.kuvaszuptime.kuvasz.models.dto.monitor.push.PushMonitorCreateDto
 import com.kuvaszuptime.kuvasz.models.dto.monitor.push.PushMonitorSortField
 import com.kuvaszuptime.kuvasz.models.dto.monitor.push.PushMonitorStatsDto
@@ -23,6 +25,7 @@ import com.kuvaszuptime.kuvasz.models.events.PushMonitorDownEvent
 import com.kuvaszuptime.kuvasz.models.events.PushMonitorUpEvent
 import com.kuvaszuptime.kuvasz.models.monitor.CategoryFilter
 import com.kuvaszuptime.kuvasz.models.monitor.MonitorID
+import com.kuvaszuptime.kuvasz.models.pagination.ListDefaults
 import com.kuvaszuptime.kuvasz.models.pagination.PageRequest
 import com.kuvaszuptime.kuvasz.models.pagination.Sorting
 import com.kuvaszuptime.kuvasz.repositories.PushUptimeEventRepository
@@ -33,6 +36,7 @@ import com.kuvaszuptime.kuvasz.services.check.isDownNow
 import com.kuvaszuptime.kuvasz.services.integrations.IntegrationRepository
 import com.kuvaszuptime.kuvasz.services.maintenance.MaintenanceWindowService
 import com.kuvaszuptime.kuvasz.services.monitor.MonitorActions
+import com.kuvaszuptime.kuvasz.services.monitor.historyPeriodOf
 import com.kuvaszuptime.kuvasz.services.statuspage.StatusPageCacheInvalidator
 import com.kuvaszuptime.kuvasz.services.statuspage.StatusPageMonitorDataProvider
 import com.kuvaszuptime.kuvasz.util.getCurrentTimestamp
@@ -47,6 +51,7 @@ import java.time.Duration
 import java.time.OffsetDateTime
 
 @Singleton
+@Suppress("TooManyFunctions")
 class PushMonitorActions(
     private val uptimeEventRepository: PushUptimeEventRepository,
     private val dslContext: DSLContext,
@@ -198,6 +203,28 @@ class PushMonitorActions(
         monitorRepository.findById(monitorId, null)
             .orThrowNotFound(monitorId)
             .let { monitor -> uptimeEventRepository.getEventsPage(monitor.id, sorting, pageRequest) }
+
+    /**
+     * The recorded heartbeats of a monitor in a [period] until now, or between [from] and [to]. If none of them is
+     * given, it's the last [ListDefaults.HEARTBEAT_PERIOD].
+     */
+    fun getHeartbeatsPage(
+        monitorId: Long,
+        period: Duration?,
+        from: OffsetDateTime?,
+        to: OffsetDateTime?,
+        type: PushHeartbeatType?,
+        sorting: Sorting<PushHeartbeatSortField>,
+        pageRequest: PageRequest,
+    ): PagedResult<PushHeartbeatDto> {
+        val defaultedPeriod = period ?: ListDefaults.HEARTBEAT_PERIOD.takeIf { from == null && to == null }
+        val history = historyPeriodOf(defaultedPeriod, from, to)
+        return monitorRepository.findById(monitorId, null)
+            .orThrowNotFound(monitorId)
+            .let { monitor ->
+                heartbeatLogRepository.getLogsPage(monitor.id, history.from, history.to, type, sorting, pageRequest)
+            }
+    }
 
     fun getMonitorStats(monitorId: Long, period: Duration): PushMonitorStatsDto =
         withUptimeHistory(monitorId, period) { monitor, uptimeHistory ->

@@ -888,8 +888,10 @@ class PushMonitorControllerTest(
                     heartbeatInterval = 10,
                     gracePeriod = 0,
                     clientSecret = randomClientSecret(),
+                    heartbeatHistoryEnabled = true,
                 )
                 val createdMonitor = monitorClient.createMonitor(monitorToCreate)
+                createPushHeartbeatLogRecord(dslContext, createdMonitor.id)
                 val deleteRequest = HttpRequest.DELETE<Any>("/api/v2/push-monitors/${createdMonitor.id}")
                 val subscriber = TestSubscriber<MonitorLifecycleEvent>()
                 eventDispatcher.subscribeToMonitorLifecycleEvents { it.forwardToSubscriber(subscriber) }
@@ -897,9 +899,13 @@ class PushMonitorControllerTest(
                 val response = client.exchange(deleteRequest).awaitFirst()
                 val monitorInDb = monitorRepository.findById(createdMonitor.id, null)
 
-                then("it should delete the monitor") {
+                then("it should delete the monitor, together with its heartbeat history") {
                     response.status shouldBe HttpStatus.NO_CONTENT
                     monitorInDb shouldBe null
+                    dslContext.fetchCount(
+                        PUSH_HEARTBEAT_LOG,
+                        PUSH_HEARTBEAT_LOG.MONITOR_ID.eq(createdMonitor.id),
+                    ) shouldBe 0
 
                     // A delete event should be dispatched
                     val expectedEvent = subscriber.awaitCount(1).values().first()

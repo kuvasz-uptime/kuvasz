@@ -4,6 +4,7 @@ import com.kuvaszuptime.kuvasz.controllers.API_INTERNAL_PREFIX
 import com.kuvaszuptime.kuvasz.models.dto.monitor.chart.DockerChartDto
 import com.kuvaszuptime.kuvasz.models.dto.monitor.chart.IcmpChartDto
 import com.kuvaszuptime.kuvasz.models.dto.monitor.chart.LatencyChartDto
+import com.kuvaszuptime.kuvasz.models.dto.monitor.chart.PushHeartbeatChartDto
 import com.kuvaszuptime.kuvasz.services.monitor.MonitorChartService
 import io.micronaut.http.annotation.Controller
 import io.micronaut.scheduling.TaskExecutors
@@ -57,4 +58,12 @@ class InternalMonitorChartController(
         from: OffsetDateTime?,
         to: OffsetDateTime?,
     ): DockerChartDto = monitorChartService.getDockerMonitorChart(monitorId, period, from, to)
+
+    @ExecuteOn(TaskExecutors.BLOCKING)
+    override fun getPushMonitorChart(
+        monitorId: Long,
+        period: Duration?,
+        from: OffsetDateTime?,
+        to: OffsetDateTime?,
+    ): PushHeartbeatChartDto = monitorChartService.getPushMonitorChart(monitorId, period, from, to)
 }

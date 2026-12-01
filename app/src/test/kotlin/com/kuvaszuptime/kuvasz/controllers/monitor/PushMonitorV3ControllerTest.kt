@@ -1,15 +1,19 @@
 package com.kuvaszuptime.kuvasz.controllers.monitor
 
 import com.kuvaszuptime.kuvasz.DatabaseBehaviorSpec
+import com.kuvaszuptime.kuvasz.jooq.enums.PushHeartbeatType
 import com.kuvaszuptime.kuvasz.jooq.enums.UptimeStatus
 import com.kuvaszuptime.kuvasz.jooq.tables.PushMonitor.PUSH_MONITOR
 import com.kuvaszuptime.kuvasz.mocks.createMaintenanceWindow
+import com.kuvaszuptime.kuvasz.mocks.createPushHeartbeatLogRecord
 import com.kuvaszuptime.kuvasz.mocks.createPushMonitor
 import com.kuvaszuptime.kuvasz.mocks.createPushUptimeEventRecord
 import com.kuvaszuptime.kuvasz.models.MonitorType
 import com.kuvaszuptime.kuvasz.models.dto.event.EventSortField
 import com.kuvaszuptime.kuvasz.models.dto.event.PushUptimeEventDto
 import com.kuvaszuptime.kuvasz.models.dto.monitor.PushMonitorDetailsDto
+import com.kuvaszuptime.kuvasz.models.dto.monitor.push.PushHeartbeatDto
+import com.kuvaszuptime.kuvasz.models.dto.monitor.push.PushHeartbeatSortField
 import com.kuvaszuptime.kuvasz.models.dto.monitor.push.PushMonitorSortField
 import com.kuvaszuptime.kuvasz.models.dto.pagination.SortOrder
 import com.kuvaszuptime.kuvasz.models.monitor.MonitorID
@@ -29,6 +33,7 @@ import io.micronaut.http.client.annotation.Client
 import io.micronaut.http.client.exceptions.HttpClientResponseException
 import io.micronaut.test.extensions.kotest5.annotation.MicronautTest
 import kotlinx.coroutines.reactive.awaitFirst
+import java.time.Duration
 import java.time.OffsetDateTime
 
 @MicronautTest(environments = ["full-integrations-setup"])
@@ -393,7 +398,152 @@ class PushMonitorV3ControllerTest(
                 }
             }
         }
+
+        given("the v3 getHeartbeatsPage() endpoint") {
+
+            `when`("the heartbeats of a monitor are fetched") {
+                val monitor = createPushMonitor(monitorRepository, heartbeatHistoryEnabled = true)
+                val otherMonitor = createPushMonitor(monitorRepository, heartbeatHistoryEnabled = true)
+                // Every field puts these in a different order, see shouldTellTheSortFieldsApart below
+                val now = getCurrentTimestamp()
+                val seededIds = listOf(
+                    seedHeartbeat(monitor.id, now, PushHeartbeatType.FAILURE, minutesAgo = 10, error = "first"),
+                    seedHeartbeat(monitor.id, now, PushHeartbeatType.HEARTBEAT, minutesAgo = 50),
+                    seedHeartbeat(monitor.id, now, PushHeartbeatType.MISSED, minutesAgo = 30),
+                    seedHeartbeat(monitor.id, now, PushHeartbeatType.HEARTBEAT, minutesAgo = 40),
+                    seedHeartbeat(monitor.id, now, PushHeartbeatType.FAILURE, minutesAgo = 20, error = "second"),
+                )
+                val olderThanADayId = seedHeartbeat(monitor.id, now, PushHeartbeatType.HEARTBEAT, minutesAgo = 1500)
+                seedHeartbeat(otherMonitor.id, now, PushHeartbeatType.HEARTBEAT, minutesAgo = 5)
+
+                val heartbeats = fetchHeartbeats(monitor.id).result
+                val keys = mapOf<PushHeartbeatSortField, (PushHeartbeatDto) -> Comparable<*>?>(
+                    PushHeartbeatSortField.ID to { it.id },
+                    PushHeartbeatSortField.TYPE to { it.type },
+                    PushHeartbeatSortField.CREATED_AT to { it.createdAt.toInstant() },
+                )
+
+                then("it should return the heartbeats of the monitor in the last 24 hours by default, and only those") {
+                    heartbeats.map { it.id } shouldContainExactlyInAnyOrder seededIds
+                    heartbeats.single { it.id == seededIds[0] }.error shouldBe "first"
+                    heartbeats.single { it.id == seededIds[1] }.error shouldBe null
+                }
+
+                then("every field should be covered by the test") {
+                    keys.keys shouldBe PushHeartbeatSortField.entries.toSet()
+                }
+
+                then("the seeded heartbeats should tell every field apart") {
+                    heartbeats.shouldTellTheSortFieldsApart(keys) { it.id }
+                }
+
+                then("the newest heartbeats should come first by default") {
+                    heartbeats.map { it.id } shouldBe
+                        heartbeats.expectedIdsSortedBy(SortOrder.DESC, { it.id }) { it.createdAt.toInstant() }
+                }
+
+                then("they should be sorted in both orders, the same values by ID") {
+                    keys.forEach { (field, key) ->
+                        SortOrder.entries.forEach { order ->
+                            withClue("$field $order") {
+                                val page = fetchHeartbeats(monitor.id, sortedBy = field, sortOrder = order)
+
+                                page.result.map { it.id } shouldBe heartbeats.expectedIdsSortedBy(order, { it.id }, key)
+                            }
+                        }
+                    }
+                }
+
+                then("it should return the heartbeats of the given type only") {
+                    fetchHeartbeats(monitor.id, type = PushHeartbeatType.FAILURE).result.map { it.id } shouldBe
+                        listOf(seededIds[0], seededIds[4])
+                }
+
+                then("it should return the heartbeats of a longer period") {
+                    fetchHeartbeats(monitor.id, period = Duration.ofDays(2)).result.map { it.id } shouldContainExactly
+                        listOf(seededIds[0], seededIds[4], seededIds[2], seededIds[3], seededIds[1], olderThanADayId)
+                }
+
+                then("it should return the heartbeats of a range, both ends included") {
+                    val page = fetchHeartbeats(monitor.id, from = now.minusMinutes(40), to = now.minusMinutes(20))
+
+                    page.result.map { it.id } shouldContainExactly listOf(seededIds[4], seededIds[2], seededIds[3])
+                }
+
+                then("it should return the requested page with the totals") {
+                    val page = fetchHeartbeats(monitor.id, page = 3, size = 2)
+
+                    page.result shouldHaveSize 1
+                    page.totalCount shouldBe 5
+                    page.totalPages shouldBe 3
+                }
+            }
+
+            `when`("the heartbeats of a monitor that doesn't exist are fetched") {
+                val exception = shouldThrow<HttpClientResponseException> {
+                    client.exchange("/api/v3/push-monitors/12345678/heartbeats").awaitFirst()
+                }
+
+                then("it should return 404") {
+                    exception.status shouldBe HttpStatus.NOT_FOUND
+                }
+            }
+
+            `when`("the parameters are invalid") {
+                val monitor = createPushMonitor(monitorRepository, heartbeatHistoryEnabled = true)
+                val invalidQueries = listOf(
+                    "page=0",
+                    "size=0",
+                    "sortedBy=NOPE",
+                    "sortOrder=SIDEWAYS",
+                    "type=NOPE",
+                    "period=PT0S",
+                    "period=NOPE",
+                    "period=PT1H&from=2026-11-01T00:00:00Z&to=2026-11-02T00:00:00Z",
+                    "from=2026-11-01T00:00:00Z",
+                    "to=2026-11-01T00:00:00Z",
+                    "from=2026-11-02T00:00:00Z&to=2026-11-01T00:00:00Z",
+                )
+
+                then("it should return 400") {
+                    invalidQueries.forEach { query ->
+                        withClue(query) {
+                            val exception = shouldThrow<HttpClientResponseException> {
+                                client.exchange("/api/v3/push-monitors/${monitor.id}/heartbeats?$query").awaitFirst()
+                            }
+                            exception.status shouldBe HttpStatus.BAD_REQUEST
+                        }
+                    }
+                }
+            }
+        }
     }
+
+    private fun seedHeartbeat(
+        monitorId: Long,
+        now: OffsetDateTime,
+        type: PushHeartbeatType,
+        minutesAgo: Long,
+        error: String? = null,
+    ): Long = createPushHeartbeatLogRecord(
+        dslContext,
+        monitorId = monitorId,
+        type = type,
+        error = error,
+        createdAt = now.minusMinutes(minutesAgo),
+    ).id
+
+    private fun fetchHeartbeats(
+        monitorId: Long,
+        period: Duration? = null,
+        from: OffsetDateTime? = null,
+        to: OffsetDateTime? = null,
+        type: PushHeartbeatType? = null,
+        page: Int = 1,
+        size: Int = 100,
+        sortedBy: PushHeartbeatSortField? = null,
+        sortOrder: SortOrder? = null,
+    ) = monitorClient.getHeartbeatsPage(monitorId, period, from, to, type, page, size, sortedBy, sortOrder)
 
     private fun seedMonitor(
         now: OffsetDateTime,

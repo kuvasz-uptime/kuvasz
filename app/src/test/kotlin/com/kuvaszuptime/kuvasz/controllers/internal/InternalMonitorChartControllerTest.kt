@@ -5,6 +5,7 @@ import com.kuvaszuptime.kuvasz.jooq.Tables.DNS_METRICS_LOG
 import com.kuvaszuptime.kuvasz.jooq.Tables.DOCKER_METRICS_LOG
 import com.kuvaszuptime.kuvasz.jooq.Tables.ICMP_METRICS_LOG
 import com.kuvaszuptime.kuvasz.jooq.Tables.TCP_METRICS_LOG
+import com.kuvaszuptime.kuvasz.jooq.enums.PushHeartbeatType
 import com.kuvaszuptime.kuvasz.jooq.enums.UptimeStatus
 import com.kuvaszuptime.kuvasz.jooq.tables.records.DnsMetricsLogRecord
 import com.kuvaszuptime.kuvasz.jooq.tables.records.DockerMetricsLogRecord
@@ -17,6 +18,9 @@ import com.kuvaszuptime.kuvasz.mocks.createHttpMonitor
 import com.kuvaszuptime.kuvasz.mocks.createHttpUptimeEventRecord
 import com.kuvaszuptime.kuvasz.mocks.createIcmpMonitor
 import com.kuvaszuptime.kuvasz.mocks.createIcmpUptimeEventRecord
+import com.kuvaszuptime.kuvasz.mocks.createPushHeartbeatLogRecord
+import com.kuvaszuptime.kuvasz.mocks.createPushMonitor
+import com.kuvaszuptime.kuvasz.mocks.createPushUptimeEventRecord
 import com.kuvaszuptime.kuvasz.mocks.createTcpMonitor
 import com.kuvaszuptime.kuvasz.models.dto.monitor.chart.ChartIncidentDto
 import com.kuvaszuptime.kuvasz.models.dto.monitor.chart.DockerRestartPointDto
@@ -25,6 +29,7 @@ import com.kuvaszuptime.kuvasz.repositories.DockerMonitorRepository
 import com.kuvaszuptime.kuvasz.repositories.HttpLatencyLogRepository
 import com.kuvaszuptime.kuvasz.repositories.HttpMonitorRepository
 import com.kuvaszuptime.kuvasz.repositories.IcmpMonitorRepository
+import com.kuvaszuptime.kuvasz.repositories.PushMonitorRepository
 import com.kuvaszuptime.kuvasz.repositories.TcpMonitorRepository
 import com.kuvaszuptime.kuvasz.util.getCurrentTimestamp
 import io.kotest.assertions.throwables.shouldThrow
@@ -58,8 +63,108 @@ class InternalMonitorChartControllerTest(
     private val dnsMonitorRepository: DnsMonitorRepository,
     private val icmpMonitorRepository: IcmpMonitorRepository,
     private val dockerMonitorRepository: DockerMonitorRepository,
+    private val pushMonitorRepository: PushMonitorRepository,
 ) : DatabaseBehaviorSpec() {
     init {
+
+        given("the chart of a push monitor") {
+
+            `when`("the monitor has a heartbeat history, and the period is long, so it's grouped into buckets") {
+                val monitor = createPushMonitor(pushMonitorRepository, heartbeatHistoryEnabled = true)
+                val otherMonitor = createPushMonitor(pushMonitorRepository, heartbeatHistoryEnabled = true)
+                val hour = now.truncatedTo(ChronoUnit.HOURS).minusHours(5)
+                createPushHeartbeatLogRecord(dslContext, monitor.id, createdAt = hour.minusDays(40))
+                createPushHeartbeatLogRecord(dslContext, monitor.id, createdAt = hour.plusMinutes(10))
+                createPushHeartbeatLogRecord(
+                    dslContext,
+                    monitor.id,
+                    type = PushHeartbeatType.FAILURE,
+                    error = "pg_dump failed",
+                    createdAt = hour.plusMinutes(20),
+                )
+                createPushHeartbeatLogRecord(dslContext, monitor.id, createdAt = hour.plusMinutes(30))
+                createPushHeartbeatLogRecord(
+                    dslContext,
+                    monitor.id,
+                    type = PushHeartbeatType.MISSED,
+                    createdAt = hour.plusHours(1).plusMinutes(10),
+                )
+                createPushHeartbeatLogRecord(dslContext, otherMonitor.id, createdAt = hour.plusMinutes(10))
+                createPushUptimeEventRecord(
+                    dslContext,
+                    monitorId = monitor.id,
+                    status = UptimeStatus.DOWN,
+                    startedAt = hour.plusHours(1).plusMinutes(10),
+                    endedAt = hour.plusHours(2),
+                    error = "Missed heartbeat",
+                )
+
+                val chart = client.getPushMonitorChart(monitor.id, Duration.ofDays(30), from = null, to = null)
+
+                then("a bucket is an hour, starting at the start of the hour, with the number of every type in it") {
+                    chart.series.timestamps shouldBe listOf(hour, hour.plusHours(1)).map { it.toEpochMillis() }
+                    chart.series.heartbeats shouldBe listOf(2, 0)
+                    chart.series.failures shouldBe listOf(1, 0)
+                    chart.series.missed shouldBe listOf(0, 1)
+                }
+
+                then("the incidents of the period are returned too") {
+                    chart.incidents shouldBe listOf(
+                        ChartIncidentDto(
+                            hour.plusHours(1).plusMinutes(10).toEpochMillis(),
+                            hour.plusHours(2).toEpochMillis(),
+                            "Missed heartbeat",
+                        )
+                    )
+                }
+
+                then("a range returns only the buckets in it") {
+                    val ranged = client.getPushMonitorChart(
+                        monitor.id,
+                        period = null,
+                        from = hour.plusHours(1),
+                        to = hour.plusHours(2),
+                    )
+
+                    ranged.series.missed shouldBe listOf(1)
+                    ranged.series.heartbeats shouldBe listOf(0)
+                }
+            }
+
+            `when`("the heartbeat history of the monitor is turned off") {
+                val monitor = createPushMonitor(pushMonitorRepository)
+                createPushHeartbeatLogRecord(dslContext, monitor.id)
+
+                then("the chart is empty") {
+                    val chart = client.getPushMonitorChart(monitor.id, Duration.ofHours(1), from = null, to = null)
+
+                    chart.series.timestamps.shouldBeEmpty()
+                    chart.series.heartbeats.shouldBeEmpty()
+                    chart.incidents.shouldBeEmpty()
+                }
+            }
+
+            `when`("there is no monitor with the given ID") {
+                val response = shouldThrow<HttpClientResponseException> {
+                    httpClient.exchange("$CHARTS_PATH/push/424242?period=P1D").awaitFirst()
+                }
+
+                then("it returns a 404") {
+                    response.status shouldBe HttpStatus.NOT_FOUND
+                }
+            }
+
+            `when`("the period is not given properly") {
+                val monitor = createPushMonitor(pushMonitorRepository, heartbeatHistoryEnabled = true)
+                val response = shouldThrow<HttpClientResponseException> {
+                    httpClient.exchange("$CHARTS_PATH/push/${monitor.id}?from=2026-10-22T10:00:00Z").awaitFirst()
+                }
+
+                then("it returns a 400") {
+                    response.status shouldBe HttpStatus.BAD_REQUEST
+                }
+            }
+        }
 
         given("the chart of an HTTP monitor") {
 

@@ -24,6 +24,7 @@ object ToolNames {
     const val CREATE_INCIDENT_NOTE = "create-incident-note"
     const val DELETE_INCIDENT_NOTE = "delete-incident-note"
     const val LIST_PUSH_MONITORS = "list-push-monitors"
+    const val LIST_PUSH_MONITOR_HEARTBEATS = "list-push-monitor-heartbeats"
     const val LIST_STATUS_PAGES = "list-status-pages"
     const val LIST_MAINTENANCE_WINDOWS = "list-maintenance-windows"
     const val GET_MAINTENANCE_WINDOW_DETAILS = "get-maintenance-window-details"

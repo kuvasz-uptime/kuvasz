@@ -4,6 +4,7 @@ import com.kuvaszuptime.kuvasz.DatabaseBehaviorSpec
 import com.kuvaszuptime.kuvasz.handlers.DatabaseEventHandler
 import com.kuvaszuptime.kuvasz.i18n.Messages
 import com.kuvaszuptime.kuvasz.jooq.enums.PushHeartbeatType
+import com.kuvaszuptime.kuvasz.jooq.enums.UptimeStatus
 import com.kuvaszuptime.kuvasz.jooq.tables.PushHeartbeatLog.PUSH_HEARTBEAT_LOG
 import com.kuvaszuptime.kuvasz.jooq.tables.PendingFailure.PENDING_FAILURE
 import com.kuvaszuptime.kuvasz.jooq.tables.records.PendingFailureRecord
@@ -43,6 +44,7 @@ class HeartbeatCheckerTest(
     pushUptimeEventRepository: PushUptimeEventRepository,
     pendingFailureRepository: PendingFailureRepository,
     pushHeartbeatLogRepository: PushHeartbeatLogRepository,
+    databaseEventHandler: DatabaseEventHandler,
 ) : DatabaseBehaviorSpec() {
     init {
 
@@ -75,6 +77,19 @@ class HeartbeatCheckerTest(
             pushMonitorRepository = pushMonitorRepository,
             uptimeEventRepository = pushUptimeEventRepository,
             databaseEventHandler = mockDbEventHandler,
+            pendingFailureRepository = pendingFailureRepository,
+            heartbeatLogRepository = pushHeartbeatLogRepository,
+            maintenanceWindowService = maintenanceWindowServiceMock,
+            connectivityChecker = connectivityCheckerMock,
+        )
+
+        // Persists the uptime events too, so a monitor that goes down really stays down for the next checks
+        val checkerWithRealEventHandling = HeartbeatChecker(
+            dslCtx = dslContext,
+            eventDispatcher = dispatcher,
+            pushMonitorRepository = pushMonitorRepository,
+            uptimeEventRepository = pushUptimeEventRepository,
+            databaseEventHandler = databaseEventHandler,
             pendingFailureRepository = pendingFailureRepository,
             heartbeatLogRepository = pushHeartbeatLogRepository,
             maintenanceWindowService = maintenanceWindowServiceMock,
@@ -234,6 +249,46 @@ class HeartbeatCheckerTest(
                     elapse(monitor, 1)
                     repeat(3) { checkerWithRealRepos.checkHeartbeats() }
                     missedHeartbeatsOf(monitor.id) shouldHaveSize 2
+                }
+            }
+
+            `when`("a monitor with a heartbeat history and a failure count threshold misses its heartbeats") {
+                val monitor = createPushMonitor(
+                    pushMonitorRepository,
+                    enabled = true,
+                    heartbeatInterval = 10,
+                    failureCountThreshold = 3,
+                    lastHeartbeat = getCurrentTimestamp().minusSeconds(11),
+                    heartbeatHistoryEnabled = true,
+                )
+
+                // Simulating the scheduled checks that are running way more frequently than the heartbeat interval
+                fun simulateChecksOfWindow() = repeat(3) { checkerWithRealEventHandling.checkHeartbeats() }
+
+                then("it should record every counted missed heartbeat once, then one for every interval while down") {
+                    simulateChecksOfWindow()
+                    pendingFailureCountOf(monitor.id) shouldBe 1L
+                    missedHeartbeatsOf(monitor.id) shouldHaveSize 1
+
+                    elapse(monitor, 10)
+                    simulateChecksOfWindow()
+                    pendingFailureCountOf(monitor.id) shouldBe 2L
+                    missedHeartbeatsOf(monitor.id) shouldHaveSize 2
+
+                    elapse(monitor, 10)
+                    simulateChecksOfWindow()
+                    pendingFailureCountOf(monitor.id).shouldBeNull()
+                    pushUptimeEventRepository.fetchByMonitorId(monitor.id).single().status shouldBe UptimeStatus.DOWN
+                    missedHeartbeatsOf(monitor.id) shouldHaveSize 3
+
+                    // Down: the monitor is found by every check from now on, but only a whole interval adds a row
+                    elapse(monitor, 9)
+                    simulateChecksOfWindow()
+                    missedHeartbeatsOf(monitor.id) shouldHaveSize 3
+
+                    elapse(monitor, 1)
+                    simulateChecksOfWindow()
+                    missedHeartbeatsOf(monitor.id) shouldHaveSize 4
                 }
             }
 

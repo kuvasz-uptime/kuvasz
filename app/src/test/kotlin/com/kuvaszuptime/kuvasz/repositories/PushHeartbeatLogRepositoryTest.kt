@@ -5,6 +5,9 @@ import com.kuvaszuptime.kuvasz.jooq.enums.PushHeartbeatType
 import com.kuvaszuptime.kuvasz.jooq.tables.PushHeartbeatLog.PUSH_HEARTBEAT_LOG
 import com.kuvaszuptime.kuvasz.mocks.createPushHeartbeatLogRecord
 import com.kuvaszuptime.kuvasz.mocks.createPushMonitor
+import com.kuvaszuptime.kuvasz.models.pagination.ListDefaults
+import com.kuvaszuptime.kuvasz.models.pagination.PageRequest
+import com.kuvaszuptime.kuvasz.testutils.SqlRecorder
 import com.kuvaszuptime.kuvasz.util.getCurrentTimestamp
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldHaveSize
@@ -80,6 +83,75 @@ class PushHeartbeatLogRepositoryTest(
                 then("it should record a missed heartbeat for the monitor") {
                     inserted shouldBe true
                     logsOf(monitor.id) shouldHaveSize 1
+                }
+            }
+        }
+
+        given("the getLogsPage() method") {
+
+            fun fetchPage(
+                recorder: SqlRecorder,
+                monitorId: Long,
+                page: Int,
+                size: Int,
+                type: PushHeartbeatType? = null,
+            ) = PushHeartbeatLogRepository(recorder.dsl).getLogsPage(
+                monitorId = monitorId,
+                from = getCurrentTimestamp().minusDays(1),
+                to = null,
+                type = type,
+                sorting = ListDefaults.HEARTBEAT_SORTING,
+                pageRequest = PageRequest(page, size),
+            )
+
+            `when`("the page is full, while there are heartbeats of other monitors, periods and types too") {
+                val monitor = createPushMonitor(pushMonitorRepository)
+                val otherMonitor = createPushMonitor(pushMonitorRepository)
+                repeat(3) { createPushHeartbeatLogRecord(dslContext, monitor.id, type = PushHeartbeatType.FAILURE) }
+                createPushHeartbeatLogRecord(dslContext, monitor.id, type = PushHeartbeatType.HEARTBEAT)
+                createPushHeartbeatLogRecord(
+                    dslContext,
+                    monitor.id,
+                    type = PushHeartbeatType.FAILURE,
+                    createdAt = getCurrentTimestamp().minusDays(2),
+                )
+                createPushHeartbeatLogRecord(dslContext, otherMonitor.id, type = PushHeartbeatType.FAILURE)
+
+                val recorder = SqlRecorder(dslContext)
+                val page = fetchPage(recorder, monitor.id, page = 1, size = 2, type = PushHeartbeatType.FAILURE)
+
+                then("it should count only the heartbeats that match every filter of the page") {
+                    page.result shouldHaveSize 2
+                    page.totalCount shouldBe 3
+                    page.totalPages shouldBe 2
+                    recorder.countStatements shouldHaveSize 1
+                }
+            }
+
+            `when`("the page is not full") {
+                val monitor = createPushMonitor(pushMonitorRepository)
+                repeat(3) { createPushHeartbeatLogRecord(dslContext, monitor.id) }
+
+                val recorder = SqlRecorder(dslContext)
+                val page = fetchPage(recorder, monitor.id, page = 1, size = 5)
+
+                then("it should tell the total from the page itself, without counting") {
+                    page.totalCount shouldBe 3
+                    recorder.countStatements.shouldBeEmpty()
+                }
+            }
+
+            `when`("the page is after the last one") {
+                val monitor = createPushMonitor(pushMonitorRepository)
+                repeat(3) { createPushHeartbeatLogRecord(dslContext, monitor.id) }
+
+                val recorder = SqlRecorder(dslContext)
+                val page = fetchPage(recorder, monitor.id, page = 3, size = 2)
+
+                then("it should count the heartbeats, since an empty page can't tell") {
+                    page.result.shouldBeEmpty()
+                    page.totalCount shouldBe 3
+                    recorder.countStatements shouldHaveSize 1
                 }
             }
         }

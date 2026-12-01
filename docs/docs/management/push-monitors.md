@@ -52,6 +52,7 @@
     - `POST /api/v2/push-monitors` – Create a new push monitor
     - `PATCH /api/v2/push-monitors/{id}` – Update an existing push monitor
     - `DELETE /api/v2/push-monitors/{id}` – Delete a push monitor
+    - `GET /api/v3/push-monitors/{id}/heartbeats` – Get the [heartbeat history](#heartbeat-history) of a push monitor, page by page
 
 ## Settings
 
@@ -145,7 +146,9 @@ These are stored, while the monitor is enabled:
 - every **failure** that arrives, with its error message. This includes the failures that don't make the monitor DOWN yet, because the [failure count threshold](#failure-count-threshold) isn't reached.
 - every **missed heartbeat**: one for each heartbeat interval in which nothing arrived. Nothing is stored for the time when the monitor is in a [maintenance window](maintenance-windows.md), or when _Kuvasz_ has no [outbound connectivity](../features/connectivity-check.md), because the monitor isn't checked then.
 
-The history is kept for as many days as the [**latency data retention**](../setup/configuration.md#latency-data-retention) is set to (7 days by default). If you turn the setting off, the **already stored history of the monitor is deleted**.
+The history is kept for as many days as the [**metrics retention**](../setup/configuration.md#latency-data-retention) is set to (7 days by default). If you turn the setting off, the **already stored history of the monitor is deleted**.
+
+Besides the monitor's page, you can get the history from the API too (`GET /api/v3/push-monitors/{id}/heartbeats`), and from the [**MCP server**](../features/mcp-server.md) (`list-push-monitor-heartbeats`).
 
 ### Client secret
 

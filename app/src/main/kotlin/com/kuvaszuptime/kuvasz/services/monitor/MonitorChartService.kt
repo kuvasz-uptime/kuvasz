@@ -8,22 +8,18 @@ import com.kuvaszuptime.kuvasz.models.dto.monitor.chart.ChartIncidentDto
 import com.kuvaszuptime.kuvasz.models.dto.monitor.chart.DockerChartDto
 import com.kuvaszuptime.kuvasz.models.dto.monitor.chart.IcmpChartDto
 import com.kuvaszuptime.kuvasz.models.dto.monitor.chart.LatencyChartDto
+import com.kuvaszuptime.kuvasz.models.dto.monitor.chart.PushHeartbeatChartDto
 import com.kuvaszuptime.kuvasz.repositories.IncidentRepository
-import com.kuvaszuptime.kuvasz.repositories.periodStart
 import com.kuvaszuptime.kuvasz.repositories.toStatsDto
 import com.kuvaszuptime.kuvasz.services.check.dns.DnsMonitorTypeSupport
 import com.kuvaszuptime.kuvasz.services.check.docker.DockerMonitorTypeSupport
 import com.kuvaszuptime.kuvasz.services.check.http.HttpMonitorTypeSupport
 import com.kuvaszuptime.kuvasz.services.check.icmp.IcmpMonitorTypeSupport
+import com.kuvaszuptime.kuvasz.services.check.push.PushMonitorTypeSupport
 import com.kuvaszuptime.kuvasz.services.check.tcp.TcpMonitorTypeSupport
 import jakarta.inject.Singleton
-import jakarta.validation.ValidationException
 import java.time.Duration
 import java.time.OffsetDateTime
-
-// Far beyond any history, it only keeps the arithmetic of the dates from overflowing
-private const val MAX_CHART_SPAN_DAYS = 36_500L
-private val MAX_CHART_SPAN: Duration = Duration.ofDays(MAX_CHART_SPAN_DAYS)
 
 /**
  * The data of the metrics charts on the monitor details pages, either of a `period` until now (e.g. the last 24 hours),
@@ -36,6 +32,7 @@ class MonitorChartService(
     private val dns: DnsMonitorTypeSupport,
     private val icmp: IcmpMonitorTypeSupport,
     private val docker: DockerMonitorTypeSupport,
+    private val push: PushMonitorTypeSupport,
     private val incidentRepository: IncidentRepository,
 ) {
 
@@ -53,6 +50,22 @@ class MonitorChartService(
 
     fun getDockerMonitorChart(monitorId: Long, period: Duration?, from: OffsetDateTime?, to: OffsetDateTime?) =
         dockerChart(monitorId, chartPeriodOf(period, from, to))
+
+    fun getPushMonitorChart(monitorId: Long, period: Duration?, from: OffsetDateTime?, to: OffsetDateTime?) =
+        pushChart(monitorId, chartPeriodOf(period, from, to))
+
+    private fun pushChart(monitorId: Long, chartPeriod: ChartPeriod): PushHeartbeatChartDto {
+        val (from, to, bucketWidth) = chartPeriod
+        val monitor = push.repository.findById(monitorId, null) ?: throw MonitorNotFoundException(monitorId)
+        return if (!monitor.heartbeatHistoryEnabled) {
+            PushHeartbeatChartDto.empty()
+        } else {
+            PushHeartbeatChartDto(
+                series = push.heartbeatLogRepository.fetchBuckets(monitorId, from, to, bucketWidth),
+                incidents = incidentsOf(IncidentType.PUSH, monitorId, from, to),
+            )
+        }
+    }
 
     private fun icmpChart(monitorId: Long, chartPeriod: ChartPeriod): IcmpChartDto {
         val (from, to, bucketWidth) = chartPeriod
@@ -117,19 +130,10 @@ class MonitorChartService(
     /** A period until now ([to] is null), or between two moments, and the length of the buckets its checks go into. */
     private data class ChartPeriod(val from: OffsetDateTime, val to: OffsetDateTime?, val bucketWidth: Duration)
 
-    private fun chartPeriodOf(period: Duration?, from: OffsetDateTime?, to: OffsetDateTime?): ChartPeriod = when {
-        period != null && from == null && to == null && period > Duration.ZERO && period <= MAX_CHART_SPAN ->
-            ChartPeriod(periodStart(period), null, chartBucketWidthOf(period))
-
-        period == null && from != null && to != null && from.isBefore(to) &&
-            Duration.between(from, to) <= MAX_CHART_SPAN ->
-            ChartPeriod(from, to, chartBucketWidthOf(Duration.between(from, to)))
-
-        else -> throw ValidationException(
-            "Either a positive 'period', or a 'from' earlier than 'to' has to be set, " +
-                "not longer than $MAX_CHART_SPAN"
-        )
-    }
+    private fun chartPeriodOf(period: Duration?, from: OffsetDateTime?, to: OffsetDateTime?): ChartPeriod =
+        historyPeriodOf(period, from, to).let { history ->
+            ChartPeriod(history.from, history.to, chartBucketWidthOf(history.span))
+        }
 
     private fun incidentsOf(type: IncidentType, monitorId: Long, from: OffsetDateTime, to: OffsetDateTime?) =
         incidentRepository.getIncidentsOfMonitorBetween(type, monitorId, from, to).map { incident ->

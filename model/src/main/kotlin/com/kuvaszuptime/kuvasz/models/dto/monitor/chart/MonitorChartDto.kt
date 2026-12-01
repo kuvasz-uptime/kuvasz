@@ -41,6 +41,37 @@ data class LatencySeriesDto(
     }
 }
 
+/**
+ * The heartbeats of a push monitor, counted per type in buckets. Unlike the other charts, the timestamp of a bucket is
+ * its start, so that the columns of the types line up, and a bucket without any heartbeat is left out.
+ */
+@Introspected
+data class PushHeartbeatChartDto(
+    val series: PushHeartbeatSeriesDto,
+    val incidents: List<ChartIncidentDto>,
+) {
+    companion object {
+        fun empty() = PushHeartbeatChartDto(series = PushHeartbeatSeriesDto.empty(), incidents = emptyList())
+    }
+}
+
+@Introspected
+data class PushHeartbeatSeriesDto(
+    val timestamps: List<Long>,
+    val heartbeats: List<Int>,
+    val failures: List<Int>,
+    val missed: List<Int>,
+) {
+    companion object {
+        fun empty() = PushHeartbeatSeriesDto(
+            timestamps = emptyList(),
+            heartbeats = emptyList(),
+            failures = emptyList(),
+            missed = emptyList(),
+        )
+    }
+}
+
 @Introspected
 data class IcmpChartDto(
     val latencyStats: LatencyStatsDto?,
