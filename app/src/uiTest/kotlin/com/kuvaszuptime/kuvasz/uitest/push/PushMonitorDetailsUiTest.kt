@@ -106,6 +106,12 @@ class PushMonitorDetailsUiTest(private val pushMonitorRepository: PushMonitorRep
             createPushHeartbeatLogRecord(
                 dslContext,
                 monitor.id,
+                type = PushHeartbeatType.RESUMED,
+                createdAt = now.minusMinutes(RESUMED_MINUTES_AGO),
+            )
+            createPushHeartbeatLogRecord(
+                dslContext,
+                monitor.id,
                 createdAt = now.minusDays(OUTSIDE_THE_LAST_DAY_DAYS_AGO),
             )
 
@@ -120,7 +126,7 @@ class PushMonitorDetailsUiTest(private val pushMonitorRepository: PushMonitorRep
             assertThat(details.referenceLineLabels).hasText(
                 arrayOf("${Messages.chartHeartbeatInterval()}: 10m", "${Messages.chartHeartbeatDeadline()}: 12m"),
             )
-            // The oldest first: the missed heartbeat, then the failure
+            // The oldest first: the missed heartbeat, then the failure, the resume has no dot
             assertThat(details.signalDots).hasCount(2)
             details.signalDots.first().hover()
             assertThat(details.signalDotTooltip).containsText("${Messages.chartMissedHeartbeats()}: 1")
@@ -132,6 +138,7 @@ class PushMonitorDetailsUiTest(private val pushMonitorRepository: PushMonitorRep
             assertThat(details.heartbeatRows.nth(1)).containsText(Messages.heartbeatTypeFailure())
             assertThat(details.heartbeatRows.nth(1)).containsText("pg_dump failed")
             assertThat(details.heartbeatRows.nth(2)).containsText(Messages.heartbeatTypeMissed())
+            assertThat(details.heartbeatRows.last()).containsText(Messages.heartbeatTypeResumed())
         }
 
         "a period without any heartbeat is shown as one without data, on the chart and in the list" {
@@ -192,6 +199,39 @@ class PushMonitorDetailsUiTest(private val pushMonitorRepository: PushMonitorRep
             assertThat(details.signalDotTooltip).containsText("${Messages.chartFailures()}: 1")
             details.signalDots.nth(2).hover()
             assertThat(details.signalDotTooltip).containsText("${Messages.chartMissedHeartbeats()}: 1")
+        }
+
+        "the times when the monitor was disabled are shaded on the chart, and listed with its heartbeats" {
+            val monitor = createPushMonitor(
+                pushMonitorRepository,
+                monitorName = "Push History With Pauses",
+                heartbeatHistoryEnabled = true,
+            )
+            val now = getCurrentTimestamp()
+            listOf(
+                PushHeartbeatType.HEARTBEAT to FIRST_PAUSE_STARTED_HOURS_AGO + 1,
+                PushHeartbeatType.PAUSED to FIRST_PAUSE_STARTED_HOURS_AGO,
+                PushHeartbeatType.RESUMED to FIRST_PAUSE_ENDED_HOURS_AGO,
+                PushHeartbeatType.HEARTBEAT to FIRST_PAUSE_ENDED_HOURS_AGO - 1,
+                PushHeartbeatType.PAUSED to OPEN_PAUSE_STARTED_HOURS_AGO,
+            ).forEach { (type, hoursAgo) ->
+                createPushHeartbeatLogRecord(dslContext, monitor.id, type = type, createdAt = now.minusHours(hoursAgo))
+            }
+
+            val page = newPage()
+            val details = PushMonitorDetailsPage(page)
+            details.navigate(monitor.id)
+
+            // The second one is still going on, so it lasts until now
+            assertThat(details.pauseBands).hasCount(2)
+            assertThat(details.pauseBandLabels).hasText(
+                arrayOf(Messages.heartbeatTypePaused(), Messages.heartbeatTypePaused()),
+            )
+            assertThat(details.heartbeatRows.first()).containsText(Messages.heartbeatTypePaused())
+            val resumedRows = details.heartbeatRows.filter(
+                Locator.FilterOptions().setHasText(Messages.heartbeatTypeResumed()),
+            )
+            assertThat(resumedRows).hasCount(1)
         }
 
         "the list is refreshed together with the chart, when the auto-refresh is on" {
@@ -333,8 +373,9 @@ class PushMonitorDetailsUiTest(private val pushMonitorRepository: PushMonitorRep
         private const val HEARTBEAT_MINUTES_AGO = 5L
         private const val FAILURE_MINUTES_AGO = 10L
         private const val MISSED_MINUTES_AGO = 20L
+        private const val RESUMED_MINUTES_AGO = 30L
         private const val OUTSIDE_THE_LAST_DAY_DAYS_AGO = 2L
-        private const val HEARTBEATS_OF_THE_LAST_DAY = 3
+        private const val HEARTBEATS_OF_THE_LAST_DAY = 4
         private const val HEARTBEAT_INTERVAL_SECONDS = 600L
         private const val GRACE_PERIOD_SECONDS = 120L
         private const val CHANGED_HEARTBEAT_INTERVAL_SECONDS = 3600L
@@ -343,6 +384,9 @@ class PushMonitorDetailsUiTest(private val pushMonitorRepository: PushMonitorRep
         private const val SECOND_DOT_HOURS_AGO = 8L
         private const val THIRD_DOT_HOURS_AGO = 4L
         private const val DOTS_WITHOUT_GAPS = 3
+        private const val FIRST_PAUSE_STARTED_HOURS_AGO = 12L
+        private const val FIRST_PAUSE_ENDED_HOURS_AGO = 8L
+        private const val OPEN_PAUSE_STARTED_HOURS_AGO = 2L
 
         // The history is refreshed every 30 seconds while its auto-refresh is on
         private const val AUTO_REFRESH_INTERVAL_MILLIS = 30_000L

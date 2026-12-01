@@ -4,6 +4,7 @@ import com.kuvaszuptime.kuvasz.DatabaseBehaviorSpec
 import com.kuvaszuptime.kuvasz.jooq.Tables.HTTP_LATENCY_LOG
 import com.kuvaszuptime.kuvasz.jooq.Tables.PUSH_HEARTBEAT_LOG
 import com.kuvaszuptime.kuvasz.jooq.enums.IntegrationThreadSubject
+import com.kuvaszuptime.kuvasz.jooq.enums.PushHeartbeatType
 import com.kuvaszuptime.kuvasz.jooq.tables.records.HttpLatencyLogRecord
 import com.kuvaszuptime.kuvasz.jooq.tables.records.IntegrationThreadRecord
 import com.kuvaszuptime.kuvasz.mocks.createDnsMetricsLogRecord
@@ -42,6 +43,7 @@ import com.kuvaszuptime.kuvasz.repositories.TcpMonitorRepository
 import com.kuvaszuptime.kuvasz.repositories.TcpUptimeEventRepository
 import com.kuvaszuptime.kuvasz.util.getCurrentTimestamp
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
@@ -209,6 +211,62 @@ class DatabaseCleanerTest(
 
                 then("it should delete it") {
                     dslContext.fetchCount(PUSH_HEARTBEAT_LOG, PUSH_HEARTBEAT_LOG.MONITOR_ID.eq(monitor.id)) shouldBe 0
+                }
+            }
+
+            `when`("there are pauses of push monitors before the retention limit") {
+                fun monitorWith(vararg logs: Pair<PushHeartbeatType, Long>) =
+                    createPushMonitor(pushMonitorRepository, heartbeatHistoryEnabled = true).also { monitor ->
+                        logs.forEach { (type, daysAgo) ->
+                            createPushHeartbeatLogRecord(
+                                dslContext,
+                                monitor.id,
+                                type = type,
+                                createdAt = getCurrentTimestamp().minusDays(daysAgo),
+                            )
+                        }
+                    }
+
+                val endedBeforeTheLimit = monitorWith(
+                    PushHeartbeatType.HEARTBEAT to 12,
+                    PushHeartbeatType.PAUSED to 11,
+                    PushHeartbeatType.RESUMED to 8,
+                    PushHeartbeatType.HEARTBEAT to 7,
+                )
+                val endedAfterTheLimit = monitorWith(
+                    PushHeartbeatType.HEARTBEAT to 12,
+                    PushHeartbeatType.PAUSED to 11,
+                    PushHeartbeatType.RESUMED to 2,
+                    PushHeartbeatType.HEARTBEAT to 1,
+                )
+                val stillPaused = monitorWith(
+                    PushHeartbeatType.PAUSED to 20,
+                    PushHeartbeatType.RESUMED to 15,
+                    PushHeartbeatType.MISSED to 14,
+                    PushHeartbeatType.PAUSED to 10,
+                )
+                // The resume of another monitor doesn't end the pause of this one
+                val pausedNextToAnother = monitorWith(PushHeartbeatType.PAUSED to 10)
+                monitorWith(PushHeartbeatType.PAUSED to 12, PushHeartbeatType.RESUMED to 8)
+
+                databaseCleaner.cleanObsoleteData()
+
+                then("only the pauses that ended before the limit are deleted, the others keep their start") {
+                    fun typesOf(monitorId: Long) = dslContext
+                        .select(PUSH_HEARTBEAT_LOG.TYPE)
+                        .from(PUSH_HEARTBEAT_LOG)
+                        .where(PUSH_HEARTBEAT_LOG.MONITOR_ID.eq(monitorId))
+                        .orderBy(PUSH_HEARTBEAT_LOG.CREATED_AT)
+                        .fetch(PUSH_HEARTBEAT_LOG.TYPE)
+
+                    typesOf(endedBeforeTheLimit.id) shouldBe emptyList()
+                    typesOf(endedAfterTheLimit.id) shouldContainExactly listOf(
+                        PushHeartbeatType.PAUSED,
+                        PushHeartbeatType.RESUMED,
+                        PushHeartbeatType.HEARTBEAT,
+                    )
+                    typesOf(stillPaused.id) shouldContainExactly listOf(PushHeartbeatType.PAUSED)
+                    typesOf(pausedNextToAnother.id) shouldContainExactly listOf(PushHeartbeatType.PAUSED)
                 }
             }
 

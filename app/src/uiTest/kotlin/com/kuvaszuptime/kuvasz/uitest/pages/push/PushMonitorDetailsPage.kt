@@ -38,6 +38,10 @@ class PushMonitorDetailsPage(private val page: Page) {
     // The labels of the lines of the heartbeat interval and the deadline, e.g. "Heartbeat interval: 10m"
     val referenceLineLabels: Locator get() = page.locator("#$HEARTBEAT_CHART_ID .apexcharts-yaxis-annotations text")
 
+    // The shaded times when the monitor was disabled, and their labels
+    val pauseBands: Locator get() = page.locator("#$HEARTBEAT_CHART_ID .apexcharts-annotation-rect")
+    val pauseBandLabels: Locator get() = page.locator("#$HEARTBEAT_CHART_ID .apexcharts-xaxis-annotation-label")
+
     // The period selector of the chart, and the pickers of the start and the end of a custom range
     val metricsPeriodSelector: Locator get() = page.getByTestId("metrics-period-selector")
     val metricsRangeFrom: Locator get() = page.getByTestId("metrics-range-from")

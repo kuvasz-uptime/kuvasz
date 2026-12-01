@@ -157,7 +157,7 @@ public class PushHeartbeatLog extends TableImpl<PushHeartbeatLogRecord> {
 
     @Override
     public List<Index> getIndexes() {
-        return Arrays.asList(Indexes.PUSH_HEARTBEAT_LOG_CREATED_AT_IDX);
+        return Arrays.asList(Indexes.PUSH_HEARTBEAT_LOG_CREATED_AT_IDX, Indexes.PUSH_HEARTBEAT_LOG_PAUSES_IDX);
     }
 
     @Override

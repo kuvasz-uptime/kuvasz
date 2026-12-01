@@ -83,6 +83,7 @@ class PushMonitorActions(
     private val monitorRepository = monitorTypeSupport.repository
     private val pendingFailureRepository = monitorTypeSupport.pendingFailureRepository
     private val heartbeatLogRepository = monitorTypeSupport.heartbeatLogRepository
+    private val typeSupport = monitorTypeSupport
 
     fun getMonitorDetails(monitorId: Long): PushMonitorDetailsDto {
         val monitorFromRepo =
@@ -169,7 +170,10 @@ class PushMonitorActions(
         val validatedIntegrations =
             integrationIdValidator.validateIntegrationIds(monitorCreateDto.integrations.orEmpty())
 
+        // Not in one transaction with the rest: the uniqueness of the client secret is only checked on commit (it's a
+        // deferred constraint), which the duplication check of the insert couldn't catch then
         return monitorRepository.returningInsert(monitorCreateDto.toMonitorRecord(validatedIntegrations))
+            .also { created -> typeSupport.onUpserted(previous = null, upserted = created, txCtx = dslContext) }
             .also { announceCreation() }
     }
 

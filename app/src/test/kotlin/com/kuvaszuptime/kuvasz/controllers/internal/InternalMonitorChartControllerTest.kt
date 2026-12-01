@@ -24,6 +24,7 @@ import com.kuvaszuptime.kuvasz.mocks.createPushMonitor
 import com.kuvaszuptime.kuvasz.mocks.createPushUptimeEventRecord
 import com.kuvaszuptime.kuvasz.mocks.createTcpMonitor
 import com.kuvaszuptime.kuvasz.models.dto.monitor.chart.ChartIncidentDto
+import com.kuvaszuptime.kuvasz.models.dto.monitor.chart.ChartPauseDto
 import com.kuvaszuptime.kuvasz.models.dto.monitor.chart.DockerRestartPointDto
 import com.kuvaszuptime.kuvasz.models.dto.monitor.chart.PushHeartbeatSeriesDto
 import com.kuvaszuptime.kuvasz.repositories.DnsMonitorRepository
@@ -171,6 +172,101 @@ class InternalMonitorChartControllerTest(
                 }
             }
 
+            `when`("the monitor was disabled for a while, and enabled again") {
+                val monitor = createPushMonitor(pushMonitorRepository, heartbeatHistoryEnabled = true)
+                val hour = now.truncatedTo(ChronoUnit.HOURS).minusHours(5)
+                val resumedBeforeThePeriod = hour.minusDays(35)
+                val resumedInThePeriod = hour.plusHours(3).plusMinutes(5)
+                createPushHeartbeatLogRecord(dslContext, monitor.id, createdAt = hour.minusDays(40))
+                createPushHeartbeatLogRecord(
+                    dslContext,
+                    monitor.id,
+                    type = PushHeartbeatType.RESUMED,
+                    createdAt = resumedBeforeThePeriod,
+                )
+                createPushHeartbeatLogRecord(dslContext, monitor.id, createdAt = hour.plusMinutes(10))
+                createPushHeartbeatLogRecord(
+                    dslContext,
+                    monitor.id,
+                    type = PushHeartbeatType.RESUMED,
+                    createdAt = resumedInThePeriod,
+                )
+                createPushHeartbeatLogRecord(dslContext, monitor.id, createdAt = hour.plusHours(4).plusMinutes(20))
+
+                val chart = client.getPushMonitorChart(monitor.id, Duration.ofDays(30), from = null, to = null)
+
+                then("the gap after a pause is measured from its end, which has no bucket of its own") {
+                    chart.series.timestamps shouldBe listOf(hour, hour.plusHours(4)).map { it.toEpochMillis() }
+                    chart.series.bucketAt(hour) shouldBe HeartbeatBucket(
+                        longestGap = Duration.between(resumedBeforeThePeriod, hour.plusMinutes(10)).seconds,
+                        failures = 0,
+                        missed = 0,
+                    )
+                    chart.series.bucketAt(hour.plusHours(4)) shouldBe HeartbeatBucket(
+                        longestGap = Duration.between(resumedInThePeriod, hour.plusHours(4).plusMinutes(20)).seconds,
+                        failures = 0,
+                        missed = 0,
+                    )
+                }
+            }
+
+            `when`("the monitor was paused and resumed, before and within the range, and it's paused at its end") {
+                val monitor = createPushMonitor(pushMonitorRepository, heartbeatHistoryEnabled = true)
+                val otherMonitor = createPushMonitor(pushMonitorRepository, heartbeatHistoryEnabled = true)
+                val hour = now.truncatedTo(ChronoUnit.HOURS).minusHours(5)
+                fun record(type: PushHeartbeatType, createdAt: OffsetDateTime, monitorId: Long = monitor.id) =
+                    createPushHeartbeatLogRecord(dslContext, monitorId, type = type, createdAt = createdAt)
+
+                // A pause that is over before the range, and one that is still going on at its start
+                record(PushHeartbeatType.PAUSED, hour.minusDays(5))
+                record(PushHeartbeatType.RESUMED, hour.minusDays(4))
+                record(PushHeartbeatType.PAUSED, hour.minusDays(2))
+                record(PushHeartbeatType.RESUMED, hour.plusHours(1))
+                record(PushHeartbeatType.HEARTBEAT, hour.plusMinutes(90))
+                record(PushHeartbeatType.PAUSED, hour.plusHours(2))
+                record(PushHeartbeatType.RESUMED, hour.plusHours(3))
+                record(PushHeartbeatType.HEARTBEAT, hour.plusMinutes(210))
+                record(PushHeartbeatType.PAUSED, hour.plusHours(4))
+                record(PushHeartbeatType.PAUSED, hour.plusMinutes(30), monitorId = otherMonitor.id)
+
+                val chart = client.getPushMonitorChart(monitor.id, period = null, from = hour, to = hour.plusHours(5))
+
+                then("the pauses within the range are returned, starting with the range, the last one without an end") {
+                    chart.pauses shouldBe listOf(
+                        ChartPauseDto(hour.toEpochMillis(), hour.plusHours(1).toEpochMillis()),
+                        ChartPauseDto(hour.plusHours(2).toEpochMillis(), hour.plusHours(3).toEpochMillis()),
+                        ChartPauseDto(hour.plusHours(4).toEpochMillis(), null),
+                    )
+                }
+
+                then("the pauses have no buckets of their own, only the heartbeats have") {
+                    chart.series.timestamps.size shouldBe 2
+                    chart.series.longestGaps shouldBe listOf(
+                        Duration.ofMinutes(30).seconds,
+                        Duration.ofMinutes(30).seconds,
+                    )
+                }
+            }
+
+            `when`("a monitor was resumed, but the start of its pause is not recorded") {
+                val monitor = createPushMonitor(pushMonitorRepository, heartbeatHistoryEnabled = true)
+                val hour = now.truncatedTo(ChronoUnit.HOURS).minusHours(5)
+                createPushHeartbeatLogRecord(
+                    dslContext,
+                    monitor.id,
+                    type = PushHeartbeatType.RESUMED,
+                    createdAt = hour.plusHours(2),
+                )
+
+                then("the pause starts with the range") {
+                    val chart =
+                        client.getPushMonitorChart(monitor.id, period = null, from = hour, to = hour.plusHours(5))
+
+                    chart.pauses shouldBe
+                        listOf(ChartPauseDto(hour.toEpochMillis(), hour.plusHours(2).toEpochMillis()))
+                }
+            }
+
             `when`("the settings of the monitor change") {
                 val monitor = createPushMonitor(
                     pushMonitorRepository,
@@ -209,6 +305,7 @@ class InternalMonitorChartControllerTest(
             `when`("the heartbeat history of the monitor is turned off") {
                 val monitor = createPushMonitor(pushMonitorRepository, gracePeriod = GRACE_PERIOD_SECONDS)
                 createPushHeartbeatLogRecord(dslContext, monitor.id)
+                createPushHeartbeatLogRecord(dslContext, monitor.id, type = PushHeartbeatType.PAUSED)
                 createPushUptimeEventRecord(
                     dslContext,
                     monitorId = monitor.id,
@@ -223,6 +320,7 @@ class InternalMonitorChartControllerTest(
 
                     chart.series shouldBe PushHeartbeatSeriesDto.empty()
                     chart.incidents.shouldBeEmpty()
+                    chart.pauses.shouldBeEmpty()
                     chart.heartbeatInterval shouldBe monitor.heartbeatInterval
                     chart.gracePeriod shouldBe GRACE_PERIOD_SECONDS
                 }

@@ -4,6 +4,7 @@ import com.kuvaszuptime.kuvasz.DatabaseBehaviorSpec
 import com.kuvaszuptime.kuvasz.jooq.enums.DnsResponseCode
 import com.kuvaszuptime.kuvasz.jooq.enums.DnsTransport
 import com.kuvaszuptime.kuvasz.jooq.enums.HttpMethod
+import com.kuvaszuptime.kuvasz.jooq.enums.PushHeartbeatType
 import com.kuvaszuptime.kuvasz.jooq.tables.PendingFailure.PENDING_FAILURE
 import com.kuvaszuptime.kuvasz.jooq.tables.PushHeartbeatLog.PUSH_HEARTBEAT_LOG
 import com.kuvaszuptime.kuvasz.mocks.createDnsMonitor
@@ -879,6 +880,29 @@ class MonitorImporterTest(
                 }
             }
 
+            `when`("imports create a disabled push monitor with a heartbeat history, then enable and disable it") {
+                listOf(false, true, false, true).forEach { enabled ->
+                    monitorImporter.importPushMonitorConfigs(
+                        listOf(pushAdapter("push-resumed", heartbeatHistoryEnabled = true, enabled = enabled)),
+                        dryRun = false,
+                    )
+                }
+                val resumed = pushMonitorRepository.findByName("push-resumed").shouldNotBeNull()
+
+                then("they record that the monitor started with a pause, then each time it was resumed and paused") {
+                    dslContext.select(PUSH_HEARTBEAT_LOG.TYPE)
+                        .from(PUSH_HEARTBEAT_LOG)
+                        .where(PUSH_HEARTBEAT_LOG.MONITOR_ID.eq(resumed.id))
+                        .orderBy(PUSH_HEARTBEAT_LOG.ID)
+                        .fetch(PUSH_HEARTBEAT_LOG.TYPE) shouldContainExactly listOf(
+                        PushHeartbeatType.PAUSED,
+                        PushHeartbeatType.RESUMED,
+                        PushHeartbeatType.PAUSED,
+                        PushHeartbeatType.RESUMED,
+                    )
+                }
+            }
+
             `when`("an import leaves out a push monitor with a heartbeat history") {
                 monitorImporter.importPushMonitorConfigs(
                     listOf(pushAdapter("push-removed", heartbeatHistoryEnabled = true)),
@@ -1007,13 +1031,14 @@ class MonitorImporterTest(
         gracePeriod: Long = 30,
         failureCountThreshold: Long = 1,
         heartbeatHistoryEnabled: Boolean = false,
+        enabled: Boolean = true,
     ) = PushMonitorImportAdapter(
         PushMonitorExportDto(
             name = name,
             heartbeatInterval = heartbeatInterval,
             gracePeriod = gracePeriod,
             clientSecret = "secret-of-$name",
-            enabled = true,
+            enabled = enabled,
             integrations = emptySet(),
             failureCountThreshold = failureCountThreshold,
             category = null,

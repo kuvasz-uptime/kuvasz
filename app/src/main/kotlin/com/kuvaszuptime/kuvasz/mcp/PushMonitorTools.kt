@@ -123,7 +123,9 @@ class PushMonitorTools(
         @ToolArg(description = "The end of a range (inclusive) as an ISO 8601 date-time with an offset, later than " +
             "'from'. Give it together with 'from', instead of 'period'.")
         to: String? = null,
-        @ToolArg(description = "Filter by the type of the heartbeats, one of: 'HEARTBEAT', 'FAILURE', 'MISSED'. " +
+        @ToolArg(description = "Filter by the type of the heartbeats, one of: 'HEARTBEAT', 'FAILURE', 'MISSED', " +
+            "'PAUSED' (the monitor was disabled, nothing else is recorded until it's enabled again), 'RESUMED' (it " +
+            "was enabled again). " +
             "Omit for every type.")
         type: String? = null,
         @ToolArg(description = ListToolArgs.PAGE) page: Int? = null,

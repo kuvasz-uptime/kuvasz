@@ -283,6 +283,7 @@ internal fun FlowContent.monitorMetricsBlock(
             |heartbeatDeadline: "${Messages.chartHeartbeatDeadline()}",
             |failures: "${Messages.chartFailures()}",
             |missedHeartbeats: "${Messages.chartMissedHeartbeats()}",
+            |monitoringPaused: "${Messages.heartbeatTypePaused()}",
             |},
             |"$DEFAULT_METRICS_PERIOD"
             |)

@@ -18,8 +18,8 @@ object PaginationDocs {
             "ongoing events (which haven't ended yet) come last, whatever the order is."
     const val HEARTBEAT_SORTED_BY =
         "The field to sort the heartbeats by. Without sortedBy and sortOrder, the newest heartbeats come first " +
-            "(CREATED_AT, DESC). TYPE sorts in the order HEARTBEAT, FAILURE, MISSED. Heartbeats with the same value " +
-            "are sorted by their ID."
+            "(CREATED_AT, DESC). TYPE sorts in the order HEARTBEAT, FAILURE, MISSED, PAUSED, RESUMED. " +
+            "Heartbeats with the same value are sorted by their ID."
     const val HEARTBEAT_TYPE_FILTER = "Returns only the heartbeats of this type"
     const val HISTORY_PERIOD =
         "An ISO-8601 Duration string, e.g. PT24H: returns the items of this long period until now. Use it instead " +

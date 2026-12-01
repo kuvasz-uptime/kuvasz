@@ -43,7 +43,8 @@ data class LatencySeriesDto(
 
 /**
  * How late the signals of a push monitor arrived, see [PushHeartbeatSeriesDto], with the [heartbeatInterval] and the
- * [gracePeriod] of the monitor in seconds, as they are set now, to compare the gaps between the signals with.
+ * [gracePeriod] of the monitor in seconds, as they are set now, to compare the gaps between the signals with, and the
+ * [pauses] of the monitor, when nothing was recorded, because it was disabled.
  */
 @Introspected
 data class PushHeartbeatChartDto(
@@ -51,6 +52,13 @@ data class PushHeartbeatChartDto(
     val gracePeriod: Long,
     val series: PushHeartbeatSeriesDto,
     val incidents: List<ChartIncidentDto>,
+    val pauses: List<ChartPauseDto>,
+)
+
+@Introspected
+data class ChartPauseDto(
+    val startedAt: Long,
+    val endedAt: Long?,
 )
 
 /**

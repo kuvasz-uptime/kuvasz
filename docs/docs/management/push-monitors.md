@@ -145,8 +145,9 @@ These are stored, while the monitor is enabled:
 - every **heartbeat** that arrives,
 - every **failure** that arrives, with its error message. This includes the failures that don't make the monitor DOWN yet, because the [failure count threshold](#failure-count-threshold) isn't reached.
 - every **missed heartbeat**: one for each heartbeat interval in which nothing arrived. Nothing is stored for the time when the monitor is in a [maintenance window](maintenance-windows.md), or when _Kuvasz_ has no [outbound connectivity](../features/connectivity-check.md), because the monitor isn't checked then.
+- when the monitor is **disabled** (_monitoring paused_) and when it's **enabled again** (_monitoring resumed_). Nothing else is stored while a monitor is disabled, so its chart shades this time, and the time until its next heartbeat is measured from when it was enabled again, not from the last heartbeat before it was disabled.
 
-The history is kept for as many days as the [**metrics retention**](../setup/configuration.md#latency-data-retention) is set to (7 days by default). If you turn the setting off, the **already stored history of the monitor is deleted**.
+The history is kept for as many days as the [**metrics retention**](../setup/configuration.md#latency-data-retention) is set to (7 days by default). The only exception is the start of a pause that is still going on, or that ended within this time: it's kept until the pause ends before this time, so the chart always shows the whole pause. If you turn the setting off, the **already stored history of the monitor is deleted**.
 
 Besides the monitor's page, you can get the history from the API too (`GET /api/v3/push-monitors/{id}/heartbeats`), and from the [**MCP server**](../features/mcp-server.md) (`list-push-monitor-heartbeats`).
 

@@ -3,7 +3,8 @@
 --   - Every-minute sync job:      a heartbeat in every minute for 7 days (paging, a dense chart, short periods), with a
 --                                 25 minutes long outage 2 days ago, marked by a missed heartbeat in every minute of it
 --   - Nightly database backup:    a heartbeat every night at around 02:00 for 30 days (a sparse chart, the 7 and 30
---                                 days periods), one night it ran late, another one it failed with an error
+--                                 days periods), one night it ran late, another one it failed with an error, and it
+--                                 was paused (disabled) for 6 nights, so nothing was recorded until it was resumed
 --   - Flaky export job:           a signal in every 5 minutes for 3 days, some of them failures with different errors
 --                                 (the type filter), a single failure doesn't reach the failure count threshold of 3,
 --                                 but a streak of 3 failures opened an incident
@@ -11,6 +12,12 @@
 --                                 every 10 minutes since then (the checks of the running app keep adding them)
 --   - New job, nothing yet:       the history is on, but nothing has been recorded yet (the empty chart and list)
 --   - Legacy job without history: the history is off, so its page has no heartbeat history at all
+--   - Hourly report job:          a heartbeat in every hour since it was resumed 4 days ago, after a pause that started
+--                                 45 days ago: everything else before the retention of the dev config (30 days) is
+--                                 deleted, but the start of a pause is kept until the pause ends before the retention,
+--                                 so its pause reaches over the start of every period
+--   - Partner API poller:         a heartbeat in every 30 minutes, but it was paused from 9 days ago until 18 hours
+--                                 ago, so the pause reaches over the start of the 1 day and the 7 days periods
 --
 -- Usage (with the localdev postgres container running, and the DB already migrated by the app at least once):
 --   docker exec -i postgres16 psql -U postgres -v ON_ERROR_STOP=1 < localdev/seed-heartbeat-history.sql
@@ -43,15 +50,18 @@ FROM (VALUES
           ('Flaky export job', 300, 60, 3, true),
           ('Stopped queue worker', 600, 60, 1, true),
           ('New job, nothing yet', 3600, 300, 1, true),
-          ('Legacy job without history', 3600, 300, 1, false)
+          ('Legacy job without history', 3600, 300, 1, false),
+          ('Hourly report job', 3600, 300, 1, true),
+          ('Partner API poller', 1800, 300, 1, true)
      ) AS m(name, heartbeat_interval, grace_period, failure_count_threshold, heartbeat_history_enabled);
 
 DELETE FROM push_monitor WHERE name IN (SELECT name FROM seed_push_monitor);
 
+-- Created long before their histories start, as a pause whose start is not known can't start before its monitor
 INSERT INTO push_monitor (name, heartbeat_interval, grace_period, enabled, client_secret, category,
-                          failure_count_threshold, heartbeat_history_enabled)
+                          failure_count_threshold, heartbeat_history_enabled, created_at)
 SELECT name, heartbeat_interval, grace_period, true, 'demo-' || md5(name), 'Heartbeat history demo',
-       failure_count_threshold, heartbeat_history_enabled
+       failure_count_threshold, heartbeat_history_enabled, now() - interval '60 days'
 FROM seed_push_monitor;
 
 CREATE TEMP TABLE seed_heartbeat
@@ -101,7 +111,9 @@ SELECT 'Every-minute sync job', 'UP'::uptime_status, NULL, o.ended_at, NULL
 FROM seed_sync_outage o;
 
 -- Nightly database backup: a heartbeat every night at 02:00-02:10, but 12 nights ago it ran late (missed at 03:05,
--- arrived at 04:10), and 5 nights ago it failed instead, so its incident lasted until the next night's heartbeat
+-- arrived at 04:10), and 5 nights ago it failed instead, so its incident lasted until the next night's heartbeat.
+-- The monitor was disabled from 23 days ago at 09:00 until 17 days ago at 10:00, so the 6 nights in between have
+-- nothing recorded, and the gap of the next night's heartbeat is measured from the resume
 CREATE TEMP TABLE seed_backup_night ON COMMIT DROP AS
 SELECT nights_ago,
        date_trunc('day', now()) - make_interval(days => nights_ago) + interval '2 hours'
@@ -113,7 +125,15 @@ SELECT 'Nightly database backup', 'HEARTBEAT'::push_heartbeat_type, NULL,
        CASE WHEN nights_ago = 12 THEN date_trunc('day', ran_at) + interval '4 hours 10 minutes' ELSE ran_at END
 FROM seed_backup_night
 WHERE nights_ago <> 5
+  AND nights_ago NOT BETWEEN 17 AND 22
   AND ran_at < now();
+
+INSERT INTO seed_heartbeat
+SELECT 'Nightly database backup', 'PAUSED'::push_heartbeat_type, NULL,
+       date_trunc('day', now()) - interval '23 days' + interval '9 hours'
+UNION ALL
+SELECT 'Nightly database backup', 'RESUMED'::push_heartbeat_type, NULL,
+       date_trunc('day', now()) - interval '17 days' + interval '10 hours';
 
 INSERT INTO seed_heartbeat
 SELECT 'Nightly database backup', 'MISSED'::push_heartbeat_type, NULL, date_trunc('day', ran_at) + interval '3 hours 5 minutes'
@@ -216,6 +236,52 @@ FROM seed_worker_stop w;
 
 -- Legacy job without history: up for a week, its heartbeats are not recorded
 INSERT INTO seed_event VALUES ('Legacy job without history', 'UP'::uptime_status, NULL, now() - interval '7 days', NULL);
+
+-- Hourly report job: resumed 4 days ago, then a heartbeat in every hour (a few minutes after the hour). Its pause
+-- started 45 days ago, which is past the retention, but the cleaner of the app keeps the start of a pause that ended
+-- within it, while everything older (e.g. its heartbeats before the pause) is deleted
+CREATE TEMP TABLE seed_report_resume ON COMMIT DROP AS
+SELECT date_trunc('hour', now() - interval '4 days') + interval '30 minutes' AS resumed_at;
+
+INSERT INTO seed_heartbeat
+SELECT 'Hourly report job', 'PAUSED'::push_heartbeat_type, NULL, date_trunc('hour', now() - interval '45 days')
+UNION ALL
+SELECT 'Hourly report job', 'RESUMED'::push_heartbeat_type, NULL, r.resumed_at
+FROM seed_report_resume r;
+
+INSERT INTO seed_heartbeat
+SELECT 'Hourly report job', 'HEARTBEAT'::push_heartbeat_type, NULL, slot + make_interval(mins => (random() * 5)::int)
+FROM seed_report_resume r,
+     generate_series(date_trunc('hour', r.resumed_at) + interval '1 hour', now() - interval '5 minutes',
+                     interval '1 hour') AS slot;
+
+INSERT INTO seed_event
+SELECT 'Hourly report job', 'UP'::uptime_status, NULL, r.resumed_at, NULL
+FROM seed_report_resume r;
+
+-- Partner API poller: a heartbeat in every 30 minutes for 20 days, except while it was paused, from 9 days ago until 18
+-- hours ago, which reaches over the start of the 1 day and the 7 days periods
+CREATE TEMP TABLE seed_poller_pause ON COMMIT DROP AS
+SELECT date_trunc('minute', now() - interval '9 days') + interval '10 minutes' AS paused_at,
+       date_trunc('minute', now() - interval '18 hours') + interval '5 minutes' AS resumed_at;
+
+INSERT INTO seed_heartbeat
+SELECT 'Partner API poller', 'HEARTBEAT'::push_heartbeat_type, NULL, slot + make_interval(secs => (random() * 20)::int)
+FROM seed_poller_pause p,
+     generate_series(date_trunc('hour', now() - interval '20 days'), now() - interval '1 minute',
+                     interval '30 minutes') AS slot
+WHERE slot < p.paused_at
+   OR slot > p.resumed_at;
+
+INSERT INTO seed_heartbeat
+SELECT 'Partner API poller', 'PAUSED'::push_heartbeat_type, NULL, p.paused_at
+FROM seed_poller_pause p
+UNION ALL
+SELECT 'Partner API poller', 'RESUMED'::push_heartbeat_type, NULL, p.resumed_at
+FROM seed_poller_pause p;
+
+INSERT INTO seed_event
+SELECT 'Partner API poller', 'UP'::uptime_status, NULL, now() - interval '20 days', NULL;
 
 INSERT INTO push_heartbeat_log (monitor_id, type, error, created_at)
 SELECT m.id, h.type, h.error, h.created_at

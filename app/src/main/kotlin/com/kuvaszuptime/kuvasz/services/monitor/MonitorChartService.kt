@@ -69,6 +69,11 @@ class MonitorChartService(
                 PushHeartbeatSeriesDto.empty()
             },
             incidents = if (hasHistory) incidentsOf(IncidentType.PUSH, monitorId, from, to) else emptyList(),
+            pauses = if (hasHistory) {
+                push.heartbeatLogRepository.fetchPauses(monitorId, from, to)
+            } else {
+                emptyList()
+            },
         )
     }
 

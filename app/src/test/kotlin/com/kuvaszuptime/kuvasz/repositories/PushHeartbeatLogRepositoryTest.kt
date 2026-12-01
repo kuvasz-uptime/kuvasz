@@ -60,6 +60,47 @@ class PushHeartbeatLogRepositoryTest(
                 }
             }
 
+            `when`("a missed heartbeat was already recorded for the monitor within its heartbeat interval") {
+                val monitor = createPushMonitor(pushMonitorRepository, heartbeatInterval = 60)
+                createPushHeartbeatLogRecord(
+                    dslContext,
+                    monitor.id,
+                    type = PushHeartbeatType.MISSED,
+                    createdAt = getCurrentTimestamp().minusSeconds(30),
+                )
+
+                val inserted = pushHeartbeatLogRepository.insertMissedIfSilent(monitor)
+
+                then("it should not record another one") {
+                    inserted shouldBe false
+                    logsOf(monitor.id) shouldHaveSize 1
+                }
+            }
+
+            `when`("the monitor was only paused and resumed within its heartbeat interval") {
+                val monitor = createPushMonitor(pushMonitorRepository, heartbeatInterval = 60)
+                val markers = listOf(PushHeartbeatType.PAUSED to 50L, PushHeartbeatType.RESUMED to 10L)
+                markers.forEach { (type, secondsAgo) ->
+                    createPushHeartbeatLogRecord(
+                        dslContext,
+                        monitor.id,
+                        type = type,
+                        createdAt = getCurrentTimestamp().minusSeconds(secondsAgo),
+                    )
+                }
+
+                val inserted = pushHeartbeatLogRepository.insertMissedIfSilent(monitor)
+
+                then("it should record a missed heartbeat, as a pause or a resume is not a sign of the monitor") {
+                    inserted shouldBe true
+                    logsOf(monitor.id).map { it.type } shouldBe listOf(
+                        PushHeartbeatType.PAUSED,
+                        PushHeartbeatType.RESUMED,
+                        PushHeartbeatType.MISSED,
+                    )
+                }
+            }
+
             `when`("the last record of the monitor is exactly one heartbeat interval old") {
                 val monitor = createPushMonitor(pushMonitorRepository, heartbeatInterval = 60)
                 createPushHeartbeatLogRecord(dslContext, monitor.id, createdAt = getCurrentTimestamp().minusSeconds(60))

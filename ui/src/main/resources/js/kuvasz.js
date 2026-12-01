@@ -1092,6 +1092,8 @@ const metricsBlock = ({
                 deadline: themeColor("red"),
                 failure: themeColor("red"),
                 missed: themeColor("orange"),
+                // A mid gray, which reads on both the light and the dark background
+                paused: themeColor("gray-500"),
             };
             const options = buildChartOptions(this.chartLabels);
             this.chart = new ApexCharts(document.getElementById(chartElementId), {
@@ -1457,6 +1459,7 @@ const gapAxisScale = (highest) => {
 
 const REFERENCE_LABEL_INSET = 6;
 const LONE_GAP_MARKER_SIZE = 4;
+const PAUSE_BAND_OPACITY = 0.15;
 
 const referenceLine = (seconds, color, label, side) => ({
     y: seconds,
@@ -1485,6 +1488,8 @@ const buildHeartbeatExtraOptions = (rawData, labels, colors) => {
     const gaps = series.longestGaps.filter(gap => gap !== null);
     const highestGap = Math.max(0, ...gaps);
     const hasData = series.timestamps.length > 0;
+    // A monitor that was disabled for the whole period has its pause shown instead
+    const hasPauses = rawData.pauses.length > 0;
     return {
         yaxisAnnotations: hasData ? [
             // At the opposite ends, so their labels don't overlap if the lines are close to each other
@@ -1493,7 +1498,7 @@ const buildHeartbeatExtraOptions = (rawData, labels, colors) => {
         ] : [],
         options: {
             yaxis: gapAxis(gapAxisScale(Math.max(highestGap, deadline))),
-            noData: {text: hasData ? '' : labels.noData},
+            noData: {text: hasData || hasPauses ? '' : labels.noData},
             // A line of a single point draws nothing, e.g. of a nightly job in a day, so that point gets a marker
             markers: {size: gaps.length === 1 ? LONE_GAP_MARKER_SIZE : 0},
         },
@@ -1505,10 +1510,33 @@ const buildHeartbeatExtraOptions = (rawData, labels, colors) => {
  telling how many of each there were. They are annotations instead of series, because ApexCharts misplaces the hover
  markers and freezes the shared tooltip of the series that have no value at the hovered point, which the dots wouldn't
  have at most of the points. A bucket starting before the displayed range has its dot at the start of the range, so
- it's not cut in half by the edge of the chart.
+ it's not cut in half by the edge of the chart. The times when the monitor was disabled, so nothing was recorded, are
+ shaded, the one that is still going on until the end of the range.
 */
 const buildHeartbeatSignalAnnotations = (rawData, rangeStart, rangeEnd, labels, colors) => {
     const annotations = {xaxis: [], points: []};
+    rawData.pauses.forEach(pause => {
+        const start = Math.max(pause.startedAt, rangeStart);
+        const end = Math.min(pause.endedAt ?? rangeEnd, rangeEnd);
+        if (end <= start) return;
+        annotations.xaxis.push({
+            x: start,
+            x2: end,
+            fillColor: colors.paused,
+            opacity: PAUSE_BAND_OPACITY,
+            borderColor: 'transparent',
+            // Inside the band, from its start, as ApexCharts would center it on the start
+            label: {
+                text: labels.monitoringPaused,
+                orientation: 'horizontal',
+                position: 'top',
+                textAnchor: 'start',
+                offsetX: REFERENCE_LABEL_INSET,
+                borderWidth: 0,
+                style: {background: 'transparent', color: colors.paused},
+            },
+        });
+    });
     const {timestamps, failures, missed} = rawData.series;
     timestamps.forEach((timestamp, index) => {
         const counts = [[labels.failures, failures[index]], [labels.missedHeartbeats, missed[index]]]

@@ -63,6 +63,8 @@ internal val PushHeartbeatType.label: String
         PushHeartbeatType.HEARTBEAT -> Messages.heartbeatTypeHeartbeat()
         PushHeartbeatType.FAILURE -> Messages.heartbeatTypeFailure()
         PushHeartbeatType.MISSED -> Messages.heartbeatTypeMissed()
+        PushHeartbeatType.PAUSED -> Messages.heartbeatTypePaused()
+        PushHeartbeatType.RESUMED -> Messages.heartbeatTypeResumed()
     }
 
 typealias PushHeartbeatListQuery = ListQuery<PushHeartbeatSortField, PushHeartbeatListFilters>
@@ -163,6 +165,8 @@ private fun FlowContent.heartbeatTypeBadge(type: PushHeartbeatType) {
                 PushHeartbeatType.HEARTBEAT -> BG_GREEN_LT
                 PushHeartbeatType.FAILURE -> BG_RED_LT
                 PushHeartbeatType.MISSED -> BG_ORANGE_LT
+                PushHeartbeatType.PAUSED -> BG_SECONDARY_LT
+                PushHeartbeatType.RESUMED -> BG_BLUE_LT
             },
         )
         +type.label

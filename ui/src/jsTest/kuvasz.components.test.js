@@ -643,8 +643,9 @@ const CHART_LABELS = {
     heartbeatDeadline: 'Interval + grace period',
     failures: 'Failures',
     missedHeartbeats: 'Missed heartbeats',
+    monitoringPaused: 'Monitoring paused',
 };
-const MARKER_COLORS = {started: 'red', resolved: 'green', restarted: 'yellow', interval: 'teal', deadline: 'pink', failure: 'crimson', missed: 'amber'};
+const MARKER_COLORS = {started: 'red', resolved: 'green', restarted: 'yellow', interval: 'teal', deadline: 'pink', failure: 'crimson', missed: 'amber', paused: 'slate'};
 const NOW = Date.parse('2024-01-01T02:00:00Z');
 const ONE_DAY_IN_MILLIS = 24 * 60 * 60 * 1000;
 // The latency series of a chart where every point is a single check, with no band around it
@@ -706,6 +707,7 @@ const aHeartbeatChart = (series, settings = {}) => ({
     gracePeriod: 30,
     series,
     incidents: [],
+    pauses: [],
     ...settings,
 });
 const [FIRST_BUCKET, SECOND_BUCKET] = [Date.parse('2024-01-01T00:00:00Z'), Date.parse('2024-01-01T01:00:00Z')];
@@ -761,6 +763,46 @@ test('pushMetricsBlock.transformData puts the dot of a bucket that starts before
         [Date.parse('2024-01-01T00:20:00Z'), 'amber'],
         [SECOND_BUCKET, 'amber'],
     ]);
+});
+
+test('pushMetricsBlock.transformData shades the pauses of the monitor within the range, an open one until its end', () => {
+    const block = metricsBlockAt(pushMetricsBlock, NOW);
+    const rangeStart = Date.parse('2024-01-01T00:20:00Z');
+    const rangeEnd = Date.parse('2024-01-01T03:00:00Z');
+    block.query = {from: '2024-01-01T00:20:00.000Z', to: '2024-01-01T03:00:00.000Z'};
+    const result = block.transformData(aHeartbeatChart(HEARTBEAT_SERIES, {
+        pauses: [
+            // Started before the range
+            {startedAt: Date.parse('2024-01-01T00:00:00Z'), endedAt: Date.parse('2024-01-01T00:40:00Z')},
+            // Ended before the range, so it's not shown
+            {startedAt: Date.parse('2023-12-31T22:00:00Z'), endedAt: Date.parse('2023-12-31T23:00:00Z')},
+            {startedAt: Date.parse('2024-01-01T01:30:00Z'), endedAt: Date.parse('2024-01-01T02:00:00Z')},
+            // Still going on
+            {startedAt: Date.parse('2024-01-01T02:30:00Z'), endedAt: null},
+        ],
+    }));
+
+    const bands = result.annotations.xaxis.filter(annotation => annotation.x2 !== undefined);
+    assert.deepEqual(bands.map(band => [band.x, band.x2]), [
+        [rangeStart, Date.parse('2024-01-01T00:40:00Z')],
+        [Date.parse('2024-01-01T01:30:00Z'), Date.parse('2024-01-01T02:00:00Z')],
+        [Date.parse('2024-01-01T02:30:00Z'), rangeEnd],
+    ]);
+    bands.forEach(band => {
+        assert.equal(band.fillColor, 'slate');
+        assert.equal(band.label.text, 'Monitoring paused');
+    });
+});
+
+test('pushMetricsBlock.transformData shows the pause of a monitor disabled for the whole period, instead of no data', () => {
+    const block = metricsBlockAt(pushMetricsBlock, NOW);
+    const empty = {timestamps: [], longestGaps: [], failures: [], missed: []};
+    const result = block.transformData(aHeartbeatChart(empty, {
+        pauses: [{startedAt: Date.parse('2023-12-01T00:00:00Z'), endedAt: null}],
+    }));
+
+    assert.equal(result.annotations.xaxis.length, 1);
+    assert.deepEqual(result.options.noData, {text: ''});
 });
 
 test('pushMetricsBlock.transformData draws the heartbeat interval and the deadline of the monitor\'s settings', () => {

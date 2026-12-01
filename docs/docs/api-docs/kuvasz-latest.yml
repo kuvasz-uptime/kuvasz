@@ -3841,8 +3841,8 @@ paths:
         in: query
         description: "The field to sort the heartbeats by. Without sortedBy and sortOrder,\
           \ the newest heartbeats come first (CREATED_AT, DESC). TYPE sorts in the\
-          \ order HEARTBEAT, FAILURE, MISSED. Heartbeats with the same value are sorted\
-          \ by their ID."
+          \ order HEARTBEAT, FAILURE, MISSED, PAUSED, RESUMED. Heartbeats with the\
+          \ same value are sorted by their ID."
         explode: false
         schema:
           nullable: true
@@ -9043,8 +9043,9 @@ components:
           format: int64
         type:
           description: "HEARTBEAT for a received heartbeat, FAILURE for a received\
-            \ failure signal, and MISSED for a heartbeat interval in which nothing\
-            \ was received"
+            \ failure signal, MISSED for a heartbeat interval in which nothing was\
+            \ received, PAUSED for the monitor being disabled, and RESUMED for it\
+            \ being enabled again, as nothing else is recorded while it's disabled"
           allOf:
           - $ref: "#/components/schemas/PushHeartbeatType"
         error:
@@ -9053,8 +9054,9 @@ components:
           nullable: true
         createdAt:
           type: string
-          description: "When the heartbeat or the failure was received, or when the\
-            \ missed heartbeat was detected"
+          description: "When the heartbeat or the failure was received, when the missed\
+            \ heartbeat was detected, or when the monitor was disabled or enabled\
+            \ again"
           format: date-time
     PushHeartbeatSortField:
       type: string
@@ -9068,6 +9070,8 @@ components:
       - HEARTBEAT
       - FAILURE
       - MISSED
+      - PAUSED
+      - RESUMED
     PushMonitorCreateDto:
       required:
       - clientSecret

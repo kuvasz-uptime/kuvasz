@@ -4,6 +4,7 @@ import com.kuvaszuptime.kuvasz.jooq.enums.PushHeartbeatType
 import com.kuvaszuptime.kuvasz.jooq.tables.PushHeartbeatLog.PUSH_HEARTBEAT_LOG
 import com.kuvaszuptime.kuvasz.jooq.tables.records.PushHeartbeatLogRecord
 import com.kuvaszuptime.kuvasz.jooq.tables.records.PushMonitorRecord
+import com.kuvaszuptime.kuvasz.models.dto.monitor.chart.ChartPauseDto
 import com.kuvaszuptime.kuvasz.models.dto.monitor.chart.PushHeartbeatSeriesDto
 import com.kuvaszuptime.kuvasz.models.dto.monitor.push.PushHeartbeatDto
 import com.kuvaszuptime.kuvasz.models.dto.monitor.push.PushHeartbeatSortField
@@ -27,6 +28,10 @@ import java.time.OffsetDateTime
 @Singleton
 class PushHeartbeatLogRepository(private val dslContext: DSLContext) {
 
+    // Inlined, so the database can tell that the small partial index of the pauses covers it
+    private val isPauseMarker =
+        PUSH_HEARTBEAT_LOG.TYPE.`in`(inline(PushHeartbeatType.PAUSED), inline(PushHeartbeatType.RESUMED))
+
     fun insertLog(
         monitorId: Long,
         type: PushHeartbeatType,
@@ -48,7 +53,8 @@ class PushHeartbeatLogRepository(private val dslContext: DSLContext) {
     /**
      * Records a missed heartbeat, but only if nothing was recorded for the monitor within its last heartbeat interval.
      * The missed heartbeats of a monitor that is already down are found by every scheduled check, but only one of them
-     * belongs to each interval without any sign of the monitor.
+     * belongs to each interval without any sign of the monitor. A pause or a resume is not a sign of it, so a monitor
+     * that is enabled again, while its job is still silent, gets its missed heartbeat at once, as the check counts it.
      */
     fun insertMissedIfSilent(monitor: PushMonitorRecord, txCtx: DSLContext = dslContext): Boolean {
         val now = getCurrentTimestamp()
@@ -63,6 +69,13 @@ class PushHeartbeatLogRepository(private val dslContext: DSLContext) {
                             .from(PUSH_HEARTBEAT_LOG)
                             .where(PUSH_HEARTBEAT_LOG.MONITOR_ID.eq(monitor.id))
                             .and(PUSH_HEARTBEAT_LOG.CREATED_AT.greaterThan(silenceStart))
+                            .and(
+                                PUSH_HEARTBEAT_LOG.TYPE.`in`(
+                                    PushHeartbeatType.HEARTBEAT,
+                                    PushHeartbeatType.FAILURE,
+                                    PushHeartbeatType.MISSED,
+                                )
+                            )
                     )
             )
             .execute() > 0
@@ -99,7 +112,9 @@ class PushHeartbeatLogRepository(private val dslContext: DSLContext) {
      * The signals of a monitor in the buckets of the given [width] between [from] and [to], both inclusive, [to] can be
      * open, the oldest first, see [PushHeartbeatSeriesDto]. The buckets are aligned to the epoch, so to whole hours,
      * quarters, etc. The gap of the first signal of the period is measured from the last one before it, if there is
-     * one. The missed heartbeats are left out of the gaps, as they aren't signals of the monitor.
+     * one. The missed heartbeats are left out of the gaps, as they aren't signals of the monitor. A resumed monitor
+     * has nothing recorded for the time when it was disabled, so the gap of its first signal is measured from the
+     * resume, which is not a signal or a bucket of its own.
      */
     fun fetchBuckets(
         monitorId: Long,
@@ -108,6 +123,7 @@ class PushHeartbeatLogRepository(private val dslContext: DSLContext) {
         width: Duration,
     ): PushHeartbeatSeriesDto {
         val isMissed = PUSH_HEARTBEAT_LOG.TYPE.eq(PushHeartbeatType.MISSED)
+        val isSignal = PUSH_HEARTBEAT_LOG.TYPE.`in`(PushHeartbeatType.HEARTBEAT, PushHeartbeatType.FAILURE)
         val previousSignalAt = DSL.lag(PUSH_HEARTBEAT_LOG.CREATED_AT).over(
             DSL.partitionBy(DSL.field(isMissed)).orderBy(PUSH_HEARTBEAT_LOG.CREATED_AT, PUSH_HEARTBEAT_LOG.ID)
         )
@@ -122,7 +138,7 @@ class PushHeartbeatLogRepository(private val dslContext: DSLContext) {
             .select(
                 PUSH_HEARTBEAT_LOG.CREATED_AT,
                 PUSH_HEARTBEAT_LOG.TYPE,
-                DSL.`when`(isMissed.not(), secondsBetween(previousSignalAt, PUSH_HEARTBEAT_LOG.CREATED_AT)).`as`(GAP),
+                DSL.`when`(isSignal, secondsBetween(previousSignalAt, PUSH_HEARTBEAT_LOG.CREATED_AT)).`as`(GAP),
             )
             .from(PUSH_HEARTBEAT_LOG)
             .where(PUSH_HEARTBEAT_LOG.MONITOR_ID.eq(monitorId))
@@ -150,6 +166,7 @@ class PushHeartbeatLogRepository(private val dslContext: DSLContext) {
             )
             .from(signals)
             .where(isBetween(createdAt, from, to))
+            .and(type.`in`(PushHeartbeatType.HEARTBEAT, PushHeartbeatType.FAILURE, PushHeartbeatType.MISSED))
             .groupBy(bucketStart)
             .asTable(BUCKETS)
         val rows = dslContext
@@ -164,10 +181,66 @@ class PushHeartbeatLogRepository(private val dslContext: DSLContext) {
         )
     }
 
-    fun deleteLogsBeforeDate(limit: OffsetDateTime) = dslContext
-        .delete(PUSH_HEARTBEAT_LOG)
-        .where(PUSH_HEARTBEAT_LOG.CREATED_AT.lessThan(limit))
-        .execute()
+    /**
+     * Deletes the records older than [limit], except the pauses that haven't ended before it: a pause is deleted only
+     * together with its end (the RESUMED older than the limit), so a pause that is still going on, or ended after the
+     * limit, keeps its start, and it's always known in full.
+     */
+    fun deleteLogsBeforeDate(limit: OffsetDateTime): Int {
+        val resumed = PUSH_HEARTBEAT_LOG.`as`(RESUMED_LOG)
+        val pauseEndedBeforeTheLimit = DSL.exists(
+            DSL.selectOne()
+                .from(resumed)
+                .where(resumed.MONITOR_ID.eq(PUSH_HEARTBEAT_LOG.MONITOR_ID))
+                .and(resumed.TYPE.eq(inline(PushHeartbeatType.RESUMED)))
+                .and(
+                    DSL.row(resumed.CREATED_AT, resumed.ID)
+                        .gt(PUSH_HEARTBEAT_LOG.CREATED_AT, PUSH_HEARTBEAT_LOG.ID)
+                )
+                .and(resumed.CREATED_AT.lessThan(limit))
+        )
+        return dslContext
+            .delete(PUSH_HEARTBEAT_LOG)
+            .where(PUSH_HEARTBEAT_LOG.CREATED_AT.lessThan(limit))
+            .and(PUSH_HEARTBEAT_LOG.TYPE.ne(inline(PushHeartbeatType.PAUSED)).or(pauseEndedBeforeTheLimit))
+            .execute()
+    }
+
+    /**
+     * The times when the monitor was disabled within the period, the oldest first, paired up from the rows recorded
+     * when it was paused and resumed, which always come in turns. A pause that started before the period starts with
+     * it, as does a resume without a start, which can't happen, see [deleteLogsBeforeDate].
+     */
+    fun fetchPauses(monitorId: Long, from: OffsetDateTime, to: OffsetDateTime?): List<ChartPauseDto> {
+        val wasPausedAtTheStart = dslContext
+            .select(PUSH_HEARTBEAT_LOG.TYPE)
+            .from(PUSH_HEARTBEAT_LOG)
+            .where(PUSH_HEARTBEAT_LOG.MONITOR_ID.eq(monitorId))
+            .and(isPauseMarker)
+            .and(PUSH_HEARTBEAT_LOG.CREATED_AT.lessThan(from))
+            .orderBy(PUSH_HEARTBEAT_LOG.CREATED_AT.desc(), PUSH_HEARTBEAT_LOG.ID.desc())
+            .limit(1)
+            .fetchOne(PUSH_HEARTBEAT_LOG.TYPE) == PushHeartbeatType.PAUSED
+        val markers = dslContext
+            .select(PUSH_HEARTBEAT_LOG.TYPE, PUSH_HEARTBEAT_LOG.CREATED_AT)
+            .from(PUSH_HEARTBEAT_LOG)
+            .where(PUSH_HEARTBEAT_LOG.MONITOR_ID.eq(monitorId))
+            .and(isPauseMarker)
+            .and(isBetween(PUSH_HEARTBEAT_LOG.CREATED_AT, from, to))
+            .orderBy(PUSH_HEARTBEAT_LOG.CREATED_AT, PUSH_HEARTBEAT_LOG.ID)
+            .fetch()
+
+        val (pauses, openPauseStart) = markers.fold(
+            emptyList<ChartPauseDto>() to from.takeIf { wasPausedAtTheStart },
+        ) { (pauses, pausedSince), (type, createdAt) ->
+            if (type == PushHeartbeatType.PAUSED) {
+                pauses to (pausedSince ?: createdAt)
+            } else {
+                pauses + pauseOf(pausedSince ?: from, createdAt) to null
+            }
+        }
+        return pauses + listOfNotNull(openPauseStart?.let { pauseOf(it, end = null) })
+    }
 
     fun deleteAllByMonitorId(monitorId: Long, txCtx: DSLContext = dslContext) = txCtx
         .delete(PUSH_HEARTBEAT_LOG)
@@ -183,6 +256,11 @@ class PushHeartbeatLogRepository(private val dslContext: DSLContext) {
         .and(isBetween(PUSH_HEARTBEAT_LOG.CREATED_AT, from, to))
         .and(type?.let { PUSH_HEARTBEAT_LOG.TYPE.eq(it) } ?: DSL.noCondition())
 
+    private fun pauseOf(start: OffsetDateTime, end: OffsetDateTime?) = ChartPauseDto(
+        startedAt = start.toInstant().toEpochMilli(),
+        endedAt = end?.toInstant()?.toEpochMilli(),
+    )
+
     private fun secondsBetween(start: Field<OffsetDateTime>, end: Field<OffsetDateTime>): Field<BigDecimal> =
         DSL.field("extract(epoch from {0} - {1})", SQLDataType.NUMERIC, end, start)
 
@@ -194,6 +272,7 @@ class PushHeartbeatLogRepository(private val dslContext: DSLContext) {
 
     private companion object {
         const val SIGNALS = "signals"
+        const val RESUMED_LOG = "resumed"
         const val GAP = "gap"
         const val BUCKETS = "buckets"
         const val BUCKET_START = "bucket_start"

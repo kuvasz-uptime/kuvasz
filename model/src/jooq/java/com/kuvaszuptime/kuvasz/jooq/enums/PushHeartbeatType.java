@@ -21,7 +21,11 @@ public enum PushHeartbeatType implements EnumType {
 
     FAILURE("FAILURE"),
 
-    MISSED("MISSED");
+    MISSED("MISSED"),
+
+    PAUSED("PAUSED"),
+
+    RESUMED("RESUMED");
 
     private final String literal;
 
