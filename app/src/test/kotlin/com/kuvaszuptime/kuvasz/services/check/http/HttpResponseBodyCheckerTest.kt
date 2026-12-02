@@ -7,13 +7,13 @@ import com.kuvaszuptime.kuvasz.models.checks.HttpCheckResult
 import com.kuvaszuptime.kuvasz.models.events.HttpMonitorDownEvent
 import com.kuvaszuptime.kuvasz.repositories.PendingFailureRepository
 import com.kuvaszuptime.kuvasz.services.EventDispatcher
-import com.kuvaszuptime.kuvasz.util.getBodyAs
 import io.kotest.core.spec.style.ShouldSpec
 import io.kotest.matchers.shouldBe
 import io.mockk.clearMocks
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import java.util.Optional
 
 class HttpResponseBodyCheckerTest : ShouldSpec({
 
@@ -25,9 +25,7 @@ class HttpResponseBodyCheckerTest : ShouldSpec({
 
     fun mockResponseBody(body: String?): HttpCheckResponse =
         mockk<HttpCheckResponse>(relaxed = true) {
-            if (body != null) {
-                every { httpResponse.getBodyAs<String>() } returns body
-            }
+            every { httpResponse.getBody(String::class.java) } returns Optional.ofNullable(body)
         }
 
     afterTest { clearMocks(mockDbEventHandler) }
@@ -242,9 +240,7 @@ class HttpResponseBodyCheckerTest : ShouldSpec({
 
             result shouldBe HttpCheckResult.Finished
             upSubscriber.assertNoValues()
-            downSubscriber.assertSingleError<ExpectedKeywordNotFoundException>(
-                "Error while checking response body for monitor with ID: 1, expected keyword: keyword, error:"
-            )
+            downSubscriber.assertSingleError<ExpectedKeywordNotFoundException>("Response body is empty or not a string")
             verify { mockDbEventHandler.handleUptimeMonitorEvent(any<HttpMonitorDownEvent>()) }
         }
     }
@@ -281,7 +277,7 @@ class HttpResponseBodyCheckerTest : ShouldSpec({
             val downSubscriber = dispatcher.downSubscriber()
 
             val response = mockk<HttpCheckResponse>(relaxed = true) {
-                every { httpResponse.getBodyAs<String>() } throws RuntimeException("Error getting body")
+                every { httpResponse.getBody(String::class.java) } throws RuntimeException("Error getting body")
             }
             val monitor = mockMonitor(
                 expectedKeyword = "keyword",
