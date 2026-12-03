@@ -36,6 +36,7 @@ data class TcpMonitorSchema(
     val updatedAt: OffsetDateTime,
     val category: String?,
     val ignoreConnectivityCheck: Boolean,
+    val metaValues: Map<String, String>,
     val proxy: String?,
 ) {
     companion object {
@@ -56,6 +57,7 @@ data class TcpMonitorSchema(
             updatedAt = dto.updatedAt,
             category = dto.category,
             ignoreConnectivityCheck = dto.ignoreConnectivityCheck,
+            metaValues = dto.metaValues,
             proxy = dto.proxy,
         )
     }
@@ -80,6 +82,7 @@ data class TcpMonitorDetailsSchema(
     val updatedAt: OffsetDateTime,
     val category: String?,
     val ignoreConnectivityCheck: Boolean,
+    val metaValues: Map<String, String>,
     val proxy: String?,
     val uptimeStatus: UptimeStatus?,
     val uptimeStatusStartedAt: OffsetDateTime?,
@@ -108,6 +111,7 @@ data class TcpMonitorDetailsSchema(
             updatedAt = dto.updatedAt,
             category = dto.category,
             ignoreConnectivityCheck = dto.ignoreConnectivityCheck,
+            metaValues = dto.metaValues,
             proxy = dto.proxy,
             uptimeStatus = dto.uptimeStatus,
             uptimeStatusStartedAt = dto.uptimeStatusStartedAt,
@@ -209,6 +213,7 @@ data class TcpMonitorCreatorSchema(
     val failureCountThreshold: Long?,
     val category: String? = null,
     val ignoreConnectivityCheck: Boolean?,
+    val metaValues: Map<String, String>?,
     val proxy: String? = null,
     val enabled: Boolean?,
     val integrations: List<String>?,
@@ -225,6 +230,7 @@ data class TcpMonitorCreatorSchema(
         failureCountThreshold = failureCountThreshold ?: TcpMonitorDefaults.FAILURE_COUNT_THRESHOLD,
         category = category,
         ignoreConnectivityCheck = ignoreConnectivityCheck ?: MonitorDefaults.IGNORE_CONNECTIVITY_CHECK,
+        metaValues = metaValues.orEmpty(),
         proxy = proxy,
         enabled = enabled ?: TcpMonitorDefaults.MONITOR_ENABLED,
         integrations = integrations.orEmpty(),

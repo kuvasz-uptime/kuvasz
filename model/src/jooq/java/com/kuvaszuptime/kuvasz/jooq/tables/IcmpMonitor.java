@@ -42,6 +42,9 @@ import org.jooq.impl.Internal;
 import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
+import org.jooq.jackson3.extensions.converters.JSONBtoJacksonConverter;
+
+import tools.jackson.databind.JsonNode;
 
 
 /**
@@ -144,6 +147,11 @@ public class IcmpMonitor extends TableImpl<IcmpMonitorRecord> {
      * The column <code>kuvasz.icmp_monitor.display_name</code>.
      */
     public final TableField<IcmpMonitorRecord, String> DISPLAY_NAME = createField(DSL.name("display_name"), SQLDataType.CLOB, this, "");
+
+    /**
+     * The column <code>kuvasz.icmp_monitor.meta_values</code>.
+     */
+    public final TableField<IcmpMonitorRecord, JsonNode> META_VALUES = createField(DSL.name("meta_values"), SQLDataType.JSONB.nullable(false).defaultValue(DSL.field(DSL.raw("'{}'::jsonb"), SQLDataType.JSONB)), this, "", new JSONBtoJacksonConverter<JsonNode>(JsonNode.class));
 
     private IcmpMonitor(Name alias, Table<IcmpMonitorRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);

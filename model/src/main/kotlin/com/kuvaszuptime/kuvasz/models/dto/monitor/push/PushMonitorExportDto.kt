@@ -3,6 +3,7 @@ package com.kuvaszuptime.kuvasz.models.dto.monitor.push
 import com.kuvaszuptime.kuvasz.jooq.tables.records.PushMonitorRecord
 import com.kuvaszuptime.kuvasz.models.dto.monitor.MonitorDefaults
 import com.kuvaszuptime.kuvasz.models.handlers.IntegrationID
+import com.kuvaszuptime.kuvasz.models.monitor.metaValuesAsMap
 import io.micronaut.core.annotation.Introspected
 
 @Introspected
@@ -17,6 +18,7 @@ data class PushMonitorExportDto(
     val failureCountThreshold: Long,
     val category: String? = null,
     val ignoreConnectivityCheck: Boolean = MonitorDefaults.IGNORE_CONNECTIVITY_CHECK,
+    val metaValues: Map<String, String> = emptyMap(),
     val heartbeatHistoryEnabled: Boolean = PushMonitorDefaults.HEARTBEAT_HISTORY_ENABLED,
 ) {
     companion object {
@@ -32,6 +34,7 @@ data class PushMonitorExportDto(
                 failureCountThreshold = record.failureCountThreshold,
                 category = record.category,
                 ignoreConnectivityCheck = record.ignoreConnectivityCheck,
+                metaValues = record.metaValuesAsMap(),
                 heartbeatHistoryEnabled = record.heartbeatHistoryEnabled,
             )
         }

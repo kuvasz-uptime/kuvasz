@@ -42,6 +42,9 @@ import org.jooq.impl.Internal;
 import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
+import org.jooq.jackson3.extensions.converters.JSONBtoJacksonConverter;
+
+import tools.jackson.databind.JsonNode;
 
 
 /**
@@ -139,6 +142,11 @@ public class PushMonitor extends TableImpl<PushMonitorRecord> {
      * The column <code>kuvasz.push_monitor.heartbeat_history_enabled</code>.
      */
     public final TableField<PushMonitorRecord, Boolean> HEARTBEAT_HISTORY_ENABLED = createField(DSL.name("heartbeat_history_enabled"), SQLDataType.BOOLEAN.nullable(false).defaultValue(DSL.field(DSL.raw("false"), SQLDataType.BOOLEAN)), this, "");
+
+    /**
+     * The column <code>kuvasz.push_monitor.meta_values</code>.
+     */
+    public final TableField<PushMonitorRecord, JsonNode> META_VALUES = createField(DSL.name("meta_values"), SQLDataType.JSONB.nullable(false).defaultValue(DSL.field(DSL.raw("'{}'::jsonb"), SQLDataType.JSONB)), this, "", new JSONBtoJacksonConverter<JsonNode>(JsonNode.class));
 
     private PushMonitor(Name alias, Table<PushMonitorRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);

@@ -1,6 +1,8 @@
 dns-monitors:
   - name: test1
     display-name: Renamed label
+    meta-values:
+      env: staging
     host: example.org
     uptime-check-interval: 180
     enabled: true

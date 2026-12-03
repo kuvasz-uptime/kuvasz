@@ -3,6 +3,7 @@ package com.kuvaszuptime.kuvasz.models.dto.monitor.icmp
 import com.kuvaszuptime.kuvasz.jooq.tables.records.IcmpMonitorRecord
 import com.kuvaszuptime.kuvasz.models.dto.monitor.MonitorDefaults
 import com.kuvaszuptime.kuvasz.models.handlers.IntegrationID
+import com.kuvaszuptime.kuvasz.models.monitor.metaValuesAsMap
 import io.micronaut.core.annotation.Introspected
 
 @Introspected
@@ -20,6 +21,7 @@ data class IcmpMonitorExportDto(
     val metricsHistoryEnabled: Boolean,
     val category: String? = null,
     val ignoreConnectivityCheck: Boolean = MonitorDefaults.IGNORE_CONNECTIVITY_CHECK,
+    val metaValues: Map<String, String> = emptyMap(),
 ) {
     companion object {
         fun fromMonitorRecord(record: IcmpMonitorRecord): IcmpMonitorExportDto {
@@ -37,6 +39,7 @@ data class IcmpMonitorExportDto(
                 metricsHistoryEnabled = record.metricsHistoryEnabled,
                 category = record.category,
                 ignoreConnectivityCheck = record.ignoreConnectivityCheck,
+                metaValues = record.metaValuesAsMap(),
             )
         }
     }

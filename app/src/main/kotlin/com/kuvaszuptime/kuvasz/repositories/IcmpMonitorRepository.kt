@@ -1,5 +1,6 @@
 package com.kuvaszuptime.kuvasz.repositories
 
+import com.kuvaszuptime.kuvasz.jooq.JsonNodeToMapConverter
 import com.kuvaszuptime.kuvasz.jooq.Keys.UNIQUE_ICMP_MONITOR_NAME
 import com.kuvaszuptime.kuvasz.jooq.enums.UptimeStatus
 import com.kuvaszuptime.kuvasz.jooq.tables.IcmpMonitor.ICMP_MONITOR
@@ -15,6 +16,7 @@ import com.kuvaszuptime.kuvasz.models.monitor.CategoryFilter
 import com.kuvaszuptime.kuvasz.models.monitor.MonitorIDWithName
 import com.kuvaszuptime.kuvasz.models.monitor.icmp.idWithName
 import com.kuvaszuptime.kuvasz.models.monitor.normalizedCategory
+import com.kuvaszuptime.kuvasz.models.monitor.normalizedMetaValues
 import com.kuvaszuptime.kuvasz.models.pagination.PageRequest
 import com.kuvaszuptime.kuvasz.models.pagination.Sorting
 import com.kuvaszuptime.kuvasz.util.fetchOneOrThrow
@@ -40,6 +42,8 @@ import org.jooq.impl.DSL
 class IcmpMonitorRepository(
     private val dslContext: DSLContext,
 ) : MonitorRepository<IcmpMonitorRecord, IcmpMonitorDetailsDto> {
+
+    private val jsonToMapConverter = JsonNodeToMapConverter()
 
     override fun fetchAllWithDetails(
         enabled: Boolean?,
@@ -211,6 +215,7 @@ class IcmpMonitorRepository(
                 .set(ICMP_MONITOR.METRICS_HISTORY_ENABLED, updatedMonitor.metricsHistoryEnabled)
                 .set(ICMP_MONITOR.CATEGORY, updatedMonitor.normalizedCategory)
                 .set(ICMP_MONITOR.IGNORE_CONNECTIVITY_CHECK, updatedMonitor.ignoreConnectivityCheck)
+                .set(ICMP_MONITOR.META_VALUES, updatedMonitor.normalizedMetaValues())
                 .set(ICMP_MONITOR.UPDATED_AT, getCurrentTimestamp())
                 .where(ICMP_MONITOR.ID.eq(updatedMonitor.id))
                 .returning(ICMP_MONITOR.asterisk())
@@ -262,6 +267,7 @@ class IcmpMonitorRepository(
             ICMP_MONITOR.CATEGORY.`as`(IcmpMonitorDetailsDto::category.name),
             ICMP_MONITOR.IGNORE_CONNECTIVITY_CHECK
                 .`as`(IcmpMonitorDetailsDto::ignoreConnectivityCheck.name),
+            ICMP_MONITOR.META_VALUES.`as`(IcmpMonitorDetailsDto::metaValues.name).convert(jsonToMapConverter),
             ICMP_MONITOR.HOST.`as`(IcmpMonitorDetailsDto::host.name),
             ICMP_MONITOR.UPTIME_CHECK_INTERVAL.`as`(IcmpMonitorDetailsDto::uptimeCheckInterval.name),
             ICMP_MONITOR.PACKET_COUNT.`as`(IcmpMonitorDetailsDto::packetCount.name),

@@ -10,6 +10,7 @@ import com.kuvaszuptime.kuvasz.models.dto.monitor.dns.DnsMonitorDefaults
 import com.kuvaszuptime.kuvasz.models.handlers.IntegrationID
 import com.kuvaszuptime.kuvasz.models.handlers.IntegrationType
 import com.kuvaszuptime.kuvasz.models.monitor.dns.DnsRecordType
+import com.kuvaszuptime.kuvasz.models.monitor.metaValuesAsMap
 import com.kuvaszuptime.kuvasz.repositories.DnsMonitorRepository
 import com.kuvaszuptime.kuvasz.resetDatabase
 import com.kuvaszuptime.kuvasz.services.check.dns.DnsCheckScheduler
@@ -23,6 +24,8 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.date.shouldBeAfter
+import io.kotest.matchers.maps.shouldBeEmpty
+import io.kotest.matchers.maps.shouldContainExactly
 import io.kotest.matchers.maps.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
@@ -89,6 +92,7 @@ class AppBootstrappingDnsMonitorYamlConfigTest : StringSpec({
         monitorsInDb.forOne { firstMonitor ->
             firstMonitor.name shouldBe "test1"
             firstMonitor.displayName shouldBe "First label"
+            firstMonitor.metaValuesAsMap() shouldContainExactly mapOf("env" to "production", "customerId" to "acme")
             firstMonitor.host shouldBe "example.com"
             firstMonitor.uptimeCheckInterval shouldBe 120
             firstMonitor.enabled shouldBe false
@@ -102,6 +106,7 @@ class AppBootstrappingDnsMonitorYamlConfigTest : StringSpec({
 
         monitorsInDb.forOne { secondMonitor ->
             secondMonitor.name shouldBe "test2"
+            secondMonitor.metaValuesAsMap() shouldContainExactly mapOf("env" to "production")
             secondMonitor.ignoreConnectivityCheck shouldBe MonitorDefaults.IGNORE_CONNECTIVITY_CHECK
             secondMonitor.host shouldBe "kuvasz-uptime.dev"
             secondMonitor.uptimeCheckInterval shouldBe 60
@@ -173,6 +178,7 @@ class AppBootstrappingDnsMonitorYamlConfigTest : StringSpec({
             firstMonitor.name shouldBe "test1"
             // Only the display name changed, not the name, so it is still the same monitor
             firstMonitor.displayName shouldBe "Renamed label"
+            firstMonitor.metaValuesAsMap() shouldContainExactly mapOf("env" to "staging")
             firstMonitor.host shouldBe "example.org"
             firstMonitor.uptimeCheckInterval shouldBe 180
             firstMonitor.enabled shouldBe true
@@ -189,6 +195,7 @@ class AppBootstrappingDnsMonitorYamlConfigTest : StringSpec({
 
         monitorsInDb.forOne { secondMonitor ->
             secondMonitor.name shouldBe "test2"
+            secondMonitor.metaValuesAsMap().shouldBeEmpty()
             secondMonitor.host shouldBe "kuvasz-uptime.dev"
             secondMonitor.uptimeCheckInterval shouldBe 60
             secondMonitor.enabled shouldBe DnsMonitorDefaults.MONITOR_ENABLED

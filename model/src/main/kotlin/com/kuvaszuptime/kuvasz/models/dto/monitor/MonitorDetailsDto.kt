@@ -20,6 +20,7 @@ sealed interface MonitorDetailsDto : WithDisplayName {
     val statusPages: Set<String>
     val category: String?
     val ignoreConnectivityCheck: Boolean
+    val metaValues: Map<String, String>
 }
 
 fun MonitorDetailsDto.monitorType(): MonitorType = when (this) {

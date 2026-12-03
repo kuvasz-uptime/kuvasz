@@ -66,4 +66,6 @@ data class DockerMonitorDetailsDto(
     override val category: String?,
     @param:Schema(description = MonitorDocs.IGNORE_CONNECTIVITY_CHECK, required = true)
     override val ignoreConnectivityCheck: Boolean,
+    @param:Schema(description = MonitorDocs.META_VALUES, required = true)
+    override val metaValues: Map<String, String>,
 ) : MonitorDetailsDto

@@ -39,6 +39,7 @@ import com.kuvaszuptime.kuvasz.models.monitor.dns.DnsMatchType
 import com.kuvaszuptime.kuvasz.models.monitor.dns.DnsRecordMatcher
 import com.kuvaszuptime.kuvasz.models.monitor.dns.DnsRecordType
 import com.kuvaszuptime.kuvasz.models.monitor.dns.recordMatchersAsList
+import com.kuvaszuptime.kuvasz.models.monitor.metaValuesAsMap
 import com.kuvaszuptime.kuvasz.repositories.DnsMetricsLogRepository
 import com.kuvaszuptime.kuvasz.repositories.DnsMonitorRepository
 import com.kuvaszuptime.kuvasz.repositories.DnsResolutionSnapshotRepository
@@ -392,6 +393,26 @@ class MonitorImporterTest(
                     with(dockerMonitorRepository.findByName("relabeled-docker").shouldNotBeNull()) {
                         id shouldBe existing.id
                         displayName shouldBe "New label"
+                    }
+                }
+            }
+
+            `when`("only the meta values of an existing monitor change") {
+                val existing = createDockerMonitor(
+                    dockerMonitorRepository,
+                    monitorName = "retagged-docker",
+                    metaValues = mapOf("env" to "staging", "removed" to "x"),
+                )
+
+                monitorImporter.importDockerMonitorConfigs(
+                    listOf(dockerAdapter("retagged-docker", metaValues = mapOf("env" to "production"))),
+                    dryRun = false,
+                )
+
+                then("it should replace them on the same monitor") {
+                    with(dockerMonitorRepository.findByName("retagged-docker").shouldNotBeNull()) {
+                        id shouldBe existing.id
+                        metaValuesAsMap() shouldContainExactly mapOf("env" to "production")
                     }
                 }
             }
@@ -1070,10 +1091,12 @@ class MonitorImporterTest(
         dockerHost: String = "local",
         metricsHistoryEnabled: Boolean = true,
         restartAlertEnabled: Boolean = false,
+        metaValues: Map<String, String> = emptyMap(),
     ) = DockerMonitorImportAdapter(
         DockerMonitorExportDto(
             name = name,
             displayName = displayName,
+            metaValues = metaValues,
             dockerHost = dockerHost,
             container = "my-app",
             uptimeCheckInterval = 60,

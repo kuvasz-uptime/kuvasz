@@ -17,6 +17,7 @@ import com.kuvaszuptime.kuvasz.models.monitor.dns.DnsRecordType
 import com.kuvaszuptime.kuvasz.models.monitor.dns.recordMatchersAsList
 import com.kuvaszuptime.kuvasz.models.monitor.http.expectedHeadersAsMap
 import com.kuvaszuptime.kuvasz.models.monitor.http.requestHeadersAsMap
+import com.kuvaszuptime.kuvasz.models.monitor.metaValuesAsMap
 import com.kuvaszuptime.kuvasz.repositories.DnsMonitorRepository
 import com.kuvaszuptime.kuvasz.repositories.HttpMonitorRepository
 import com.kuvaszuptime.kuvasz.repositories.IcmpMonitorRepository
@@ -56,6 +57,7 @@ class MonitorRoundTripE2ETest(
                     uptimeCheckInterval = 23234,
                     monitorName = "roundtrip-http",
                     displayName = "Round trip HTTP",
+                    metaValues = mapOf("env" to "roundtrip-http", "customerId" to "acme"),
                     crossOriginHeaderPropagation = true,
                     sslExpiryThreshold = 15,
                     failureCountThreshold = 5,
@@ -76,6 +78,7 @@ class MonitorRoundTripE2ETest(
                     heartbeatInterval = 12345,
                     monitorName = "roundtrip-push",
                     displayName = "Round trip PUSH",
+                    metaValues = mapOf("env" to "roundtrip-push", "customerId" to "acme"),
                     gracePeriod = 54321,
                     clientSecret = "ab".repeat(18),
                     failureCountThreshold = 3,
@@ -88,6 +91,7 @@ class MonitorRoundTripE2ETest(
                     host = "example.com",
                     monitorName = "roundtrip-icmp",
                     displayName = "Round trip ICMP",
+                    metaValues = mapOf("env" to "roundtrip-icmp", "customerId" to "acme"),
                     uptimeCheckInterval = 120,
                     packetCount = 5,
                     timeoutSeconds = 10,
@@ -103,6 +107,7 @@ class MonitorRoundTripE2ETest(
                     port = 5432,
                     monitorName = "roundtrip-tcp",
                     displayName = "Round trip TCP",
+                    metaValues = mapOf("env" to "roundtrip-tcp", "customerId" to "acme"),
                     category = "roundtrip-category",
                     uptimeCheckInterval = 120,
                     timeoutMs = 10000,
@@ -116,6 +121,7 @@ class MonitorRoundTripE2ETest(
                     host = "example.com",
                     monitorName = "roundtrip-dns",
                     displayName = "Round trip DNS",
+                    metaValues = mapOf("env" to "roundtrip-dns", "customerId" to "acme"),
                     uptimeCheckInterval = 120,
                     resolverHost = "1.1.1.1",
                     resolverPort = 5353,
@@ -202,6 +208,7 @@ class MonitorRoundTripE2ETest(
                     restoredHttp.requestBody shouldBe httpMonitor.requestBody
                     restoredHttp.category shouldBe "roundtrip-category"
                     restoredHttp.displayName shouldBe "Round trip HTTP"
+                    restoredHttp.metaValuesAsMap() shouldBe mapOf("env" to "roundtrip-http", "customerId" to "acme")
 
                     val restoredPush = pushMonitorRepository.findByName("roundtrip-push").shouldNotBeNull()
                     restoredPush.heartbeatInterval shouldBe pushMonitor.heartbeatInterval
@@ -211,6 +218,7 @@ class MonitorRoundTripE2ETest(
                     restoredPush.failureCountThreshold shouldBe pushMonitor.failureCountThreshold
                     restoredPush.category shouldBe "roundtrip-category"
                     restoredPush.displayName shouldBe "Round trip PUSH"
+                    restoredPush.metaValuesAsMap() shouldBe mapOf("env" to "roundtrip-push", "customerId" to "acme")
                     restoredPush.heartbeatHistoryEnabled shouldBe true
 
                     val restoredIcmp = icmpMonitorRepository.findByName("roundtrip-icmp").shouldNotBeNull()
@@ -224,6 +232,7 @@ class MonitorRoundTripE2ETest(
                     restoredIcmp.metricsHistoryEnabled shouldBe icmpMonitor.metricsHistoryEnabled
                     restoredIcmp.category shouldBe "roundtrip-category"
                     restoredIcmp.displayName shouldBe "Round trip ICMP"
+                    restoredIcmp.metaValuesAsMap() shouldBe mapOf("env" to "roundtrip-icmp", "customerId" to "acme")
 
                     val restoredTcp = tcpMonitorRepository.findByName("roundtrip-tcp").shouldNotBeNull()
                     restoredTcp.host shouldBe tcpMonitor.host
@@ -236,6 +245,7 @@ class MonitorRoundTripE2ETest(
                     restoredTcp.metricsHistoryEnabled shouldBe tcpMonitor.metricsHistoryEnabled
                     restoredTcp.category shouldBe "roundtrip-category"
                     restoredTcp.displayName shouldBe "Round trip TCP"
+                    restoredTcp.metaValuesAsMap() shouldBe mapOf("env" to "roundtrip-tcp", "customerId" to "acme")
 
                     val restoredDns = dnsMonitorRepository.findByName("roundtrip-dns").shouldNotBeNull()
                     restoredDns.host shouldBe dnsMonitor.host
@@ -252,6 +262,7 @@ class MonitorRoundTripE2ETest(
                     restoredDns.failureCountThreshold shouldBe dnsMonitor.failureCountThreshold
                     restoredDns.category shouldBe "roundtrip-category"
                     restoredDns.displayName shouldBe "Round trip DNS"
+                    restoredDns.metaValuesAsMap() shouldBe mapOf("env" to "roundtrip-dns", "customerId" to "acme")
                     restoredDns.enabled shouldBe dnsMonitor.enabled
                     restoredDns.metricsHistoryEnabled shouldBe dnsMonitor.metricsHistoryEnabled
 

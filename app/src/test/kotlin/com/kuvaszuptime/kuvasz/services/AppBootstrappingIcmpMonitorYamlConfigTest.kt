@@ -7,6 +7,7 @@ import com.kuvaszuptime.kuvasz.models.dto.monitor.icmp.IcmpMonitorCreateDto
 import com.kuvaszuptime.kuvasz.models.dto.monitor.icmp.IcmpMonitorDefaults
 import com.kuvaszuptime.kuvasz.models.handlers.IntegrationID
 import com.kuvaszuptime.kuvasz.models.handlers.IntegrationType
+import com.kuvaszuptime.kuvasz.models.monitor.metaValuesAsMap
 import com.kuvaszuptime.kuvasz.repositories.IcmpMonitorRepository
 import com.kuvaszuptime.kuvasz.resetDatabase
 import com.kuvaszuptime.kuvasz.services.check.icmp.IcmpCheckScheduler
@@ -20,6 +21,8 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.date.shouldBeAfter
+import io.kotest.matchers.maps.shouldBeEmpty
+import io.kotest.matchers.maps.shouldContainExactly
 import io.kotest.matchers.maps.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
@@ -94,6 +97,12 @@ class AppBootstrappingIcmpMonitorYamlConfigTest : StringSpec({
             firstMonitor.packetLossThreshold shouldBe 50
             firstMonitor.failureCountThreshold shouldBe 3
             firstMonitor.integrations shouldBe emptyArray()
+            firstMonitor.metaValuesAsMap() shouldContainExactly mapOf(
+                "env" to "production",
+                "customerId" to "acme",
+                "internal_id" to "42",
+                "empty" to "",
+            )
 
             scheduledUptimeChecks[firstMonitor.id].shouldBeNull()
         }
@@ -111,6 +120,7 @@ class AppBootstrappingIcmpMonitorYamlConfigTest : StringSpec({
             secondMonitor.integrations shouldBe arrayOf(
                 IntegrationID(IntegrationType.SLACK, "test_implicitly_enabled")
             )
+            secondMonitor.metaValuesAsMap() shouldContainExactly mapOf("env" to "production")
 
             scheduledUptimeChecks[secondMonitor.id].shouldNotBeNull()
         }
@@ -125,6 +135,12 @@ class AppBootstrappingIcmpMonitorYamlConfigTest : StringSpec({
             thirdMonitor.packetCount shouldBe IcmpMonitorDefaults.PACKET_COUNT
             thirdMonitor.timeoutSeconds shouldBe IcmpMonitorDefaults.TIMEOUT_SECONDS
             thirdMonitor.packetLossThreshold shouldBe IcmpMonitorDefaults.PACKET_LOSS_THRESHOLD
+            thirdMonitor.metaValuesAsMap() shouldContainExactly mapOf(
+                "env" to "staging",
+                "customerId" to "acme",
+                "internal_id" to "42",
+                "empty" to "",
+            )
 
             scheduledUptimeChecks[thirdMonitor.id].shouldNotBeNull()
         }
@@ -167,6 +183,7 @@ class AppBootstrappingIcmpMonitorYamlConfigTest : StringSpec({
             firstMonitor.name shouldBe "test1"
             // Only the display name changed, not the name, so it is still the same monitor
             firstMonitor.displayName shouldBe "Renamed label"
+            firstMonitor.metaValuesAsMap() shouldContainExactly mapOf("env" to "staging")
             firstMonitor.host shouldBe "127.0.0.1"
             firstMonitor.uptimeCheckInterval shouldBe 180
             firstMonitor.enabled shouldBe true
@@ -184,6 +201,7 @@ class AppBootstrappingIcmpMonitorYamlConfigTest : StringSpec({
 
         monitorsInDb.forOne { secondMonitor ->
             secondMonitor.name shouldBe "test2"
+            secondMonitor.metaValuesAsMap().shouldBeEmpty()
             secondMonitor.host shouldBe "192.168.1.1"
             secondMonitor.uptimeCheckInterval shouldBe 60
             secondMonitor.enabled shouldBe IcmpMonitorDefaults.MONITOR_ENABLED

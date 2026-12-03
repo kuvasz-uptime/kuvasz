@@ -12,6 +12,7 @@ import com.kuvaszuptime.kuvasz.models.monitor.dns.DnsRecordType
 import com.kuvaszuptime.kuvasz.models.monitor.dns.DnsResponseCodeMatchers
 import com.kuvaszuptime.kuvasz.validation.ValidDnsRecordMatchers
 import com.kuvaszuptime.kuvasz.validation.ValidDnsResponseCode
+import com.kuvaszuptime.kuvasz.validation.ValidMetaValues
 import io.micronaut.core.annotation.Introspected
 import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.constraints.Max
@@ -105,4 +106,9 @@ data class DnsMonitorUpdateDto(
     @get:NotNull
     @param:Schema(description = MonitorDocs.IGNORE_CONNECTIVITY_CHECK, required = false, nullable = false)
     val ignoreConnectivityCheck: Boolean?,
+
+    @get:NotNull
+    @get:ValidMetaValues
+    @param:Schema(description = MonitorDocs.META_VALUES, required = false, nullable = false)
+    val metaValues: Map<String, String>?,
 ) : DnsResponseCodeMatchers, WithCategory

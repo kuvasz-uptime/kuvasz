@@ -45,4 +45,6 @@ interface IcmpMonitorConfig : IcmpMonitorCreator, MonitorConfig {
 
     @get:Bindable(defaultValue = MonitorDefaults.IGNORE_CONNECTIVITY_CHECK.toString())
     override val ignoreConnectivityCheck: Boolean
+
+    override val metaValues: Map<String, String>?
 }

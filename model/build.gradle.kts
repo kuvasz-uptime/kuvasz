@@ -218,7 +218,8 @@ jooq {
                                 jsonConverterImplementation = JSONConverterImplementation.JACKSON_3
                                 includeExpression =
                                     "HTTP_MONITOR.REQUEST_HEADERS|HTTP_MONITOR.EXPECTED_HEADERS|" +
-                                    "DNS_MONITOR.RECORD_MATCHERS|DNS_RESOLUTION_SNAPSHOT.RECORDS"
+                                    "DNS_MONITOR.RECORD_MATCHERS|DNS_RESOLUTION_SNAPSHOT.RECORDS|" +
+                                    "(HTTP|PUSH|ICMP|TCP|DNS|DOCKER)_MONITOR.META_VALUES"
                             }
                         }
                     }

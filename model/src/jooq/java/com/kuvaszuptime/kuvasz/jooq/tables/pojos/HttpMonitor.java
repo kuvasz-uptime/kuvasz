@@ -67,6 +67,7 @@ public class HttpMonitor implements Serializable {
     private Boolean ignoreConnectivityCheck;
     private String proxy;
     private String displayName;
+    private JsonNode metaValues;
 
     public HttpMonitor() {}
 
@@ -100,6 +101,7 @@ public class HttpMonitor implements Serializable {
         this.ignoreConnectivityCheck = value.ignoreConnectivityCheck;
         this.proxy = value.proxy;
         this.displayName = value.displayName;
+        this.metaValues = value.metaValues;
     }
 
     public HttpMonitor(
@@ -131,7 +133,8 @@ public class HttpMonitor implements Serializable {
         Boolean crossOriginHeaderPropagation,
         Boolean ignoreConnectivityCheck,
         String proxy,
-        String displayName
+        String displayName,
+        JsonNode metaValues
     ) {
         this.id = id;
         this.name = name;
@@ -162,6 +165,7 @@ public class HttpMonitor implements Serializable {
         this.ignoreConnectivityCheck = ignoreConnectivityCheck;
         this.proxy = proxy;
         this.displayName = displayName;
+        this.metaValues = metaValues;
     }
 
     /**
@@ -609,6 +613,21 @@ public class HttpMonitor implements Serializable {
         return this;
     }
 
+    /**
+     * Getter for <code>kuvasz.http_monitor.meta_values</code>.
+     */
+    public JsonNode getMetaValues() {
+        return this.metaValues;
+    }
+
+    /**
+     * Setter for <code>kuvasz.http_monitor.meta_values</code>.
+     */
+    public HttpMonitor setMetaValues(JsonNode metaValues) {
+        this.metaValues = metaValues;
+        return this;
+    }
+
     @Override
     public boolean equals(Object obj) {
         if (this == obj)
@@ -792,6 +811,12 @@ public class HttpMonitor implements Serializable {
         }
         else if (!this.displayName.equals(other.displayName))
             return false;
+        if (this.metaValues == null) {
+            if (other.metaValues != null)
+                return false;
+        }
+        else if (!this.metaValues.equals(other.metaValues))
+            return false;
         return true;
     }
 
@@ -828,6 +853,7 @@ public class HttpMonitor implements Serializable {
         result = prime * result + ((this.ignoreConnectivityCheck == null) ? 0 : this.ignoreConnectivityCheck.hashCode());
         result = prime * result + ((this.proxy == null) ? 0 : this.proxy.hashCode());
         result = prime * result + ((this.displayName == null) ? 0 : this.displayName.hashCode());
+        result = prime * result + ((this.metaValues == null) ? 0 : this.metaValues.hashCode());
         return result;
     }
 
@@ -864,6 +890,7 @@ public class HttpMonitor implements Serializable {
         sb.append(", ").append(ignoreConnectivityCheck);
         sb.append(", ").append(proxy);
         sb.append(", ").append(displayName);
+        sb.append(", ").append(metaValues);
 
         sb.append(")");
         return sb.toString();

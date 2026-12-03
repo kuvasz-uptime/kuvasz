@@ -38,6 +38,7 @@ data class DockerMonitorSchema(
     val updatedAt: OffsetDateTime,
     val category: String?,
     val ignoreConnectivityCheck: Boolean,
+    val metaValues: Map<String, String>,
 ) {
     companion object {
         fun fromDto(dto: DockerMonitorDto) = DockerMonitorSchema(
@@ -57,6 +58,7 @@ data class DockerMonitorSchema(
             updatedAt = dto.updatedAt,
             category = dto.category,
             ignoreConnectivityCheck = dto.ignoreConnectivityCheck,
+            metaValues = dto.metaValues,
         )
     }
 }
@@ -83,6 +85,7 @@ data class DockerMonitorDetailsSchema(
     val updatedAt: OffsetDateTime,
     val category: String?,
     val ignoreConnectivityCheck: Boolean,
+    val metaValues: Map<String, String>,
     val uptimeStatus: UptimeStatus?,
     val uptimeStatusStartedAt: OffsetDateTime?,
     val lastUptimeCheck: OffsetDateTime?,
@@ -113,6 +116,7 @@ data class DockerMonitorDetailsSchema(
             updatedAt = dto.updatedAt,
             category = dto.category,
             ignoreConnectivityCheck = dto.ignoreConnectivityCheck,
+            metaValues = dto.metaValues,
             uptimeStatus = dto.uptimeStatus,
             uptimeStatusStartedAt = dto.uptimeStatusStartedAt,
             lastUptimeCheck = dto.lastUptimeCheck,
@@ -221,6 +225,7 @@ data class DockerMonitorCreatorSchema(
     val failureCountThreshold: Long?,
     val category: String? = null,
     val ignoreConnectivityCheck: Boolean?,
+    val metaValues: Map<String, String>?,
     val enabled: Boolean?,
     val integrations: List<String>?,
     val metricsHistoryEnabled: Boolean?,
@@ -236,6 +241,7 @@ data class DockerMonitorCreatorSchema(
         failureCountThreshold = failureCountThreshold ?: DockerMonitorDefaults.FAILURE_COUNT_THRESHOLD,
         category = category,
         ignoreConnectivityCheck = ignoreConnectivityCheck ?: DockerMonitorDefaults.IGNORE_CONNECTIVITY_CHECK,
+        metaValues = metaValues.orEmpty(),
         enabled = enabled ?: DockerMonitorDefaults.MONITOR_ENABLED,
         integrations = integrations.orEmpty(),
         metricsHistoryEnabled = metricsHistoryEnabled ?: DockerMonitorDefaults.METRICS_HISTORY_ENABLED,

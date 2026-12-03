@@ -1,5 +1,6 @@
 package com.kuvaszuptime.kuvasz.repositories
 
+import com.kuvaszuptime.kuvasz.jooq.JsonNodeToMapConverter
 import com.kuvaszuptime.kuvasz.jooq.Keys.UNIQUE_DOCKER_MONITOR_NAME
 import com.kuvaszuptime.kuvasz.jooq.enums.UptimeStatus
 import com.kuvaszuptime.kuvasz.jooq.tables.DockerMonitor.DOCKER_MONITOR
@@ -15,6 +16,7 @@ import com.kuvaszuptime.kuvasz.models.monitor.CategoryFilter
 import com.kuvaszuptime.kuvasz.models.monitor.MonitorIDWithName
 import com.kuvaszuptime.kuvasz.models.monitor.docker.idWithName
 import com.kuvaszuptime.kuvasz.models.monitor.normalizedCategory
+import com.kuvaszuptime.kuvasz.models.monitor.normalizedMetaValues
 import com.kuvaszuptime.kuvasz.models.pagination.PageRequest
 import com.kuvaszuptime.kuvasz.models.pagination.Sorting
 import com.kuvaszuptime.kuvasz.util.fetchOneOrThrow
@@ -40,6 +42,8 @@ import org.jooq.impl.DSL
 class DockerMonitorRepository(
     private val dslContext: DSLContext,
 ) : MonitorRepository<DockerMonitorRecord, DockerMonitorDetailsDto> {
+
+    private val jsonToMapConverter = JsonNodeToMapConverter()
 
     override fun fetchAllWithDetails(
         enabled: Boolean?,
@@ -213,6 +217,7 @@ class DockerMonitorRepository(
                 .set(DOCKER_MONITOR.RESTART_ALERT_ENABLED, updatedMonitor.restartAlertEnabled)
                 .set(DOCKER_MONITOR.CATEGORY, updatedMonitor.normalizedCategory)
                 .set(DOCKER_MONITOR.IGNORE_CONNECTIVITY_CHECK, updatedMonitor.ignoreConnectivityCheck)
+                .set(DOCKER_MONITOR.META_VALUES, updatedMonitor.normalizedMetaValues())
                 .set(DOCKER_MONITOR.UPDATED_AT, getCurrentTimestamp())
                 .where(DOCKER_MONITOR.ID.eq(updatedMonitor.id))
                 .returning(DOCKER_MONITOR.asterisk())
@@ -264,6 +269,7 @@ class DockerMonitorRepository(
             DOCKER_MONITOR.CATEGORY.`as`(DockerMonitorDetailsDto::category.name),
             DOCKER_MONITOR.IGNORE_CONNECTIVITY_CHECK
                 .`as`(DockerMonitorDetailsDto::ignoreConnectivityCheck.name),
+            DOCKER_MONITOR.META_VALUES.`as`(DockerMonitorDetailsDto::metaValues.name).convert(jsonToMapConverter),
             DOCKER_MONITOR.DOCKER_HOST.`as`(DockerMonitorDetailsDto::dockerHost.name),
             DOCKER_MONITOR.CONTAINER.`as`(DockerMonitorDetailsDto::container.name),
             DOCKER_MONITOR.UPTIME_CHECK_INTERVAL.`as`(DockerMonitorDetailsDto::uptimeCheckInterval.name),

@@ -36,6 +36,9 @@ data class PushMonitorCreateDto(
         defaultValue = MonitorDefaults.IGNORE_CONNECTIVITY_CHECK.toString(),
     )
     override val ignoreConnectivityCheck: Boolean = MonitorDefaults.IGNORE_CONNECTIVITY_CHECK,
+
+    @param:Schema(description = MonitorDocs.META_VALUES, required = false)
+    override val metaValues: Map<String, String> = emptyMap(),
     @param:Schema(
         description = PushMonitorDocs.HEARTBEAT_HISTORY_ENABLED,
         required = false,

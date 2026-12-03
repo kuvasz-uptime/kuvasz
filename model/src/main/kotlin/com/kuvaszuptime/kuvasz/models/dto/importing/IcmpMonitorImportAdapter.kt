@@ -19,4 +19,5 @@ class IcmpMonitorImportAdapter(dto: IcmpMonitorExportDto) : IcmpMonitorCreator {
     override val metricsHistoryEnabled: Boolean = dto.metricsHistoryEnabled
     override val category: String? = dto.category
     override val ignoreConnectivityCheck: Boolean = dto.ignoreConnectivityCheck
+    override val metaValues: Map<String, String> = dto.metaValues
 }

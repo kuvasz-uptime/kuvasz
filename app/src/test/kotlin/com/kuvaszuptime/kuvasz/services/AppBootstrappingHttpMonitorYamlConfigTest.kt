@@ -13,6 +13,7 @@ import com.kuvaszuptime.kuvasz.models.handlers.IntegrationID
 import com.kuvaszuptime.kuvasz.models.handlers.IntegrationType
 import com.kuvaszuptime.kuvasz.models.monitor.http.expectedHeadersAsMap
 import com.kuvaszuptime.kuvasz.models.monitor.http.requestHeadersAsMap
+import com.kuvaszuptime.kuvasz.models.monitor.metaValuesAsMap
 import com.kuvaszuptime.kuvasz.repositories.HttpMonitorRepository
 import com.kuvaszuptime.kuvasz.resetDatabase
 import com.kuvaszuptime.kuvasz.services.check.http.HttpCheckScheduler
@@ -27,6 +28,7 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.date.shouldBeAfter
+import io.kotest.matchers.maps.shouldBeEmpty
 import io.kotest.matchers.maps.shouldContainExactly
 import io.kotest.matchers.maps.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
@@ -98,6 +100,7 @@ class AppBootstrappingHttpMonitorYamlConfigTest : StringSpec({
         monitorsInDb.forOne { firstMonitor ->
             firstMonitor.name shouldBe "test1"
             firstMonitor.displayName shouldBe "First label"
+            firstMonitor.metaValuesAsMap() shouldContainExactly mapOf("env" to "production", "customerId" to "acme")
             firstMonitor.url shouldBe "http://example.com"
             firstMonitor.sensitiveUrl shouldBe HttpMonitorDefaults.SENSITIVE_URL
             firstMonitor.uptimeCheckInterval shouldBe 120
@@ -117,6 +120,7 @@ class AppBootstrappingHttpMonitorYamlConfigTest : StringSpec({
 
         monitorsInDb.forOne { secondMonitor ->
             secondMonitor.name shouldBe "test2"
+            secondMonitor.metaValuesAsMap() shouldContainExactly mapOf("env" to "production")
             secondMonitor.ignoreConnectivityCheck shouldBe MonitorDefaults.IGNORE_CONNECTIVITY_CHECK
             secondMonitor.url shouldBe "http://example.org"
             secondMonitor.uptimeCheckInterval shouldBe 60
@@ -193,6 +197,7 @@ class AppBootstrappingHttpMonitorYamlConfigTest : StringSpec({
             firstMonitor.name shouldBe "test1"
             // Only the display name changed, not the name, so it is still the same monitor
             firstMonitor.displayName shouldBe "Renamed label"
+            firstMonitor.metaValuesAsMap() shouldContainExactly mapOf("env" to "staging")
             firstMonitor.url shouldBe "http://example.com"
             firstMonitor.uptimeCheckInterval shouldBe 120
             firstMonitor.enabled shouldBe true
@@ -229,6 +234,7 @@ class AppBootstrappingHttpMonitorYamlConfigTest : StringSpec({
 
         monitorsInDb.forOne { secondMonitor ->
             secondMonitor.name shouldBe "test2"
+            secondMonitor.metaValuesAsMap().shouldBeEmpty()
             secondMonitor.url shouldBe "http://example.org"
             secondMonitor.uptimeCheckInterval shouldBe 60
             secondMonitor.enabled shouldBe HttpMonitorDefaults.MONITOR_ENABLED

@@ -12,6 +12,7 @@ import com.kuvaszuptime.kuvasz.mocks.createPushMonitor
 import com.kuvaszuptime.kuvasz.mocks.createTcpMonitor
 import com.kuvaszuptime.kuvasz.models.MonitorType
 import com.kuvaszuptime.kuvasz.models.ServiceError
+import com.kuvaszuptime.kuvasz.models.dto.ValidationMessages
 import com.kuvaszuptime.kuvasz.models.dto.importing.MonitorImportResultDto
 import com.kuvaszuptime.kuvasz.models.dto.monitor.MonitorDefaults
 import com.kuvaszuptime.kuvasz.models.dto.monitor.dns.DnsMonitorExportDto
@@ -31,6 +32,7 @@ import com.kuvaszuptime.kuvasz.models.monitor.dns.DnsRecordType
 import com.kuvaszuptime.kuvasz.models.monitor.dns.recordMatchersAsList
 import com.kuvaszuptime.kuvasz.models.monitor.http.expectedHeadersAsMap
 import com.kuvaszuptime.kuvasz.models.monitor.http.requestHeadersAsMap
+import com.kuvaszuptime.kuvasz.models.monitor.metaValuesAsMap
 import com.kuvaszuptime.kuvasz.repositories.DnsMonitorRepository
 import com.kuvaszuptime.kuvasz.repositories.DockerMonitorRepository
 import com.kuvaszuptime.kuvasz.repositories.HttpMonitorRepository
@@ -47,6 +49,7 @@ import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.collections.shouldNotBeEmpty
+import io.kotest.matchers.maps.shouldBeEmpty
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -275,6 +278,7 @@ class MonitorControllerTest(
                     dockerMonitorRepository,
                     monitorName = "irrelevant11",
                     displayName = "Exported container",
+                    metaValues = mapOf("env" to "production", "customerId" to "acme"),
                     container = "exported-app",
                     restartAlertEnabled = true,
                     category = "Containers",
@@ -485,9 +489,11 @@ class MonitorControllerTest(
                         yamlMapper.readTree(responseBody)["docker-monitors"].shouldNotBeNull()
                     val parsedDockerMonitor =
                         yamlMapper.convertValue<List<DockerMonitorExportDto>>(exportedDockerMonitorsRaw).single()
+                    exportedDockerMonitorsRaw[0]["meta-values"]["customerId"].asString() shouldBe "acme"
                     parsedDockerMonitor shouldBe DockerMonitorExportDto(
                         name = dockerMonitor.name,
                         displayName = "Exported container",
+                        metaValues = mapOf("env" to "production", "customerId" to "acme"),
                         dockerHost = dockerMonitor.dockerHost,
                         container = "exported-app",
                         uptimeCheckInterval = dockerMonitor.uptimeCheckInterval,
@@ -576,7 +582,7 @@ class MonitorControllerTest(
                 val legacyYaml = currentYaml.decodeToString()
                     .lineSequence()
                     .filterNot { line ->
-                        listOf("ignore-connectivity-check", "display-name", "heartbeat-history-enabled")
+                        listOf("ignore-connectivity-check", "display-name", "heartbeat-history-enabled", "meta-values")
                             .any { line.contains(it) }
                     }
                     .joinToString("\n")
@@ -597,6 +603,7 @@ class MonitorControllerTest(
                     with(httpMonitorRepository.findByName("legacy-http").shouldNotBeNull()) {
                         ignoreConnectivityCheck shouldBe MonitorDefaults.IGNORE_CONNECTIVITY_CHECK
                         displayName.shouldBeNull()
+                        metaValuesAsMap().shouldBeEmpty()
                     }
                     pushMonitorRepository.findByName("legacy-push").shouldNotBeNull()
                         .heartbeatHistoryEnabled shouldBe PushMonitorDefaults.HEARTBEAT_HISTORY_ENABLED
@@ -1168,6 +1175,55 @@ class MonitorControllerTest(
                     }
                     response.status shouldBe HttpStatus.BAD_REQUEST
                     dnsMonitorRepository.findByName("conflicting-dns").shouldBeNull()
+                }
+            }
+
+            `when`("a monitor of any type in the uploaded YAML has an invalid meta value key") {
+                val invalidMetaValues = mapOf("not-an-identifier" to "value")
+                val http = createHttpMonitor(httpMonitorRepository, monitorName = "invalid-meta-http")
+                val push = createPushMonitor(pushMonitorRepository, monitorName = "invalid-meta-push")
+                val icmp = createIcmpMonitor(icmpMonitorRepository, monitorName = "invalid-meta-icmp")
+                val tcp = createTcpMonitor(tcpMonitorRepository, monitorName = "invalid-meta-tcp")
+                val dns = createDnsMonitor(dnsMonitorRepository, monitorName = "invalid-meta-dns")
+                val docker = createDockerMonitor(dockerMonitorRepository, monitorName = "invalid-meta-docker")
+                val invalidMonitorsByYamlKey = mapOf(
+                    "http-monitors" to HttpMonitorExportDto.fromMonitorRecord(http).copy(metaValues = invalidMetaValues),
+                    "push-monitors" to PushMonitorExportDto.fromMonitorRecord(push).copy(metaValues = invalidMetaValues),
+                    "icmp-monitors" to IcmpMonitorExportDto.fromMonitorRecord(icmp).copy(metaValues = invalidMetaValues),
+                    "tcp-monitors" to TcpMonitorExportDto.fromMonitorRecord(tcp).copy(metaValues = invalidMetaValues),
+                    "dns-monitors" to DnsMonitorExportDto.fromMonitorRecord(dns).copy(metaValues = invalidMetaValues),
+                    "docker-monitors" to
+                        DockerMonitorExportDto.fromMonitorRecord(docker).copy(metaValues = invalidMetaValues),
+                )
+
+                then("it should return 400 for each of them, and keep the stored meta values") {
+                    invalidMonitorsByYamlKey.forEach { (yamlKey, invalidMonitor) ->
+                        val multipartBody = MultipartBody.builder()
+                            .addPart(
+                                "file",
+                                "invalid-meta-values.yml",
+                                MediaType.APPLICATION_YAML_TYPE,
+                                yamlMapper.writeValueAsBytes(mapOf(yamlKey to listOf(invalidMonitor))),
+                            )
+                            .build()
+                        val request = HttpRequest.POST("/api/v2/monitors/import/yaml", multipartBody)
+                            .contentType(MediaType.MULTIPART_FORM_DATA_TYPE)
+                            .accept(MediaType.APPLICATION_JSON_TYPE)
+
+                        val ex = shouldThrow<HttpClientResponseException> {
+                            client.exchange(request, ServiceError::class.java).awaitFirst()
+                        }
+                        ex.status shouldBe HttpStatus.BAD_REQUEST
+                        ex.message shouldContain ValidationMessages.VALID_META_VALUES
+                    }
+                    listOf(
+                        httpMonitorRepository.findByName(http.name),
+                        pushMonitorRepository.findByName(push.name),
+                        icmpMonitorRepository.findByName(icmp.name),
+                        tcpMonitorRepository.findByName(tcp.name),
+                        dnsMonitorRepository.findByName(dns.name),
+                        dockerMonitorRepository.findByName(docker.name),
+                    ).forEach { it.shouldNotBeNull().metaValuesAsMap().shouldBeEmpty() }
                 }
             }
 

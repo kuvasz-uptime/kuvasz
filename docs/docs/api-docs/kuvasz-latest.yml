@@ -4553,6 +4553,15 @@ components:
             \ believes that it has no outbound connectivity. Useful for monitors that\
             \ target the local network, since those don't depend on it at all."
           default: false
+        metaValues:
+          type: object
+          additionalProperties:
+            type: string
+          description: "Arbitrary key-value pairs of the monitor, e.g. an environment\
+            \ or a customer identifier. They can be used in the templates of the webhook\
+            \ integrations, and keys must start with a letter or an underscore and\
+            \ contain only letters, digits and underscores. Don't store secrets in\
+            \ them, because they are visible to everyone who can read the monitor"
     DnsMonitorDetailsDto:
       required:
       - category
@@ -4572,6 +4581,7 @@ components:
       - lastUptimeCheck
       - latencyThresholdMs
       - maintenanceWindows
+      - metaValues
       - metricsHistoryEnabled
       - name
       - nextUptimeCheck
@@ -4755,6 +4765,15 @@ components:
           description: "Whether the monitor should keep being checked even when Kuvasz\
             \ believes that it has no outbound connectivity. Useful for monitors that\
             \ target the local network, since those don't depend on it at all."
+        metaValues:
+          type: object
+          additionalProperties:
+            type: string
+          description: "Arbitrary key-value pairs of the monitor, e.g. an environment\
+            \ or a customer identifier. They can be used in the templates of the webhook\
+            \ integrations, and keys must start with a letter or an underscore and\
+            \ contain only letters, digits and underscores. Don't store secrets in\
+            \ them, because they are visible to everyone who can read the monitor"
     DnsMonitorDto:
       required:
       - category
@@ -4770,6 +4789,7 @@ components:
       - ignoreConnectivityCheck
       - integrations
       - latencyThresholdMs
+      - metaValues
       - metricsHistoryEnabled
       - name
       - recordMatchers
@@ -4901,6 +4921,15 @@ components:
           description: "Whether the monitor should keep being checked even when Kuvasz\
             \ believes that it has no outbound connectivity. Useful for monitors that\
             \ target the local network, since those don't depend on it at all."
+        metaValues:
+          type: object
+          additionalProperties:
+            type: string
+          description: "Arbitrary key-value pairs of the monitor, e.g. an environment\
+            \ or a customer identifier. They can be used in the templates of the webhook\
+            \ integrations, and keys must start with a letter or an underscore and\
+            \ contain only letters, digits and underscores. Don't store secrets in\
+            \ them, because they are visible to everyone who can read the monitor"
     DnsMonitorSortField:
       type: string
       enum:
@@ -5094,6 +5123,16 @@ components:
           description: "Whether the monitor should keep being checked even when Kuvasz\
             \ believes that it has no outbound connectivity. Useful for monitors that\
             \ target the local network, since those don't depend on it at all."
+          nullable: false
+        metaValues:
+          type: object
+          additionalProperties:
+            type: string
+          description: "Arbitrary key-value pairs of the monitor, e.g. an environment\
+            \ or a customer identifier. They can be used in the templates of the webhook\
+            \ integrations, and keys must start with a letter or an underscore and\
+            \ contain only letters, digits and underscores. Don't store secrets in\
+            \ them, because they are visible to everyone who can read the monitor"
           nullable: false
     DnsMonitoringStatsDto:
       required:
@@ -5389,6 +5428,15 @@ components:
             \ believes that it has no outbound connectivity. Useful for monitors that\
             \ target the local network, since those don't depend on it at all."
           default: true
+        metaValues:
+          type: object
+          additionalProperties:
+            type: string
+          description: "Arbitrary key-value pairs of the monitor, e.g. an environment\
+            \ or a customer identifier. They can be used in the templates of the webhook\
+            \ integrations, and keys must start with a letter or an underscore and\
+            \ contain only letters, digits and underscores. Don't store secrets in\
+            \ them, because they are visible to everyone who can read the monitor"
     DockerMonitorDetailsDto:
       required:
       - category
@@ -5407,6 +5455,7 @@ components:
       - integrations
       - lastUptimeCheck
       - maintenanceWindows
+      - metaValues
       - metricsHistoryEnabled
       - name
       - nextUptimeCheck
@@ -5560,6 +5609,15 @@ components:
           description: "Whether the monitor should keep being checked even when Kuvasz\
             \ believes that it has no outbound connectivity. Useful for monitors that\
             \ target the local network, since those don't depend on it at all."
+        metaValues:
+          type: object
+          additionalProperties:
+            type: string
+          description: "Arbitrary key-value pairs of the monitor, e.g. an environment\
+            \ or a customer identifier. They can be used in the templates of the webhook\
+            \ integrations, and keys must start with a letter or an underscore and\
+            \ contain only letters, digits and underscores. Don't store secrets in\
+            \ them, because they are visible to everyone who can read the monitor"
     DockerMonitorDto:
       required:
       - category
@@ -5572,6 +5630,7 @@ components:
       - id
       - ignoreConnectivityCheck
       - integrations
+      - metaValues
       - metricsHistoryEnabled
       - name
       - restartAlertEnabled
@@ -5653,6 +5712,15 @@ components:
           description: "Whether the monitor should keep being checked even when Kuvasz\
             \ believes that it has no outbound connectivity. Useful for monitors that\
             \ target the local network, since those don't depend on it at all."
+        metaValues:
+          type: object
+          additionalProperties:
+            type: string
+          description: "Arbitrary key-value pairs of the monitor, e.g. an environment\
+            \ or a customer identifier. They can be used in the templates of the webhook\
+            \ integrations, and keys must start with a letter or an underscore and\
+            \ contain only letters, digits and underscores. Don't store secrets in\
+            \ them, because they are visible to everyone who can read the monitor"
     DockerMonitorSortField:
       type: string
       enum:
@@ -5800,6 +5868,16 @@ components:
           description: "Whether the monitor should keep being checked even when Kuvasz\
             \ believes that it has no outbound connectivity. Useful for monitors that\
             \ target the local network, since those don't depend on it at all."
+          nullable: false
+        metaValues:
+          type: object
+          additionalProperties:
+            type: string
+          description: "Arbitrary key-value pairs of the monitor, e.g. an environment\
+            \ or a customer identifier. They can be used in the templates of the webhook\
+            \ integrations, and keys must start with a letter or an underscore and\
+            \ contain only letters, digits and underscores. Don't store secrets in\
+            \ them, because they are visible to everyone who can read the monitor"
           nullable: false
     DockerMonitoringStatsDto:
       required:
@@ -6211,6 +6289,15 @@ components:
             \ believes that it has no outbound connectivity. Useful for monitors that\
             \ target the local network, since those don't depend on it at all."
           default: false
+        metaValues:
+          type: object
+          additionalProperties:
+            type: string
+          description: "Arbitrary key-value pairs of the monitor, e.g. an environment\
+            \ or a customer identifier. They can be used in the templates of the webhook\
+            \ integrations, and keys must start with a letter or an underscore and\
+            \ contain only letters, digits and underscores. Don't store secrets in\
+            \ them, because they are visible to everyone who can read the monitor"
     HttpMonitorDetailsDto:
       required:
       - category
@@ -6235,6 +6322,7 @@ components:
       - lastUptimeCheck
       - latencyHistoryEnabled
       - maintenanceWindows
+      - metaValues
       - name
       - nextSSLCheck
       - nextUptimeCheck
@@ -6481,6 +6569,15 @@ components:
           description: "Whether the monitor should keep being checked even when Kuvasz\
             \ believes that it has no outbound connectivity. Useful for monitors that\
             \ target the local network, since those don't depend on it at all."
+        metaValues:
+          type: object
+          additionalProperties:
+            type: string
+          description: "Arbitrary key-value pairs of the monitor, e.g. an environment\
+            \ or a customer identifier. They can be used in the templates of the webhook\
+            \ integrations, and keys must start with a letter or an underscore and\
+            \ contain only letters, digits and underscores. Don't store secrets in\
+            \ them, because they are visible to everyone who can read the monitor"
     HttpMonitorDto:
       required:
       - category
@@ -6500,6 +6597,7 @@ components:
       - ignoreConnectivityCheck
       - integrations
       - latencyHistoryEnabled
+      - metaValues
       - name
       - proxy
       - requestBody
@@ -6658,6 +6756,15 @@ components:
           description: "Whether the monitor should keep being checked even when Kuvasz\
             \ believes that it has no outbound connectivity. Useful for monitors that\
             \ target the local network, since those don't depend on it at all."
+        metaValues:
+          type: object
+          additionalProperties:
+            type: string
+          description: "Arbitrary key-value pairs of the monitor, e.g. an environment\
+            \ or a customer identifier. They can be used in the templates of the webhook\
+            \ integrations, and keys must start with a letter or an underscore and\
+            \ contain only letters, digits and underscores. Don't store secrets in\
+            \ them, because they are visible to everyone who can read the monitor"
     HttpMonitorSortField:
       type: string
       enum:
@@ -6878,6 +6985,16 @@ components:
           description: "Whether the monitor should keep being checked even when Kuvasz\
             \ believes that it has no outbound connectivity. Useful for monitors that\
             \ target the local network, since those don't depend on it at all."
+          nullable: false
+        metaValues:
+          type: object
+          additionalProperties:
+            type: string
+          description: "Arbitrary key-value pairs of the monitor, e.g. an environment\
+            \ or a customer identifier. They can be used in the templates of the webhook\
+            \ integrations, and keys must start with a letter or an underscore and\
+            \ contain only letters, digits and underscores. Don't store secrets in\
+            \ them, because they are visible to everyone who can read the monitor"
           nullable: false
     HttpMonitoringStatsDto:
       required:
@@ -7109,6 +7226,15 @@ components:
             \ believes that it has no outbound connectivity. Useful for monitors that\
             \ target the local network, since those don't depend on it at all."
           default: false
+        metaValues:
+          type: object
+          additionalProperties:
+            type: string
+          description: "Arbitrary key-value pairs of the monitor, e.g. an environment\
+            \ or a customer identifier. They can be used in the templates of the webhook\
+            \ integrations, and keys must start with a letter or an underscore and\
+            \ contain only letters, digits and underscores. Don't store secrets in\
+            \ them, because they are visible to everyone who can read the monitor"
     IcmpMonitorDetailsDto:
       required:
       - category
@@ -7124,6 +7250,7 @@ components:
       - integrations
       - lastUptimeCheck
       - maintenanceWindows
+      - metaValues
       - metricsHistoryEnabled
       - name
       - nextUptimeCheck
@@ -7258,6 +7385,15 @@ components:
           description: "Whether the monitor should keep being checked even when Kuvasz\
             \ believes that it has no outbound connectivity. Useful for monitors that\
             \ target the local network, since those don't depend on it at all."
+        metaValues:
+          type: object
+          additionalProperties:
+            type: string
+          description: "Arbitrary key-value pairs of the monitor, e.g. an environment\
+            \ or a customer identifier. They can be used in the templates of the webhook\
+            \ integrations, and keys must start with a letter or an underscore and\
+            \ contain only letters, digits and underscores. Don't store secrets in\
+            \ them, because they are visible to everyone who can read the monitor"
     IcmpMonitorDto:
       required:
       - category
@@ -7269,6 +7405,7 @@ components:
       - id
       - ignoreConnectivityCheck
       - integrations
+      - metaValues
       - metricsHistoryEnabled
       - name
       - packetCount
@@ -7351,6 +7488,15 @@ components:
           description: "Whether the monitor should keep being checked even when Kuvasz\
             \ believes that it has no outbound connectivity. Useful for monitors that\
             \ target the local network, since those don't depend on it at all."
+        metaValues:
+          type: object
+          additionalProperties:
+            type: string
+          description: "Arbitrary key-value pairs of the monitor, e.g. an environment\
+            \ or a customer identifier. They can be used in the templates of the webhook\
+            \ integrations, and keys must start with a letter or an underscore and\
+            \ contain only letters, digits and underscores. Don't store secrets in\
+            \ them, because they are visible to everyone who can read the monitor"
     IcmpMonitorSortField:
       type: string
       enum:
@@ -7503,6 +7649,16 @@ components:
           description: "Whether the monitor should keep being checked even when Kuvasz\
             \ believes that it has no outbound connectivity. Useful for monitors that\
             \ target the local network, since those don't depend on it at all."
+          nullable: false
+        metaValues:
+          type: object
+          additionalProperties:
+            type: string
+          description: "Arbitrary key-value pairs of the monitor, e.g. an environment\
+            \ or a customer identifier. They can be used in the templates of the webhook\
+            \ integrations, and keys must start with a letter or an underscore and\
+            \ contain only letters, digits and underscores. Don't store secrets in\
+            \ them, because they are visible to everyone who can read the monitor"
           nullable: false
     IcmpMonitoringStatsDto:
       required:
@@ -9149,6 +9305,15 @@ components:
             \ believes that it has no outbound connectivity. Useful for monitors that\
             \ target the local network, since those don't depend on it at all."
           default: false
+        metaValues:
+          type: object
+          additionalProperties:
+            type: string
+          description: "Arbitrary key-value pairs of the monitor, e.g. an environment\
+            \ or a customer identifier. They can be used in the templates of the webhook\
+            \ integrations, and keys must start with a letter or an underscore and\
+            \ contain only letters, digits and underscores. Don't store secrets in\
+            \ them, because they are visible to everyone who can read the monitor"
         heartbeatHistoryEnabled:
           type: boolean
           description: "Whether every received heartbeat and failure signal, and every\
@@ -9173,6 +9338,7 @@ components:
       - lastHeartbeat
       - lastUptimeCheck
       - maintenanceWindows
+      - metaValues
       - name
       - nextExpectedHeartbeat
       - statusPages
@@ -9297,6 +9463,15 @@ components:
           description: "Whether the monitor should keep being checked even when Kuvasz\
             \ believes that it has no outbound connectivity. Useful for monitors that\
             \ target the local network, since those don't depend on it at all."
+        metaValues:
+          type: object
+          additionalProperties:
+            type: string
+          description: "Arbitrary key-value pairs of the monitor, e.g. an environment\
+            \ or a customer identifier. They can be used in the templates of the webhook\
+            \ integrations, and keys must start with a letter or an underscore and\
+            \ contain only letters, digits and underscores. Don't store secrets in\
+            \ them, because they are visible to everyone who can read the monitor"
         heartbeatHistoryEnabled:
           type: boolean
           description: "Whether every received heartbeat and failure signal, and every\
@@ -9316,6 +9491,7 @@ components:
       - ignoreConnectivityCheck
       - integrations
       - lastHeartbeat
+      - metaValues
       - name
       - updatedAt
       type: object
@@ -9388,6 +9564,15 @@ components:
           description: "Whether the monitor should keep being checked even when Kuvasz\
             \ believes that it has no outbound connectivity. Useful for monitors that\
             \ target the local network, since those don't depend on it at all."
+        metaValues:
+          type: object
+          additionalProperties:
+            type: string
+          description: "Arbitrary key-value pairs of the monitor, e.g. an environment\
+            \ or a customer identifier. They can be used in the templates of the webhook\
+            \ integrations, and keys must start with a letter or an underscore and\
+            \ contain only letters, digits and underscores. Don't store secrets in\
+            \ them, because they are visible to everyone who can read the monitor"
         heartbeatHistoryEnabled:
           type: boolean
           description: "Whether every received heartbeat and failure signal, and every\
@@ -9503,6 +9688,16 @@ components:
           description: "Whether the monitor should keep being checked even when Kuvasz\
             \ believes that it has no outbound connectivity. Useful for monitors that\
             \ target the local network, since those don't depend on it at all."
+          nullable: false
+        metaValues:
+          type: object
+          additionalProperties:
+            type: string
+          description: "Arbitrary key-value pairs of the monitor, e.g. an environment\
+            \ or a customer identifier. They can be used in the templates of the webhook\
+            \ integrations, and keys must start with a letter or an underscore and\
+            \ contain only letters, digits and underscores. Don't store secrets in\
+            \ them, because they are visible to everyone who can read the monitor"
           nullable: false
         heartbeatHistoryEnabled:
           type: boolean
@@ -10978,6 +11173,15 @@ components:
             \ believes that it has no outbound connectivity. Useful for monitors that\
             \ target the local network, since those don't depend on it at all."
           default: false
+        metaValues:
+          type: object
+          additionalProperties:
+            type: string
+          description: "Arbitrary key-value pairs of the monitor, e.g. an environment\
+            \ or a customer identifier. They can be used in the templates of the webhook\
+            \ integrations, and keys must start with a letter or an underscore and\
+            \ contain only letters, digits and underscores. Don't store secrets in\
+            \ them, because they are visible to everyone who can read the monitor"
         proxy:
           type: string
           description: "The name of a proxy defined in the configuration, that the\
@@ -11002,6 +11206,7 @@ components:
       - lastUptimeCheck
       - latencyThresholdMs
       - maintenanceWindows
+      - metaValues
       - metricsHistoryEnabled
       - name
       - nextUptimeCheck
@@ -11137,6 +11342,15 @@ components:
           description: "Whether the monitor should keep being checked even when Kuvasz\
             \ believes that it has no outbound connectivity. Useful for monitors that\
             \ target the local network, since those don't depend on it at all."
+        metaValues:
+          type: object
+          additionalProperties:
+            type: string
+          description: "Arbitrary key-value pairs of the monitor, e.g. an environment\
+            \ or a customer identifier. They can be used in the templates of the webhook\
+            \ integrations, and keys must start with a letter or an underscore and\
+            \ contain only letters, digits and underscores. Don't store secrets in\
+            \ them, because they are visible to everyone who can read the monitor"
         proxy:
           type: string
           description: "The name of a proxy defined in the configuration, that the\
@@ -11157,6 +11371,7 @@ components:
       - ignoreConnectivityCheck
       - integrations
       - latencyThresholdMs
+      - metaValues
       - metricsHistoryEnabled
       - name
       - port
@@ -11240,6 +11455,15 @@ components:
           description: "Whether the monitor should keep being checked even when Kuvasz\
             \ believes that it has no outbound connectivity. Useful for monitors that\
             \ target the local network, since those don't depend on it at all."
+        metaValues:
+          type: object
+          additionalProperties:
+            type: string
+          description: "Arbitrary key-value pairs of the monitor, e.g. an environment\
+            \ or a customer identifier. They can be used in the templates of the webhook\
+            \ integrations, and keys must start with a letter or an underscore and\
+            \ contain only letters, digits and underscores. Don't store secrets in\
+            \ them, because they are visible to everyone who can read the monitor"
         proxy:
           type: string
           description: "The name of a proxy defined in the configuration, that the\
@@ -11391,6 +11615,16 @@ components:
           description: "Whether the monitor should keep being checked even when Kuvasz\
             \ believes that it has no outbound connectivity. Useful for monitors that\
             \ target the local network, since those don't depend on it at all."
+          nullable: false
+        metaValues:
+          type: object
+          additionalProperties:
+            type: string
+          description: "Arbitrary key-value pairs of the monitor, e.g. an environment\
+            \ or a customer identifier. They can be used in the templates of the webhook\
+            \ integrations, and keys must start with a letter or an underscore and\
+            \ contain only letters, digits and underscores. Don't store secrets in\
+            \ them, because they are visible to everyone who can read the monitor"
           nullable: false
         proxy:
           type: string

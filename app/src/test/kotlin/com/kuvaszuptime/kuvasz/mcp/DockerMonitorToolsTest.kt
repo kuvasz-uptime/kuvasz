@@ -19,6 +19,7 @@ import com.kuvaszuptime.kuvasz.mocks.createDockerUptimeEventRecord
 import com.kuvaszuptime.kuvasz.mocks.createMaintenanceWindow
 import com.kuvaszuptime.kuvasz.mocks.createStatusPage
 import com.kuvaszuptime.kuvasz.models.MonitorType
+import com.kuvaszuptime.kuvasz.models.dto.ValidationMessages
 import com.kuvaszuptime.kuvasz.models.dto.monitor.docker.DockerMonitorDefaults
 import com.kuvaszuptime.kuvasz.models.monitor.MonitorID
 import com.kuvaszuptime.kuvasz.repositories.DockerMonitorRepository
@@ -28,6 +29,7 @@ import com.kuvaszuptime.kuvasz.testutils.shouldHaveInputValidationError
 import com.kuvaszuptime.kuvasz.util.getCurrentTimestamp
 import io.kotest.inspectors.forOne
 import io.kotest.matchers.collections.shouldNotBeEmpty
+import io.kotest.matchers.maps.shouldBeEmpty
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -96,7 +98,11 @@ class DockerMonitorToolsTest(
         given("the get-docker-monitor-details tool") {
 
             `when`("get-docker-monitor-details is called with a valid ID") {
-                val monitor = createDockerMonitor(dockerMonitorRepository, displayName = "Details label")
+                val monitor = createDockerMonitor(
+                    dockerMonitorRepository,
+                    displayName = "Details label",
+                    metaValues = mapOf("env" to "mcp"),
+                )
                 createDockerUptimeEventRecord(
                     dslContext,
                     monitorId = monitor.id,
@@ -117,6 +123,7 @@ class DockerMonitorToolsTest(
                     details.id shouldBe monitor.id
                     details.name shouldBe monitor.name
                     details.displayName shouldBe "Details label"
+                    details.metaValues shouldBe mapOf("env" to "mcp")
                     details.ignoreConnectivityCheck shouldBe monitor.ignoreConnectivityCheck
                     details.dockerHost shouldBe monitor.dockerHost
                     details.container shouldBe monitor.container
@@ -171,6 +178,7 @@ class DockerMonitorToolsTest(
                         "container" to "my-app",
                         "uptimeCheckInterval" to 60,
                         "displayName" to "  MCP label  ",
+                        "metaValues" to mapOf("env" to "mcp"),
                     )
                 )
 
@@ -179,6 +187,8 @@ class DockerMonitorToolsTest(
 
                     response.structuredContentAs<DockerMonitorSchema>().shouldNotBeNull()
                         .displayName shouldBe "MCP label"
+                    response.structuredContentAs<DockerMonitorSchema>().shouldNotBeNull()
+                        .metaValues shouldBe mapOf("env" to "mcp")
                 }
             }
 
@@ -204,9 +214,28 @@ class DockerMonitorToolsTest(
                         enabled shouldBe true
                         ignoreConnectivityCheck shouldBe DockerMonitorDefaults.IGNORE_CONNECTIVITY_CHECK
                         restartAlertEnabled shouldBe DockerMonitorDefaults.RESTART_ALERT_ENABLED
+                        metaValues.shouldBeEmpty()
 
                         response.contentAs<DockerMonitorSchema>() shouldBe this
                     }
+                }
+            }
+
+            `when`("create-docker-monitor is called with an invalid meta value key") {
+                val response = callTool(
+                    CREATE_DOCKER_MONITOR,
+                    mapOf(
+                        "name" to "mcp-created-docker-monitor-with-invalid-meta-values",
+                        "dockerHost" to "local",
+                        "container" to "my-app",
+                        "uptimeCheckInterval" to 60,
+                        "metaValues" to mapOf("not-an-identifier" to "value"),
+                    )
+                )
+
+                then("it should return an invalid-params protocol error and not create the monitor") {
+                    response.shouldHaveError(McpSchema.ErrorCodes.INVALID_PARAMS, ValidationMessages.VALID_META_VALUES)
+                    dockerMonitorRepository.findByName("mcp-created-docker-monitor-with-invalid-meta-values").shouldBeNull()
                 }
             }
 

@@ -101,4 +101,5 @@ interface HttpMonitorCreator : MonitorCreator<HttpMonitorRecord> {
             .setFailureCountThreshold(failureCountThreshold)
             .setCategory(normalizedCategory)
             .setIgnoreConnectivityCheck(ignoreConnectivityCheck)
+            .setMetaValues(metaValues.orEmpty().toJsonNode())
 }

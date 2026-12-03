@@ -55,6 +55,7 @@ data class HttpMonitorSchema(
     val updatedAt: OffsetDateTime?,
     val category: String?,
     val ignoreConnectivityCheck: Boolean,
+    val metaValues: Map<String, String>,
 ) {
     companion object {
         fun fromDto(dto: HttpMonitorDto) = HttpMonitorSchema(
@@ -87,6 +88,7 @@ data class HttpMonitorSchema(
             updatedAt = dto.updatedAt,
             category = dto.category,
             ignoreConnectivityCheck = dto.ignoreConnectivityCheck,
+            metaValues = dto.metaValues,
         )
     }
 }
@@ -107,6 +109,7 @@ data class HttpMonitorDetailsSchema(
     val updatedAt: OffsetDateTime?,
     val category: String?,
     val ignoreConnectivityCheck: Boolean,
+    val metaValues: Map<String, String>,
     val uptimeStatus: UptimeStatus?,
     val uptimeStatusStartedAt: OffsetDateTime?,
     val lastUptimeCheck: OffsetDateTime?,
@@ -154,6 +157,7 @@ data class HttpMonitorDetailsSchema(
                 updatedAt = dto.updatedAt,
                 category = dto.category,
                 ignoreConnectivityCheck = dto.ignoreConnectivityCheck,
+                metaValues = dto.metaValues,
                 uptimeStatus = dto.uptimeStatus,
                 uptimeStatusStartedAt = dto.uptimeStatusStartedAt,
                 lastUptimeCheck = dto.lastUptimeCheck,
@@ -303,6 +307,7 @@ data class HttpMonitorCreatorSchema(
     val failureCountThreshold: Long?,
     val category: String? = null,
     val ignoreConnectivityCheck: Boolean?,
+    val metaValues: Map<String, String>?,
 ) {
 
     fun toDto() = HttpMonitorCreateDto(
@@ -334,5 +339,6 @@ data class HttpMonitorCreatorSchema(
         failureCountThreshold = failureCountThreshold ?: HttpMonitorDefaults.FAILURE_COUNT_THRESHOLD,
         category = category,
         ignoreConnectivityCheck = ignoreConnectivityCheck ?: MonitorDefaults.IGNORE_CONNECTIVITY_CHECK,
+        metaValues = metaValues.orEmpty(),
     )
 }

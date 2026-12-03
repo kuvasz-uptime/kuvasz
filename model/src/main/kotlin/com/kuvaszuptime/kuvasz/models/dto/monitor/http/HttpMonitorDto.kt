@@ -6,6 +6,7 @@ import com.kuvaszuptime.kuvasz.models.dto.monitor.MonitorDocs
 import com.kuvaszuptime.kuvasz.models.handlers.IntegrationID
 import com.kuvaszuptime.kuvasz.models.monitor.http.expectedHeadersAsMap
 import com.kuvaszuptime.kuvasz.models.monitor.http.requestHeadersAsMap
+import com.kuvaszuptime.kuvasz.models.monitor.metaValuesAsMap
 import io.micronaut.core.annotation.Introspected
 import io.swagger.v3.oas.annotations.media.Schema
 import java.time.OffsetDateTime
@@ -70,6 +71,8 @@ data class HttpMonitorDto(
     val category: String? = null,
     @param:Schema(description = MonitorDocs.IGNORE_CONNECTIVITY_CHECK, required = true)
     val ignoreConnectivityCheck: Boolean,
+    @param:Schema(description = MonitorDocs.META_VALUES, required = true)
+    val metaValues: Map<String, String>,
 ) {
     companion object {
         fun fromMonitorRecord(record: HttpMonitorRecord) =
@@ -103,6 +106,7 @@ data class HttpMonitorDto(
                 updatedAt = record.updatedAt,
                 category = record.category,
             ignoreConnectivityCheck = record.ignoreConnectivityCheck,
+            metaValues = record.metaValuesAsMap(),
             )
     }
 }

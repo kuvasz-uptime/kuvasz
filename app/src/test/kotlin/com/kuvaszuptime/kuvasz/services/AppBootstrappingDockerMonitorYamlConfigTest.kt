@@ -9,6 +9,7 @@ import com.kuvaszuptime.kuvasz.models.dto.monitor.docker.DockerMonitorCreateDto
 import com.kuvaszuptime.kuvasz.models.dto.monitor.docker.DockerMonitorDefaults
 import com.kuvaszuptime.kuvasz.models.handlers.IntegrationID
 import com.kuvaszuptime.kuvasz.models.handlers.IntegrationType
+import com.kuvaszuptime.kuvasz.models.monitor.metaValuesAsMap
 import com.kuvaszuptime.kuvasz.repositories.DockerMonitorRepository
 import com.kuvaszuptime.kuvasz.resetDatabase
 import com.kuvaszuptime.kuvasz.services.check.docker.DockerCheckScheduler
@@ -22,6 +23,8 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.date.shouldBeAfter
+import io.kotest.matchers.maps.shouldBeEmpty
+import io.kotest.matchers.maps.shouldContainExactly
 import io.kotest.matchers.maps.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
@@ -90,6 +93,7 @@ class AppBootstrappingDockerMonitorYamlConfigTest : StringSpec({
         monitorsInDb.forOne { firstMonitor ->
             firstMonitor.name shouldBe "test1"
             firstMonitor.displayName shouldBe "First label"
+            firstMonitor.metaValuesAsMap() shouldContainExactly mapOf("env" to "production", "customerId" to "acme")
             firstMonitor.dockerHost shouldBe "local"
             firstMonitor.container shouldBe "my-app"
             firstMonitor.uptimeCheckInterval shouldBe 120
@@ -103,6 +107,7 @@ class AppBootstrappingDockerMonitorYamlConfigTest : StringSpec({
 
         monitorsInDb.forOne { secondMonitor ->
             secondMonitor.name shouldBe "test2"
+            secondMonitor.metaValuesAsMap() shouldContainExactly mapOf("env" to "production")
             secondMonitor.ignoreConnectivityCheck shouldBe DockerMonitorDefaults.IGNORE_CONNECTIVITY_CHECK
             secondMonitor.dockerHost shouldBe "local"
             secondMonitor.container shouldBe "8dfafdbc3a40"
@@ -170,6 +175,7 @@ class AppBootstrappingDockerMonitorYamlConfigTest : StringSpec({
             firstMonitor.name shouldBe "test1"
             // Only the display name changed, not the name, so it is still the same monitor
             firstMonitor.displayName shouldBe "Renamed label"
+            firstMonitor.metaValuesAsMap() shouldContainExactly mapOf("env" to "staging")
             firstMonitor.dockerHost shouldBe "local"
             firstMonitor.container shouldBe "renamed-app"
             firstMonitor.uptimeCheckInterval shouldBe 180
@@ -186,6 +192,7 @@ class AppBootstrappingDockerMonitorYamlConfigTest : StringSpec({
 
         monitorsInDb.forOne { secondMonitor ->
             secondMonitor.name shouldBe "test2"
+            secondMonitor.metaValuesAsMap().shouldBeEmpty()
             secondMonitor.dockerHost shouldBe "local"
             secondMonitor.container shouldBe "8dfafdbc3a40"
             secondMonitor.uptimeCheckInterval shouldBe 60

@@ -36,4 +36,9 @@ object MonitorDocs {
     const val IGNORE_CONNECTIVITY_CHECK =
         "Whether the monitor should keep being checked even when Kuvasz believes that it has no outbound " +
             "connectivity. Useful for monitors that target the local network, since those don't depend on it at all."
+    const val META_VALUES =
+        "Arbitrary key-value pairs of the monitor, e.g. an environment or a customer identifier. They can be " +
+            "used in the templates of the webhook integrations, and keys must start with a letter or an underscore " +
+            "and contain only letters, digits and underscores. Don't store secrets in them, because they are " +
+            "visible to everyone who can read the monitor"
 }

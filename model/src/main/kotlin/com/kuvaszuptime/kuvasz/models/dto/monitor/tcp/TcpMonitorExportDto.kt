@@ -3,6 +3,7 @@ package com.kuvaszuptime.kuvasz.models.dto.monitor.tcp
 import com.kuvaszuptime.kuvasz.jooq.tables.records.TcpMonitorRecord
 import com.kuvaszuptime.kuvasz.models.dto.monitor.MonitorDefaults
 import com.kuvaszuptime.kuvasz.models.handlers.IntegrationID
+import com.kuvaszuptime.kuvasz.models.monitor.metaValuesAsMap
 import io.micronaut.core.annotation.Introspected
 
 @Introspected
@@ -20,6 +21,7 @@ data class TcpMonitorExportDto(
     val metricsHistoryEnabled: Boolean,
     val category: String? = null,
     val ignoreConnectivityCheck: Boolean = MonitorDefaults.IGNORE_CONNECTIVITY_CHECK,
+    val metaValues: Map<String, String> = emptyMap(),
     val proxy: String? = null,
 ) {
     companion object {
@@ -38,6 +40,7 @@ data class TcpMonitorExportDto(
                 metricsHistoryEnabled = record.metricsHistoryEnabled,
                 category = record.category,
                 ignoreConnectivityCheck = record.ignoreConnectivityCheck,
+                metaValues = record.metaValuesAsMap(),
                 proxy = record.proxy,
             )
         }

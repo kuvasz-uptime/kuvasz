@@ -16,6 +16,7 @@ import com.kuvaszuptime.kuvasz.mocks.createHttpMonitor
 import com.kuvaszuptime.kuvasz.mocks.createMaintenanceWindow
 import com.kuvaszuptime.kuvasz.mocks.createStatusPage
 import com.kuvaszuptime.kuvasz.models.MonitorType
+import com.kuvaszuptime.kuvasz.models.dto.ValidationMessages
 import com.kuvaszuptime.kuvasz.models.dto.monitor.MonitorDefaults
 import com.kuvaszuptime.kuvasz.models.dto.monitor.http.HttpMonitorSortField
 import com.kuvaszuptime.kuvasz.models.handlers.IntegrationID
@@ -29,6 +30,7 @@ import com.kuvaszuptime.kuvasz.testutils.shouldHaveInputValidationError
 import io.kotest.inspectors.forOne
 import io.kotest.matchers.collections.shouldHaveSingleElement
 import io.kotest.matchers.collections.shouldHaveSize
+import io.kotest.matchers.maps.shouldBeEmpty
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -141,6 +143,7 @@ class HttpMonitorToolsTest(
                 val monitor = createHttpMonitor(
                     httpMonitorRepository,
                     displayName = "Details label",
+                    metaValues = mapOf("env" to "mcp"),
                     integrations = listOf(IntegrationID(IntegrationType.SLACK, "test_implicitly_enabled")),
                     crossOriginHeaderPropagation = true,
                     proxy = "corporate-egress",
@@ -154,6 +157,7 @@ class HttpMonitorToolsTest(
                     details.id shouldBe monitor.id
                     details.name shouldBe monitor.name
                     details.displayName shouldBe "Details label"
+                    details.metaValues shouldBe mapOf("env" to "mcp")
                     details.ignoreConnectivityCheck shouldBe monitor.ignoreConnectivityCheck
                     details.integrations shouldHaveSingleElement "slack:test_implicitly_enabled"
                     details.crossOriginHeaderPropagation shouldBe true
@@ -205,6 +209,7 @@ class HttpMonitorToolsTest(
                         "url" to "https://example.com",
                         "uptimeCheckInterval" to 60,
                         "displayName" to "  MCP label  ",
+                        "metaValues" to mapOf("env" to "mcp"),
                     )
                 )
 
@@ -212,6 +217,8 @@ class HttpMonitorToolsTest(
                     response.isError shouldBe false
 
                     response.structuredContentAs<HttpMonitorSchema>().shouldNotBeNull().displayName shouldBe "MCP label"
+                    response.structuredContentAs<HttpMonitorSchema>().shouldNotBeNull()
+                        .metaValues shouldBe mapOf("env" to "mcp")
                 }
             }
 
@@ -236,9 +243,27 @@ class HttpMonitorToolsTest(
                         crossOriginHeaderPropagation shouldBe false
 
                         ignoreConnectivityCheck shouldBe MonitorDefaults.IGNORE_CONNECTIVITY_CHECK
+                        metaValues.shouldBeEmpty()
 
                         response.contentAs<HttpMonitorSchema>() shouldBe this
                     }
+                }
+            }
+
+            `when`("create-http-monitor is called with an invalid meta value key") {
+                val response = callTool(
+                    CREATE_HTTP_MONITOR,
+                    mapOf(
+                        "name" to "mcp-created-monitor-with-invalid-meta-values",
+                        "url" to "https://example.com",
+                        "uptimeCheckInterval" to 60,
+                        "metaValues" to mapOf("not-an-identifier" to "value"),
+                    )
+                )
+
+                then("it should return an invalid-params protocol error and not create the monitor") {
+                    response.shouldHaveError(McpSchema.ErrorCodes.INVALID_PARAMS, ValidationMessages.VALID_META_VALUES)
+                    httpMonitorRepository.findByName("mcp-created-monitor-with-invalid-meta-values").shouldBeNull()
                 }
             }
 

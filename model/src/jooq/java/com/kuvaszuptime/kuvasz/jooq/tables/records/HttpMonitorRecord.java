@@ -471,6 +471,21 @@ public class HttpMonitorRecord extends UpdatableRecordImpl<HttpMonitorRecord> im
         return (String) get(28);
     }
 
+    /**
+     * Setter for <code>kuvasz.http_monitor.meta_values</code>.
+     */
+    public HttpMonitorRecord setMetaValues(JsonNode value) {
+        set(29, value);
+        return this;
+    }
+
+    /**
+     * Getter for <code>kuvasz.http_monitor.meta_values</code>.
+     */
+    public JsonNode getMetaValues() {
+        return (JsonNode) get(29);
+    }
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -494,7 +509,7 @@ public class HttpMonitorRecord extends UpdatableRecordImpl<HttpMonitorRecord> im
     /**
      * Create a detached, initialised HttpMonitorRecord
      */
-    public HttpMonitorRecord(Long id, String name, String url, Integer uptimeCheckInterval, Boolean enabled, OffsetDateTime createdAt, OffsetDateTime updatedAt, Boolean sslCheckEnabled, Boolean metricsHistoryEnabled, Boolean followRedirects, Boolean forceNoCache, HttpMethod requestMethod, Integer sslExpiryThreshold, IntegrationID[] integrations, Integer[] expectedStatusCodes, Integer responseTimeThresholdMillis, String expectedKeyword, Boolean expectedKeywordCaseSensitive, Boolean expectedKeywordNegated, JsonNode requestHeaders, JsonNode expectedHeaders, String requestBody, Long failureCountThreshold, Boolean sensitiveUrl, String category, Boolean crossOriginHeaderPropagation, Boolean ignoreConnectivityCheck, String proxy, String displayName) {
+    public HttpMonitorRecord(Long id, String name, String url, Integer uptimeCheckInterval, Boolean enabled, OffsetDateTime createdAt, OffsetDateTime updatedAt, Boolean sslCheckEnabled, Boolean metricsHistoryEnabled, Boolean followRedirects, Boolean forceNoCache, HttpMethod requestMethod, Integer sslExpiryThreshold, IntegrationID[] integrations, Integer[] expectedStatusCodes, Integer responseTimeThresholdMillis, String expectedKeyword, Boolean expectedKeywordCaseSensitive, Boolean expectedKeywordNegated, JsonNode requestHeaders, JsonNode expectedHeaders, String requestBody, Long failureCountThreshold, Boolean sensitiveUrl, String category, Boolean crossOriginHeaderPropagation, Boolean ignoreConnectivityCheck, String proxy, String displayName, JsonNode metaValues) {
         super(HttpMonitor.HTTP_MONITOR);
 
         setId(id);
@@ -526,6 +541,7 @@ public class HttpMonitorRecord extends UpdatableRecordImpl<HttpMonitorRecord> im
         setIgnoreConnectivityCheck(ignoreConnectivityCheck);
         setProxy(proxy);
         setDisplayName(displayName);
+        setMetaValues(metaValues);
         resetTouchedOnNotNull();
     }
 
@@ -565,6 +581,7 @@ public class HttpMonitorRecord extends UpdatableRecordImpl<HttpMonitorRecord> im
             setIgnoreConnectivityCheck(value.getIgnoreConnectivityCheck());
             setProxy(value.getProxy());
             setDisplayName(value.getDisplayName());
+            setMetaValues(value.getMetaValues());
             resetTouchedOnNotNull();
         }
     }

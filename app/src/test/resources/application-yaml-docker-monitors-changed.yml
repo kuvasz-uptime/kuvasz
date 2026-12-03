@@ -1,6 +1,8 @@
 docker-monitors:
   - name: test1
     display-name: Renamed label
+    meta-values:
+      env: staging
     docker-host: local
     container: renamed-app
     uptime-check-interval: 180

@@ -22,6 +22,9 @@ object Validation {
     const val MAX_PUSHOVER_EMERGENCY_EXPIRE_SECONDS = 10800L
     const val MAX_CATEGORY_LENGTH = 100
 
+    // Keeps `metaValues.key` usable in templates and unsplit by the YAML binding
+    const val META_VALUE_KEY_REGEX = "^[A-Za-z_][A-Za-z0-9_]*$"
+
     // Matches only strings carrying at least one non-whitespace character. Null values are skipped by @Pattern, so
     // it enforces "not blank when it is set" on optional fields.
     const val NOT_BLANK_REGEX = ".*\\S.*"
@@ -48,6 +51,9 @@ object ValidationMessages {
         "one or more letters, digits, or the following symbols: ! # $ % & ' * + - . ^ _ ` | ~"
     const val VALID_DNS_RECORD_MATCHERS = "Each DNS record matcher must have a non-blank value, and REGEX matchers " +
         "must use a valid regular expression"
+    const val VALID_META_VALUES = "Meta value keys must start with a letter or an underscore and contain only " +
+        "letters, digits and underscores, and the values must not be null or contain control characters " +
+        "(e.g. line breaks). Use \"\" for an empty value"
     const val REFERENCED_CATEGORY_MAX_SIZE =
         "A referenced monitor category must be at most ${Validation.MAX_CATEGORY_LENGTH} characters long"
 }

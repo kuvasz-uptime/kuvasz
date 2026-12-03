@@ -75,6 +75,7 @@ fun createHttpMonitor(
     uptimeCheckInterval: Int = 30000,
     monitorName: String = randomClientSecret(),
     displayName: String? = null,
+    metaValues: Map<String, String> = emptyMap(),
     url: String = "http://irrelevant.com",
     requestMethod: HttpMethod = HttpMethod.GET,
     latencyHistoryEnabled: Boolean = true,
@@ -99,6 +100,7 @@ fun createHttpMonitor(
     val monitor = HttpMonitorRecord()
         .setName(monitorName)
         .setDisplayName(displayName)
+        .setMetaValues(metaValues.toJsonNode())
         .setUptimeCheckInterval(uptimeCheckInterval)
         .setUrl(url)
         .setEnabled(enabled)
@@ -135,6 +137,7 @@ fun createPushMonitor(
     clientSecret: String = randomClientSecret(),
     monitorName: String = randomClientSecret(),
     displayName: String? = null,
+    metaValues: Map<String, String> = emptyMap(),
     integrations: List<IntegrationID> = emptyList(),
     lastHeartbeat: OffsetDateTime? = null,
     failureCountThreshold: Long = 1L,
@@ -144,6 +147,7 @@ fun createPushMonitor(
     val monitor = PushMonitorRecord()
         .setName(monitorName)
         .setDisplayName(displayName)
+        .setMetaValues(metaValues.toJsonNode())
         .setHeartbeatInterval(heartbeatInterval)
         .setGracePeriod(gracePeriod)
         .setClientSecret(clientSecret)
@@ -358,6 +362,7 @@ fun createIcmpMonitor(
     host: String = "127.0.0.1",
     monitorName: String = randomClientSecret(),
     displayName: String? = null,
+    metaValues: Map<String, String> = emptyMap(),
     uptimeCheckInterval: Int = 60,
     packetCount: Int = 3,
     timeoutSeconds: Int = 5,
@@ -370,6 +375,7 @@ fun createIcmpMonitor(
     val monitor = IcmpMonitorRecord()
         .setName(monitorName)
         .setDisplayName(displayName)
+        .setMetaValues(metaValues.toJsonNode())
         .setHost(host)
         .setUptimeCheckInterval(uptimeCheckInterval)
         .setPacketCount(packetCount)
@@ -391,6 +397,7 @@ fun createTcpMonitor(
     port: Int = 8080,
     monitorName: String = randomClientSecret(),
     displayName: String? = null,
+    metaValues: Map<String, String> = emptyMap(),
     uptimeCheckInterval: Int = 60,
     timeoutMs: Int = 5000,
     latencyThresholdMs: Int? = null,
@@ -403,6 +410,7 @@ fun createTcpMonitor(
     val monitor = TcpMonitorRecord()
         .setName(monitorName)
         .setDisplayName(displayName)
+        .setMetaValues(metaValues.toJsonNode())
         .setHost(host)
         .setPort(port)
         .setUptimeCheckInterval(uptimeCheckInterval)
@@ -425,6 +433,7 @@ fun createDockerMonitor(
     container: String = "my-app",
     monitorName: String = randomClientSecret(),
     displayName: String? = null,
+    metaValues: Map<String, String> = emptyMap(),
     uptimeCheckInterval: Int = 60,
     timeoutMs: Int = 5000,
     failureCountThreshold: Long = 1L,
@@ -436,6 +445,7 @@ fun createDockerMonitor(
     val monitor = DockerMonitorRecord()
         .setName(monitorName)
         .setDisplayName(displayName)
+        .setMetaValues(metaValues.toJsonNode())
         .setDockerHost(dockerHost)
         .setContainer(container)
         .setUptimeCheckInterval(uptimeCheckInterval)
@@ -464,6 +474,7 @@ fun createDnsMonitor(
     driftRecordTypes: List<DnsRecordType> = emptyList(),
     monitorName: String = randomClientSecret(),
     displayName: String? = null,
+    metaValues: Map<String, String> = emptyMap(),
     uptimeCheckInterval: Int = 60,
     timeoutMs: Int = 5000,
     latencyThresholdMs: Int? = null,
@@ -475,6 +486,7 @@ fun createDnsMonitor(
     val monitor = DnsMonitorRecord()
         .setName(monitorName)
         .setDisplayName(displayName)
+        .setMetaValues(metaValues.toJsonNode())
         .setHost(host)
         .setResolverHost(resolverHost)
         .setResolverPort(resolverPort)
