@@ -1,6 +1,6 @@
 [versions]
 buildconfig = "6.1.2"
-detekt = "2.0.0-alpha.6"
+detekt = "2.0.0-alpha.7"
 detektFormatting = "1.23.8"
 dnsjava = "3.7.1"
 flywayPlugin = "13.13.0"
