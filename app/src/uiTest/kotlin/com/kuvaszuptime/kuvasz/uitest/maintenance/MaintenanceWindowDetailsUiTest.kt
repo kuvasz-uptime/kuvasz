@@ -8,9 +8,11 @@ import com.kuvaszuptime.kuvasz.repositories.HttpMonitorRepository
 import com.kuvaszuptime.kuvasz.uitest.PlaywrightSupport
 import com.kuvaszuptime.kuvasz.uitest.UiTestSpec
 import com.kuvaszuptime.kuvasz.uitest.pages.maintenance.MaintenanceWindowDetailsPage
+import com.kuvaszuptime.kuvasz.uitest.pages.maintenance.MaintenanceWindowListPage
 import com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat
 import io.kotest.matchers.shouldBe
 import io.micronaut.test.extensions.kotest5.annotation.MicronautTest
+import java.util.regex.Pattern
 
 @MicronautTest(environments = [PlaywrightSupport.UI_TEST_ENV])
 class MaintenanceWindowDetailsUiTest(private val httpMonitorRepository: HttpMonitorRepository) : UiTestSpec() {
@@ -28,6 +30,24 @@ class MaintenanceWindowDetailsUiTest(private val httpMonitorRepository: HttpMoni
             // After disabling, the live heading refreshes to the paused (cyan) state.
             assertThat(details.statusIndicator("status-cyan")).isVisible()
             assertThat(details.headingElements).hasCount(1)
+        }
+
+        "a maintenance window can be deleted from its detail page, which leads back to the list" {
+            createMaintenanceWindow(dslContext, name = "Kept Window")
+            val window = createMaintenanceWindow(dslContext, name = "Doomed Window")
+
+            val page = newPage()
+            val details = MaintenanceWindowDetailsPage(page)
+            details.navigate(window.id)
+
+            val deleteModal = details.openDeleteModal()
+            assertThat(deleteModal.question).hasText(Messages.maintenanceWindowDeleteQuestion("Doomed Window"))
+            deleteModal.confirm()
+
+            assertThat(page).hasURL(Pattern.compile(".*/maintenance-windows(\\?.*)?$"))
+            val list = MaintenanceWindowListPage(page)
+            assertThat(list.rowByName("Kept Window")).isVisible()
+            assertThat(list.rowByName("Doomed Window")).hasCount(0)
         }
 
         "a global window shows the all-monitors badge in the affected-monitors row" {

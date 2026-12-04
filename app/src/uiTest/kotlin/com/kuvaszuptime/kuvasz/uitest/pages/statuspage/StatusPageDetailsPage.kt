@@ -1,5 +1,6 @@
 package com.kuvaszuptime.kuvasz.uitest.pages.statuspage
 
+import com.kuvaszuptime.kuvasz.uitest.pages.common.DeleteModalView
 import com.kuvaszuptime.kuvasz.uitest.pages.common.byRole
 import com.microsoft.playwright.Locator
 import com.microsoft.playwright.Page
@@ -28,5 +29,10 @@ class StatusPageDetailsPage(private val page: Page) {
     fun openConfigureModal(): StatusPageFormModal {
         configureButton.click()
         return StatusPageFormModal(page)
+    }
+
+    fun openDeleteModal(): DeleteModalView {
+        page.getByTestId("delete-button").click()
+        return DeleteModalView(page)
     }
 }

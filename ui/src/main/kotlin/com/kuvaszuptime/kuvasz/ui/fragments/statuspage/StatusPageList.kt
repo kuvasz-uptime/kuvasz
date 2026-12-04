@@ -274,7 +274,6 @@ private fun TBODY.statusPageListItem(isReadOnlyMode: Boolean, page: StatusPageDt
         // Actions
         td {
             classes(TEXT_END)
-            val deleteModalId = "delete-status-page-modal-${page.id}"
             div {
                 classes(FLEX_NOWRAP, BTN_GROUP, BTN_GROUP_SM)
                 compactIconButton(Icon.SETTINGS) {
@@ -295,17 +294,8 @@ private fun TBODY.statusPageListItem(isReadOnlyMode: Boolean, page: StatusPageDt
                         xOnClick = "toggleStatusPageVisibility()",
                     )
                     // Delete button
-                    deleteButton(
-                        deleteModalId = deleteModalId,
-                        xDisabledIf = "isRequestLoading",
-                    )
+                    deleteButton(page, xDisabledIf = "isRequestLoading")
                 }
-            }
-            if (!isReadOnlyMode) {
-                deleteStatusPageModal(
-                    modalId = deleteModalId,
-                    statusPageTitle = page.title
-                )
             }
         }
     }
@@ -339,9 +329,10 @@ private fun FlowContent.toggleVisibilityButton(
     }
 }
 
-private fun FlowContent.deleteButton(deleteModalId: String, xDisabledIf: String) {
+private fun FlowContent.deleteButton(page: StatusPageDto, xDisabledIf: String) {
     compactIconButton(Icon.TRASH, classes = setOf(TEXT_RED)) {
+        testId("status-page-delete-button")
         xBindDisabled(xDisabledIf)
-        modalOpener(deleteModalId)
+        deleteModalOpener(page.id, Messages.statusPageDeleteQuestion(page.title))
     }
 }

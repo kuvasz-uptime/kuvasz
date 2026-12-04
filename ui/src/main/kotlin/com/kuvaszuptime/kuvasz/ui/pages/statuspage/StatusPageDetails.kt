@@ -29,7 +29,6 @@ internal fun HtmlBlockTag.statusPageDetailsHeader(
     statusPage: StatusPageDto,
     globals: AppGlobals,
 ) {
-    val deleteModalId = "delete-status-page-modal-${statusPage.id}"
     val updateModalId = "update-status-page-modal-${statusPage.id}"
 
     div {
@@ -66,10 +65,11 @@ internal fun HtmlBlockTag.statusPageDetailsHeader(
                             testId("configure-button")
                         }
                         compactIconButton(Icon.TRASH, classes = setOf(TEXT_RED)) {
+                            testId("delete-button")
                             xBindDisabled("isRequestLoading")
-                            modalOpener(deleteModalId)
+                            deleteModalOpener(statusPage.id, Messages.statusPageDeleteQuestion(statusPage.title))
                         }
-                        deleteStatusPageModal(modalId = deleteModalId, statusPageTitle = statusPage.title)
+                        detailsDeleteModal(api = "statusPageApi", listPath = "/status-pages")
                     } else {
                         // View
                         buttonWithIcon(Icon.SETTINGS, Messages.configuration()) {

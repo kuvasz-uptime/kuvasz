@@ -79,5 +79,8 @@ internal fun HtmlBlockTag.statusPagesHeader(globals: AppGlobals) {
             }
         }
         statusPageCreateUpdateModal(modalId = createStatusPageModalId, statusPage = null, globals)
+        if (!globals.editabilityState.areStatusPagesReadOnly()) {
+            listDeleteModal(api = "statusPageApi", refreshList = "refreshStatusPageList")
+        }
     }
 }

@@ -4,6 +4,10 @@
 
 - **Heartbeat history for push monitors**: a push monitor can keep a [**history of its heartbeats**](features/push-monitoring.md#heartbeat-history) now. When you turn it on (it's off by default), _Kuvasz_ stores every heartbeat and failure it receives, with the error message of the failures, every missed heartbeat, and when the monitor was disabled and enabled again. The monitor's page shows them in a list, and on a chart of how long after the previous signal each one arrived, compared with the heartbeat interval and the grace period, for the period or the range you choose. So you can see whether your job ran on time, ran late, failed, or didn't run at all, and whether its interval and grace period are right. The history is kept for as long as the [metrics data](setup/configuration.md#latency-data-retention) (7 days by default). You can also get it from the API (`GET /api/v3/push-monitors/{id}/heartbeats`) and from the MCP server (`list-push-monitor-heartbeats`).
 
+### Fixes
+
+- **Deleting from a list didn't work on iPhones and iPads**: on iOS and iPadOS, in every browser, the "Are you sure?" dialog of deleting a monitor, a status page or a maintenance window from its list froze the page. None of its buttons did anything, and the only way out was to reload the page. The dialog works on these devices now ([#607](https://github.com/kuvasz-uptime/kuvasz/issues/607)).
+
 ## 4.9.0 <small>2026-11-29</small> { id="4.9.0" data-toc-label="4.9.0" }
 
 !!! question "Make your voice heard!"

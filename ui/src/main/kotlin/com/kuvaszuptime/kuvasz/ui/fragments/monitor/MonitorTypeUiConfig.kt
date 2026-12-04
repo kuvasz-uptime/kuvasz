@@ -39,7 +39,11 @@ internal enum class MonitorTypeUiConfig(
 
     val createModalId: String get() = "create-$slug-monitor-modal"
 
-    val refreshListCall: String get() = "refresh${slugCapitalized}MonitorList()"
+    val api: String = "${slug}MonitorApi"
+
+    val refreshList: String = "refresh${slugCapitalized}MonitorList"
+
+    val refreshListCall: String get() = "$refreshList()"
 
     val upsertFormComponent: String get() = "upsert${slugCapitalized}MonitorForm"
 

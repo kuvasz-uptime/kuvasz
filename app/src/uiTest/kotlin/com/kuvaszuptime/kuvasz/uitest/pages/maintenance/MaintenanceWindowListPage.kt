@@ -1,5 +1,6 @@
 package com.kuvaszuptime.kuvasz.uitest.pages.maintenance
 
+import com.kuvaszuptime.kuvasz.uitest.pages.common.DeleteModalView
 import com.kuvaszuptime.kuvasz.uitest.pages.common.PagedListView
 import com.microsoft.playwright.Locator
 import com.microsoft.playwright.Page
@@ -62,5 +63,10 @@ class MaintenanceWindowListPage(private val page: Page) {
 
     fun toggle(name: String) {
         rowByName(name).getByTestId("maintenance-window-toggle-button").click()
+    }
+
+    fun openDeleteModal(name: String): DeleteModalView {
+        rowByName(name).getByTestId("maintenance-window-delete-button").click()
+        return DeleteModalView(page)
     }
 }

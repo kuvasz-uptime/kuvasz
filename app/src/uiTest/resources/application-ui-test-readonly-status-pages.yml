@@ -1,0 +1,4 @@
+---
+# Only the status pages are managed through the config file (with zero entries), so the monitors stay editable, but
+# the ones on a status page can't be deleted
+status-pages: []

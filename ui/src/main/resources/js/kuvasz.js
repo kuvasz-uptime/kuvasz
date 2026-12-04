@@ -362,6 +362,39 @@ const pushHeartbeatList = (state) => {
 
 // --------- Alpine.js x-data ---------
 
+/*
+ The delete modal of a page, rendered once, and filled from the delete button that opens it (see deleteModalOpener in
+ Kotlin): one of the rows of a list page, or the one of a details page. The component of that button (the row, or the
+ header of the details page) is marked as loading while the item is being deleted, and onDeleted is called once it's
+ deleted.
+*/
+const deleteModal = (api, onDeleted) => ({
+    itemId: null,
+    question: '',
+    isDeleteDisabled: false,
+    opener: null,
+
+    fillFrom(deleteButton) {
+        this.itemId = deleteButton.dataset.deleteId;
+        this.question = deleteButton.dataset.deleteQuestion;
+        this.isDeleteDisabled = deleteButton.dataset.deleteDisabled === 'true';
+        this.opener = Alpine.$data(deleteButton);
+    },
+
+    deleteItem() {
+        const opener = this.opener;
+        return api.remove(
+            this.itemId,
+            () => opener.isRequestLoading = true,
+            () => onDeleted(),
+            () => opener.isRequestLoading = false
+        );
+    },
+});
+
+// What the delete modal of a details page does once the item is deleted: it leaves the page of the deleted item
+const redirectTo = (path) => () => window.location.href = path;
+
 // Shared list-row component for every monitor type; only the API binding and list refresh differ
 const monitorListItem = (api, refreshList) => (
     monitorId,
@@ -391,13 +424,6 @@ const monitorListItem = (api, refreshList) => (
             () => this.isRequestLoading = true,
             () => refreshList(),
             () => this.isRequestLoading = false
-        );
-    },
-    deleteMonitor() {
-        api.remove(
-            this.monitorId,
-            () => this.isRequestLoading = true,
-            () => refreshList()
         );
     }
 });
@@ -429,18 +455,11 @@ const statusPageListItem = (statusPageId, isStatusPagePublic, clonedFields, edit
             () => refreshStatusPageList(),
             () => this.isRequestLoading = false
         );
-    },
-    deleteStatusPage() {
-        statusPageApi.remove(
-            this.statusPageId,
-            () => this.isRequestLoading = true,
-            () => refreshStatusPageList()
-        );
     }
 });
 
-// Shared detail-page component for every monitor type; the API binding, status refresh and list path differ
-const monitorDetails = (api, refreshDetailStatus, listPath) => (monitorId, isMonitorEnabled) => ({
+// Shared detail-page component for every monitor type; the API binding and the status refresh differ
+const monitorDetails = (api, refreshDetailStatus) => (monitorId, isMonitorEnabled) => ({
     monitorId,
     isMonitorEnabled,
     isRequestLoading: false,
@@ -459,23 +478,14 @@ const monitorDetails = (api, refreshDetailStatus, listPath) => (monitorId, isMon
             () => this.isRequestLoading = false
         );
     },
-
-    deleteMonitor() {
-        api.remove(
-            this.monitorId,
-            () => this.isRequestLoading = true,
-            () => window.location.href = listPath,
-            () => this.isRequestLoading = false
-        );
-    }
 });
 
-const httpMonitorDetails = monitorDetails(httpMonitorApi, refreshHttpMonitorDetailStatus, '/http-monitors');
-const pushMonitorDetails = monitorDetails(pushMonitorApi, refreshPushMonitorDetailStatus, '/push-monitors');
-const icmpMonitorDetails = monitorDetails(icmpMonitorApi, refreshIcmpMonitorDetailStatus, '/icmp-monitors');
-const tcpMonitorDetails = monitorDetails(tcpMonitorApi, refreshTcpMonitorDetailStatus, '/tcp-monitors');
-const dnsMonitorDetails = monitorDetails(dnsMonitorApi, refreshDnsMonitorDetailStatus, '/dns-monitors');
-const dockerMonitorDetails = monitorDetails(dockerMonitorApi, refreshDockerMonitorDetailStatus, '/docker-monitors');
+const httpMonitorDetails = monitorDetails(httpMonitorApi, refreshHttpMonitorDetailStatus);
+const pushMonitorDetails = monitorDetails(pushMonitorApi, refreshPushMonitorDetailStatus);
+const icmpMonitorDetails = monitorDetails(icmpMonitorApi, refreshIcmpMonitorDetailStatus);
+const tcpMonitorDetails = monitorDetails(tcpMonitorApi, refreshTcpMonitorDetailStatus);
+const dnsMonitorDetails = monitorDetails(dnsMonitorApi, refreshDnsMonitorDetailStatus);
+const dockerMonitorDetails = monitorDetails(dockerMonitorApi, refreshDockerMonitorDetailStatus);
 
 const statusPageDetails = (statusPageId, isStatusPagePublic) => ({
     statusPageId,
@@ -491,15 +501,6 @@ const statusPageDetails = (statusPageId, isStatusPagePublic) => ({
             () => this.isRequestLoading = false
         );
     },
-
-    deleteStatusPage() {
-        statusPageApi.remove(
-            this.statusPageId,
-            () => this.isRequestLoading = true,
-            () => window.location.href = '/status-pages',
-            () => this.isRequestLoading = false
-        );
-    }
 });
 
 // Formats the red, green and blue channels (0-255) as a hex color, or as rgba() when it's translucent
@@ -3237,14 +3238,6 @@ const maintenanceWindowListItem = (maintenanceWindowId, isMaintenanceWindowEnabl
             () => refreshMaintenanceWindowList(),
             () => this.isRequestLoading = false
         );
-    },
-    deleteMaintenanceWindow() {
-        maintenanceWindowApi.remove(
-            this.maintenanceWindowId,
-            () => this.isRequestLoading = true,
-            () => refreshMaintenanceWindowList(),
-            () => this.isRequestLoading = false
-        );
     }
 });
 
@@ -3265,14 +3258,6 @@ const maintenanceWindowDetails = (maintenanceWindowId, isMaintenanceWindowEnable
             () => this.isRequestLoading = false
         );
     },
-    deleteMaintenanceWindow() {
-        maintenanceWindowApi.remove(
-            this.maintenanceWindowId,
-            () => this.isRequestLoading = true,
-            () => window.location.href = '/maintenance-windows',
-            () => this.isRequestLoading = false
-        );
-    }
 });
 
 // The defaults of Vanilla Calendar Pro, which mean no limit for the days that can be picked
@@ -3827,6 +3812,8 @@ if (typeof module !== 'undefined' && module.exports) {
         listQuery,
         pushHeartbeatList,
         LIST_QUERY_CHANGE_EVENT,
+        deleteModal,
+        redirectTo,
         monitorListItem,
         statusPageListItem,
         maintenanceWindowListItem,

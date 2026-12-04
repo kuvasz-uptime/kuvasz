@@ -99,6 +99,9 @@ private fun HtmlBlockTag.monitorsHeader(
             }
         }
         upsertModal(createModalId)
+        if (!isReadOnlyMode) {
+            listDeleteModal(api = typeUiConfig.api, refreshList = typeUiConfig.refreshList)
+        }
     }
 }
 
@@ -127,7 +130,6 @@ private fun HtmlBlockTag.monitorDetailsHeader(
     heading: FlowContent.() -> Unit,
     upsertModal: FlowContent.(modalId: String) -> Unit,
 ) {
-    val deleteModalId = "delete-monitor-modal-${monitor.id}"
     val updateModalId = "update-monitor-modal-${monitor.id}"
     val isReadOnlyMode = globals.editabilityState.areMonitorsReadOnly(typeUiConfig.type)
 
@@ -162,12 +164,11 @@ private fun HtmlBlockTag.monitorDetailsHeader(
                             testId("configure-button")
                         }
                         compactIconButton(Icon.TRASH, classes = setOf(TEXT_RED)) {
+                            testId("delete-button")
                             xBindDisabled("isRequestLoading")
-                            modalOpener(deleteModalId)
+                            monitorDeleteModalOpener(monitor, globals.editabilityState)
                         }
-                        val isDeleteDisabled = monitor.statusPages.isNotEmpty() &&
-                            globals.editabilityState.areStatusPagesReadOnly()
-                        deleteMonitorModal(deleteModalId, monitor.nameWithUniqueName, isDeleteDisabled)
+                        detailsDeleteModal(api = typeUiConfig.api, listPath = typeUiConfig.listPath)
                     } else {
                         buttonWithIcon(Icon.SETTINGS, Messages.configuration()) {
                             modalOpener(updateModalId)

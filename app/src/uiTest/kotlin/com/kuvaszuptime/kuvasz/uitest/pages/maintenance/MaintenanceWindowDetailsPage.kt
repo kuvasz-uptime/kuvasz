@@ -1,5 +1,6 @@
 package com.kuvaszuptime.kuvasz.uitest.pages.maintenance
 
+import com.kuvaszuptime.kuvasz.uitest.pages.common.DeleteModalView
 import com.kuvaszuptime.kuvasz.uitest.pages.common.byRole
 import com.microsoft.playwright.Locator
 import com.microsoft.playwright.Page
@@ -38,5 +39,10 @@ class MaintenanceWindowDetailsPage(private val page: Page) {
     fun openConfigureModal(): MaintenanceWindowFormModal {
         configureButton.click()
         return MaintenanceWindowFormModal(page)
+    }
+
+    fun openDeleteModal(): DeleteModalView {
+        page.getByTestId("delete-button").click()
+        return DeleteModalView(page)
     }
 }

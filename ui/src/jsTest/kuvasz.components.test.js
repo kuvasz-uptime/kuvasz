@@ -21,6 +21,8 @@ const {
     listQuery,
     pushHeartbeatList,
     LIST_QUERY_CHANGE_EVENT,
+    deleteModal,
+    redirectTo,
     monitorListItem,
     statusPageListItem,
     maintenanceWindowListItem,
@@ -3715,6 +3717,98 @@ test('monitorListItem dispatches the events the shared upsert modal of the list 
         ['edit-monitor', {id: 7, title: 'Update Source', nameLocked: true}],
         ['clone-monitor', {id: 7, name: 'Source (clone)'}],
     ]);
+});
+
+// --------- The delete modal of the pages ---------
+
+// A delete button, as deleteModalOpener renders it, and its component (a list row, or the header of a details page),
+// as Alpine.$data returns it
+const deleteButton = (dataset) => ({dataset, opener: {isRequestLoading: false}});
+
+const stubAlpineData = (t) => {
+    const originalAlpine = globalThis.Alpine;
+    globalThis.Alpine = {$data: (element) => element.opener};
+    t.after(() => globalThis.Alpine = originalAlpine);
+};
+
+test('deleteModal is filled from the delete button that opens it', (t) => {
+    stubAlpineData(t);
+    const modal = deleteModal({}, () => {});
+
+    modal.fillFrom(deleteButton({deleteId: '3', deleteQuestion: 'Cannot be deleted', deleteDisabled: 'true'}));
+    assert.equal(modal.itemId, '3');
+    assert.equal(modal.question, 'Cannot be deleted');
+    assert.equal(modal.isDeleteDisabled, true);
+
+    // Opened by another row, it shows only what that row has
+    modal.fillFrom(deleteButton({deleteId: '4', deleteQuestion: 'Delete it?'}));
+    assert.equal(modal.itemId, '4');
+    assert.equal(modal.question, 'Delete it?');
+    assert.equal(modal.isDeleteDisabled, false);
+});
+
+test('deleteModal deletes the item of the row that opened it, keeping the row loading until the list refreshes', async (t) => {
+    stubAlpineData(t);
+    const removed = [];
+    let refreshes = 0;
+    const api = {
+        remove: async (id, beforeRequest, onSuccess) => {
+            beforeRequest();
+            removed.push(id);
+            onSuccess();
+        },
+    };
+    const button = deleteButton({deleteId: '4', deleteQuestion: 'Delete it?'});
+    const modal = deleteModal(api, () => refreshes++);
+    modal.fillFrom(button);
+
+    await modal.deleteItem();
+
+    assert.deepEqual(removed, ['4']);
+    assert.equal(refreshes, 1);
+    assert.equal(button.opener.isRequestLoading, true);
+});
+
+test('deleteModal lets the row be used again when the delete fails', async (t) => {
+    stubAlpineData(t);
+    let refreshes = 0;
+    const api = {
+        remove: async (id, beforeRequest, onSuccess, onError) => {
+            beforeRequest();
+            onError();
+        },
+    };
+    const button = deleteButton({deleteId: '4', deleteQuestion: 'Delete it?'});
+    const modal = deleteModal(api, () => refreshes++);
+    modal.fillFrom(button);
+
+    await modal.deleteItem();
+
+    assert.equal(refreshes, 0);
+    assert.equal(button.opener.isRequestLoading, false);
+});
+
+test('deleteModal of a details page leaves the page of the deleted item', async (t) => {
+    stubAlpineData(t);
+    const browser = stubBrowser(t);
+    const removed = [];
+    const api = {
+        remove: async (id, beforeRequest, onSuccess) => {
+            beforeRequest();
+            removed.push(id);
+            onSuccess();
+        },
+    };
+    const button = deleteButton({deleteId: '7', deleteQuestion: 'Delete it?'});
+    const modal = deleteModal(api, redirectTo('/status-pages'));
+    modal.fillFrom(button);
+
+    await modal.deleteItem();
+
+    assert.deepEqual(removed, ['7']);
+    assert.equal(browser.location.href, '/status-pages');
+    // The page is left, so the header stays disabled until then
+    assert.equal(button.opener.isRequestLoading, true);
 });
 
 // --------- DOM helpers run after the HTMX swaps ---------

@@ -181,7 +181,6 @@ private fun TR.monitorListRowActions(
     editabilityState: AppGlobals.EditabilityState,
 ) {
     val isReadOnlyMode = editabilityState.areMonitorsReadOnly(typeUiConfig.type)
-    val deleteModalId = "delete-monitor-modal-${monitor.id}"
     td {
         classes(TEXT_END)
         div {
@@ -206,17 +205,9 @@ private fun TR.monitorListRowActions(
                 compactIconButton(Icon.TRASH, classes = setOf(TEXT_RED)) {
                     testId(typeUiConfig.testId("delete-button"))
                     xBindDisabled("isRequestLoading")
-                    modalOpener(deleteModalId)
+                    monitorDeleteModalOpener(monitor, editabilityState)
                 }
             }
-        }
-        if (!isReadOnlyMode) {
-            val isDeleteDisabled = monitor.statusPages.isNotEmpty() && editabilityState.areStatusPagesReadOnly()
-            deleteMonitorModal(
-                modalId = deleteModalId,
-                monitorName = monitor.nameWithUniqueName,
-                isDeleteDisabled = isDeleteDisabled,
-            )
         }
     }
 }

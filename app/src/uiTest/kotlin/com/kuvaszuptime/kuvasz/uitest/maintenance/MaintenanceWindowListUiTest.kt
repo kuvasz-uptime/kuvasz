@@ -48,6 +48,29 @@ class MaintenanceWindowListUiTest(private val httpMonitorRepository: HttpMonitor
             assertThat(row.getByTestId("maintenance-window-delete-button")).isVisible()
         }
 
+        "the rows share a single delete modal outside of the table, filled by the row that opens it" {
+            createMaintenanceWindow(dslContext, name = "Kept Window")
+            createMaintenanceWindow(dslContext, name = "Doomed Window")
+
+            val page = newPage()
+            val list = MaintenanceWindowListPage(page)
+            list.navigate()
+            assertThat(list.rows).hasCount(2)
+
+            val keptModal = list.openDeleteModal("Kept Window")
+            assertThat(keptModal.allOnPage).hasCount(1)
+            assertThat(keptModal.insideTables).hasCount(0)
+            assertThat(keptModal.question).hasText(Messages.maintenanceWindowDeleteQuestion("Kept Window"))
+            keptModal.dismiss()
+
+            val doomedModal = list.openDeleteModal("Doomed Window")
+            assertThat(doomedModal.question).hasText(Messages.maintenanceWindowDeleteQuestion("Doomed Window"))
+            doomedModal.confirm()
+
+            assertThat(list.rowByName("Doomed Window")).hasCount(0)
+            assertThat(list.rowByName("Kept Window")).isVisible()
+        }
+
         "a global window shows the all-monitors badge in the monitors column" {
             createMaintenanceWindow(dslContext, name = "Global Window", global = true)
 
