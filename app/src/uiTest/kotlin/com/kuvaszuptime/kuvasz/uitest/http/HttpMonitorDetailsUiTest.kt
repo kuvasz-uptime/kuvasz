@@ -11,9 +11,11 @@ import com.kuvaszuptime.kuvasz.repositories.HttpMonitorRepository
 import com.kuvaszuptime.kuvasz.uitest.PlaywrightSupport
 import com.kuvaszuptime.kuvasz.uitest.UiTestSpec
 import com.kuvaszuptime.kuvasz.uitest.pages.http.HttpMonitorDetailsPage
+import com.kuvaszuptime.kuvasz.uitest.pages.http.HttpMonitorListPage
 import com.kuvaszuptime.kuvasz.util.getCurrentTimestamp
 import com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat
 import io.micronaut.test.extensions.kotest5.annotation.MicronautTest
+import java.util.regex.Pattern
 
 @MicronautTest(environments = [PlaywrightSupport.UI_TEST_ENV])
 class HttpMonitorDetailsUiTest(private val httpMonitorRepository: HttpMonitorRepository) : UiTestSpec() {
@@ -74,6 +76,24 @@ class HttpMonitorDetailsUiTest(private val httpMonitorRepository: HttpMonitorRep
 
             details.toggleButton.click()
             assertThat(details.pauseControl).isVisible()
+        }
+
+        "the monitor can be deleted from its detail page, which leads back to the list" {
+            createHttpMonitor(httpMonitorRepository, monitorName = "Kept Monitor")
+            val monitor = createHttpMonitor(httpMonitorRepository, monitorName = "Doomed Monitor")
+
+            val page = newPage()
+            val details = HttpMonitorDetailsPage(page)
+            details.navigate(monitor.id)
+
+            val deleteModal = details.openDeleteModal()
+            assertThat(deleteModal.question).hasText(Messages.monitorDeleteQuestion(monitor.name))
+            deleteModal.confirm()
+
+            assertThat(page).hasURL(Pattern.compile(".*/http-monitors(\\?.*)?$"))
+            val list = HttpMonitorListPage(page)
+            assertThat(list.rowByName("Kept Monitor")).isVisible()
+            assertThat(list.rowByName("Doomed Monitor")).hasCount(0)
         }
 
         "the heading flags a proxy that is not configured anymore" {

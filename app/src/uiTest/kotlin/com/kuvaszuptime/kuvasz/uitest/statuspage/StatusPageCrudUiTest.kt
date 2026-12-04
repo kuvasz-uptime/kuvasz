@@ -17,6 +17,7 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldEndWith
 import io.micronaut.test.extensions.kotest5.annotation.MicronautTest
 import java.util.Locale
+import java.util.regex.Pattern
 
 @MicronautTest(environments = [PlaywrightSupport.UI_TEST_ENV])
 class StatusPageCrudUiTest(private val httpMonitorRepository: HttpMonitorRepository) : UiTestSpec() {
@@ -44,6 +45,24 @@ class StatusPageCrudUiTest(private val httpMonitorRepository: HttpMonitorReposit
             assertThat(modal.saveButton).isVisible()
             modal.setTitle(updatedTitle).save()
             assertThat(details.heading(updatedTitle)).isVisible()
+        }
+
+        "a status page can be deleted from its detail page, which leads back to the list" {
+            createStatusPage(dslContext, title = "Kept page", slug = "kept-page")
+            val statusPage = createStatusPage(dslContext, title = "Doomed page", slug = "doomed-page")
+
+            val page = newPage()
+            val details = StatusPageDetailsPage(page)
+            details.navigate(statusPage.id)
+
+            val deleteModal = details.openDeleteModal()
+            assertThat(deleteModal.question).hasText(Messages.statusPageDeleteQuestion("Doomed page"))
+            deleteModal.confirm()
+
+            assertThat(page).hasURL(Pattern.compile(".*/status-pages(\\?.*)?$"))
+            val list = StatusPageListPage(page)
+            assertThat(list.rowByTitle("Kept page")).isVisible()
+            assertThat(list.rowByTitle("Doomed page")).hasCount(0)
         }
 
         "a status page can be edited from its list row, and saving it leads back to the list" {

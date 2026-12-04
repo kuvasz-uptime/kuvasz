@@ -63,6 +63,29 @@ class HttpMonitorListUiTest(private val httpMonitorRepository: HttpMonitorReposi
             }
         }
 
+        "the rows share a single delete modal outside of the table, filled by the row that opens it" {
+            createHttpMonitor(httpMonitorRepository, monitorName = "Kept Monitor")
+            createHttpMonitor(httpMonitorRepository, monitorName = "Doomed Monitor")
+
+            val page = newPage()
+            val list = HttpMonitorListPage(page)
+            list.navigate()
+            assertThat(list.rows).hasCount(2)
+
+            val keptModal = list.openDeleteModal("Kept Monitor")
+            assertThat(keptModal.allOnPage).hasCount(1)
+            assertThat(keptModal.insideTables).hasCount(0)
+            assertThat(keptModal.question).hasText(Messages.monitorDeleteQuestion("Kept Monitor"))
+            keptModal.dismiss()
+
+            val doomedModal = list.openDeleteModal("Doomed Monitor")
+            assertThat(doomedModal.question).hasText(Messages.monitorDeleteQuestion("Doomed Monitor"))
+            doomedModal.confirm()
+
+            assertThat(list.rowByName("Doomed Monitor")).hasCount(0)
+            assertThat(list.rowByName("Kept Monitor")).isVisible()
+        }
+
         "each row exposes configure, clone, pause and delete action buttons" {
             createHttpMonitor(httpMonitorRepository, monitorName = "Actions Monitor")
 

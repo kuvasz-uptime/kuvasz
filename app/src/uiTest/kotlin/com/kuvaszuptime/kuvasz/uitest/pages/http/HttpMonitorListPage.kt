@@ -1,5 +1,6 @@
 package com.kuvaszuptime.kuvasz.uitest.pages.http
 
+import com.kuvaszuptime.kuvasz.uitest.pages.common.DeleteModalView
 import com.kuvaszuptime.kuvasz.uitest.pages.common.PagedListView
 import com.microsoft.playwright.Locator
 import com.microsoft.playwright.Page
@@ -74,8 +75,12 @@ class HttpMonitorListPage(private val page: Page) {
         rowByName(name).getByTestId("http-monitor-toggle-button").click()
     }
 
-    fun deleteMonitor(name: String) {
+    fun openDeleteModal(name: String): DeleteModalView {
         rowByName(name).getByTestId("http-monitor-delete-button").click()
-        page.locator(".modal.show").getByTestId("delete-confirm-button").click()
+        return DeleteModalView(page)
+    }
+
+    fun deleteMonitor(name: String) {
+        openDeleteModal(name).confirm()
     }
 }

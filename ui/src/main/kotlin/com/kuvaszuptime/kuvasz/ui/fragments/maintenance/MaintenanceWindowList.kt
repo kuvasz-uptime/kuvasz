@@ -187,7 +187,6 @@ private fun TBODY.maintenanceWindowListItem(isReadOnlyMode: Boolean, window: Mai
         // Actions
         td {
             classes(TEXT_END)
-            val deleteModalId = "delete-maintenance-window-modal-${window.id}"
             div {
                 classes(FLEX_NOWRAP, BTN_GROUP, BTN_GROUP_SM)
                 compactIconButton(Icon.SETTINGS) {
@@ -216,15 +215,9 @@ private fun TBODY.maintenanceWindowListItem(isReadOnlyMode: Boolean, window: Mai
                     compactIconButton(Icon.TRASH, classes = setOf(TEXT_RED)) {
                         testId("maintenance-window-delete-button")
                         xBindDisabled("isRequestLoading")
-                        modalOpener(deleteModalId)
+                        deleteModalOpener(window.id, Messages.maintenanceWindowDeleteQuestion(window.name))
                     }
                 }
-            }
-            if (!isReadOnlyMode) {
-                deleteMaintenanceWindowModal(
-                    modalId = deleteModalId,
-                    maintenanceWindowName = window.name,
-                )
             }
         }
     }

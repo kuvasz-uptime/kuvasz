@@ -54,6 +54,29 @@ class StatusPageListUiTest(
             assertThat(page.getByTestId("empty-state")).containsText(Messages.noMatchingStatusPages())
         }
 
+        "the rows share a single delete modal outside of the table, filled by the row that opens it" {
+            createStatusPage(dslContext, title = "Kept page")
+            createStatusPage(dslContext, title = "Doomed page")
+
+            val page = newPage()
+            val list = StatusPageListPage(page)
+            list.navigate()
+            assertThat(list.rows).hasCount(2)
+
+            val keptModal = list.openDeleteModal("Kept page")
+            assertThat(keptModal.allOnPage).hasCount(1)
+            assertThat(keptModal.insideTables).hasCount(0)
+            assertThat(keptModal.question).hasText(Messages.statusPageDeleteQuestion("Kept page"))
+            keptModal.dismiss()
+
+            val doomedModal = list.openDeleteModal("Doomed page")
+            assertThat(doomedModal.question).hasText(Messages.statusPageDeleteQuestion("Doomed page"))
+            doomedModal.confirm()
+
+            assertThat(list.rowByTitle("Doomed page")).hasCount(0)
+            assertThat(list.rowByTitle("Kept page")).isVisible()
+        }
+
         "the default status page stays on top of the first page, whatever the order is" {
             createStatusPage(dslContext, title = "Alpha", slug = "zulu")
             createStatusPage(dslContext, title = "Bravo", slug = "yankee")

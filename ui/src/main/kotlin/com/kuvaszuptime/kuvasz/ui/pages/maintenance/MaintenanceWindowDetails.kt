@@ -29,7 +29,6 @@ internal fun HtmlBlockTag.maintenanceWindowDetailsHeader(
     maintenanceWindow: MaintenanceWindowDetailsDto,
     globals: AppGlobals,
 ) {
-    val deleteModalId = "delete-maintenance-window-modal-${maintenanceWindow.id}"
     val updateModalId = "update-maintenance-window-modal-${maintenanceWindow.id}"
     val isReadOnlyMode = globals.editabilityState.areMaintenanceWindowsReadOnly()
 
@@ -63,13 +62,14 @@ internal fun HtmlBlockTag.maintenanceWindowDetailsHeader(
                             testId("configure-button")
                         }
                         compactIconButton(Icon.TRASH, classes = setOf(TEXT_RED)) {
+                            testId("delete-button")
                             xBindDisabled("isRequestLoading")
-                            modalOpener(deleteModalId)
+                            deleteModalOpener(
+                                maintenanceWindow.id,
+                                Messages.maintenanceWindowDeleteQuestion(maintenanceWindow.name),
+                            )
                         }
-                        deleteMaintenanceWindowModal(
-                            modalId = deleteModalId,
-                            maintenanceWindowName = maintenanceWindow.name,
-                        )
+                        detailsDeleteModal(api = "maintenanceWindowApi", listPath = "/maintenance-windows")
                     } else {
                         buttonWithIcon(Icon.SETTINGS, Messages.configuration()) {
                             modalOpener(updateModalId)

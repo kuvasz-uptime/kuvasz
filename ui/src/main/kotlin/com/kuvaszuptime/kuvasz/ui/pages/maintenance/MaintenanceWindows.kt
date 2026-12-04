@@ -79,5 +79,8 @@ internal fun HtmlBlockTag.maintenanceWindowsHeader(globals: AppGlobals) {
             }
         }
         maintenanceWindowCreateUpdateModal(modalId = createModalId, maintenanceWindow = null, globals)
+        if (!globals.editabilityState.areMaintenanceWindowsReadOnly()) {
+            listDeleteModal(api = "maintenanceWindowApi", refreshList = "refreshMaintenanceWindowList")
+        }
     }
 }

@@ -1,5 +1,6 @@
 package com.kuvaszuptime.kuvasz.uitest.pages.statuspage
 
+import com.kuvaszuptime.kuvasz.uitest.pages.common.DeleteModalView
 import com.kuvaszuptime.kuvasz.uitest.pages.common.PagedListView
 import com.microsoft.playwright.Locator
 import com.microsoft.playwright.Page
@@ -57,6 +58,11 @@ class StatusPageListPage(private val page: Page) {
 
     fun toggleVisibility(title: String) {
         rowByTitle(title).getByTestId("status-page-toggle-visibility-button").click()
+    }
+
+    fun openDeleteModal(title: String): DeleteModalView {
+        rowByTitle(title).getByTestId("status-page-delete-button").click()
+        return DeleteModalView(page)
     }
 
     fun categoriesCell(title: String): Locator = rowByTitle(title).getByTestId("status-page-categories")
