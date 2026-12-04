@@ -13,7 +13,7 @@ fun renderTcpMonitorDetailsHeading(monitor: TcpMonitorDetailsDto, configuredProx
 internal fun FlowContent.tcpMonitorDetailsHeading(monitor: TcpMonitorDetailsDto, configuredProxies: List<String>) =
     monitorDetailsHeading(MonitorTypeUiConfig.TCP, monitor) {
         monitorTargetBadge(
-            text = "${monitor.host.abbreviate(MONITOR_TARGET_MAX_LENGTH)}:${monitor.port}",
+            text = "${(monitor.resolvedHost ?: monitor.host).abbreviate(MONITOR_TARGET_MAX_LENGTH)}:${monitor.port}",
             icon = Icon.VIEWFINDER,
         )
         monitor.proxy?.let { proxy -> listItemProxyBadge(proxy, configuredProxies) }

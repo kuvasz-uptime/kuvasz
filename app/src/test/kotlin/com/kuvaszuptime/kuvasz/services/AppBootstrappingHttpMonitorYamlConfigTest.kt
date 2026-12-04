@@ -13,6 +13,8 @@ import com.kuvaszuptime.kuvasz.models.handlers.IntegrationID
 import com.kuvaszuptime.kuvasz.models.handlers.IntegrationType
 import com.kuvaszuptime.kuvasz.models.monitor.http.expectedHeadersAsMap
 import com.kuvaszuptime.kuvasz.models.monitor.http.requestHeadersAsMap
+import com.kuvaszuptime.kuvasz.models.monitor.http.resolvedRequestHeaders
+import com.kuvaszuptime.kuvasz.models.monitor.http.resolvedUrl
 import com.kuvaszuptime.kuvasz.models.monitor.metaValuesAsMap
 import com.kuvaszuptime.kuvasz.repositories.HttpMonitorRepository
 import com.kuvaszuptime.kuvasz.resetDatabase
@@ -416,5 +418,32 @@ class AppBootstrappingHttpMonitorYamlConfigTest : StringSpec({
         }
 
         ex.message shouldContain "Non-existing proxy found: corporate-egress."
+    }
+
+    "11. step: the app is started with monitors whose URLs are templates over their meta values, shared by an anchor" {
+        appContext = testAppContext("yaml-monitors-templated")
+        val monitorsInDb = getMonitorRepository().fetchAll()
+
+        monitorsInDb.map { it.name } shouldContainExactlyInAnyOrder listOf("templated-prod", "templated-staging")
+        monitorsInDb.forOne { prod ->
+            prod.name shouldBe "templated-prod"
+            prod.url shouldBe "https://{{ metaValues.host }}/health"
+            prod.resolvedUrl() shouldBe "https://prod.example.com/health"
+            prod.resolvedRequestHeaders() shouldContainExactly mapOf("X-Environment" to "production")
+        }
+        monitorsInDb.forOne { staging ->
+            staging.name shouldBe "templated-staging"
+            staging.resolvedUrl() shouldBe "https://staging.example.com/health"
+            staging.resolvedRequestHeaders() shouldContainExactly mapOf("X-Environment" to "production")
+        }
+    }
+
+    "12. step: the app is restarted with a URL template that references a missing meta value" {
+        val ex = shouldThrow<BeanInstantiationException> {
+            testAppContext("yaml-monitors-invalid-template")
+        }
+
+        ex.message shouldContain "The url of the monitor [broken-template] is invalid: it references `host`"
+        ex.message shouldNotContain "s3cr3t"
     }
 })

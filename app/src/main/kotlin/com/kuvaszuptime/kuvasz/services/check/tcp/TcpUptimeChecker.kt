@@ -5,7 +5,10 @@ import com.kuvaszuptime.kuvasz.i18n.Messages
 import com.kuvaszuptime.kuvasz.jooq.tables.records.TcpMonitorRecord
 import com.kuvaszuptime.kuvasz.models.events.TcpMonitorDownEvent
 import com.kuvaszuptime.kuvasz.models.events.TcpMonitorUpEvent
+import com.kuvaszuptime.kuvasz.models.monitor.InvalidMonitorTargetException
+import com.kuvaszuptime.kuvasz.models.monitor.displayTarget
 import com.kuvaszuptime.kuvasz.models.monitor.effectiveName
+import com.kuvaszuptime.kuvasz.models.monitor.tcp.resolvedHost
 import com.kuvaszuptime.kuvasz.repositories.PendingFailureRepository
 import com.kuvaszuptime.kuvasz.repositories.TcpMetricsLogRepository
 import com.kuvaszuptime.kuvasz.repositories.TcpMonitorRepository
@@ -31,7 +34,9 @@ class TcpUptimeChecker(
         monitor: TcpMonitorRecord,
         doAfter: ((monitor: TcpMonitorRecord) -> Unit)? = null,
     ) {
-        logger.debug("Starting TCP check for monitor [${monitor.name}] on ${monitor.host}:${monitor.port}")
+        logger.debug(
+            "Starting TCP check for monitor [${monitor.name}] on ${monitor.displayTarget(monitor.host)}:${monitor.port}"
+        )
 
         val checkResult = connect(monitor)
 
@@ -57,10 +62,15 @@ class TcpUptimeChecker(
         val proxyName = monitor.proxy
         val proxy = proxyName?.let { proxyRegistry[it] }
 
-        return if (proxyName != null && proxy == null) {
-            TcpCheckResult(isConnected = false, latencyMs = null, error = Messages.proxyNotConfigured(proxyName))
-        } else {
-            connectExecutor.execute(monitor.host, monitor.port, monitor.timeoutMs, proxy)
+        return try {
+            val host = monitor.resolvedHost()
+            if (proxyName != null && proxy == null) {
+                TcpCheckResult(isConnected = false, latencyMs = null, error = Messages.proxyNotConfigured(proxyName))
+            } else {
+                connectExecutor.execute(host, monitor.port, monitor.timeoutMs, proxy)
+            }
+        } catch (ex: InvalidMonitorTargetException) {
+            TcpCheckResult(isConnected = false, latencyMs = null, error = ex.message)
         }
     }
 

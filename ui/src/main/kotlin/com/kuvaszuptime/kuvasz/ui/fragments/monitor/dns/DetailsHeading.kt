@@ -12,6 +12,9 @@ fun renderDnsMonitorDetailsHeading(monitor: DnsMonitorDetailsDto): String =
 
 internal fun FlowContent.dnsMonitorDetailsHeading(monitor: DnsMonitorDetailsDto) =
     monitorDetailsHeading(MonitorTypeUiConfig.DNS, monitor) {
-        monitorTargetBadge(monitor.host.abbreviate(MONITOR_TARGET_MAX_LENGTH), Icon.VIEWFINDER)
+        monitorTargetBadge(
+            (monitor.resolvedHost ?: monitor.host).abbreviate(MONITOR_TARGET_MAX_LENGTH),
+            Icon.VIEWFINDER,
+        )
         monitorTargetBadge(monitor.transport.literal, Icon.NETWORK)
     }

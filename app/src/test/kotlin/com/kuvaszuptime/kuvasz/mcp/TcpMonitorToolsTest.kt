@@ -90,6 +90,7 @@ class TcpMonitorToolsTest(
                     tcpMonitorRepository,
                     displayName = "Details label",
                     metaValues = mapOf("env" to "mcp"),
+                    host = "{{ metaValues.env }}.example.com",
                     proxy = "corporate-egress",
                 )
                 val response = callToolWithMcpClient(GET_TCP_MONITOR_DETAILS, mapOf("monitorId" to monitor.id))
@@ -102,6 +103,7 @@ class TcpMonitorToolsTest(
                     details.name shouldBe monitor.name
                     details.displayName shouldBe "Details label"
                     details.metaValues shouldBe mapOf("env" to "mcp")
+                    details.resolvedHost shouldBe "mcp.example.com"
                     details.ignoreConnectivityCheck shouldBe monitor.ignoreConnectivityCheck
                     details.port shouldBe monitor.port
                     details.proxy shouldBe "corporate-egress"
@@ -192,6 +194,23 @@ class TcpMonitorToolsTest(
 
                         response.contentAs<TcpMonitorSchema>() shouldBe this
                     }
+                }
+            }
+
+            `when`("create-tcp-monitor is called with a host template that references a missing meta value") {
+                val response = callTool(
+                    CREATE_TCP_MONITOR,
+                    mapOf(
+                        "name" to "mcp-created-tcp-monitor-with-broken-template",
+                        "port" to 5432,
+                        "host" to "{{ metaValues.missing }}",
+                        "uptimeCheckInterval" to 60,
+                    )
+                )
+
+                then("it should return an invalid-params protocol error and not create the monitor") {
+                    response.shouldHaveError(McpSchema.ErrorCodes.INVALID_PARAMS, "it references `missing`")
+                    tcpMonitorRepository.findByName("mcp-created-tcp-monitor-with-broken-template").shouldBeNull()
                 }
             }
 

@@ -16,6 +16,7 @@ import com.kuvaszuptime.kuvasz.mocks.createHttpMonitor
 import com.kuvaszuptime.kuvasz.mocks.createMaintenanceWindow
 import com.kuvaszuptime.kuvasz.mocks.createStatusPage
 import com.kuvaszuptime.kuvasz.models.MonitorType
+import com.kuvaszuptime.kuvasz.models.dto.MonitorValidationMessages
 import com.kuvaszuptime.kuvasz.models.dto.ValidationMessages
 import com.kuvaszuptime.kuvasz.models.dto.monitor.MonitorDefaults
 import com.kuvaszuptime.kuvasz.models.dto.monitor.http.HttpMonitorSortField
@@ -144,6 +145,7 @@ class HttpMonitorToolsTest(
                     httpMonitorRepository,
                     displayName = "Details label",
                     metaValues = mapOf("env" to "mcp"),
+                    url = "https://{{ metaValues.env }}.example.com",
                     integrations = listOf(IntegrationID(IntegrationType.SLACK, "test_implicitly_enabled")),
                     crossOriginHeaderPropagation = true,
                     proxy = "corporate-egress",
@@ -158,6 +160,8 @@ class HttpMonitorToolsTest(
                     details.name shouldBe monitor.name
                     details.displayName shouldBe "Details label"
                     details.metaValues shouldBe mapOf("env" to "mcp")
+                    details.url shouldBe "https://{{ metaValues.env }}.example.com"
+                    details.resolvedUrl shouldBe "https://mcp.example.com"
                     details.ignoreConnectivityCheck shouldBe monitor.ignoreConnectivityCheck
                     details.integrations shouldHaveSingleElement "slack:test_implicitly_enabled"
                     details.crossOriginHeaderPropagation shouldBe true
@@ -247,6 +251,56 @@ class HttpMonitorToolsTest(
 
                         response.contentAs<HttpMonitorSchema>() shouldBe this
                     }
+                }
+            }
+
+            `when`("create-http-monitor is called with a URL template over the meta values") {
+                val response = callToolWithMcpClient(
+                    CREATE_HTTP_MONITOR,
+                    mapOf(
+                        "name" to "mcp-created-monitor-with-templated-url",
+                        "url" to "https://{{ metaValues.host }}/health",
+                        "uptimeCheckInterval" to 60,
+                        "metaValues" to mapOf("host" to "example.com"),
+                    )
+                )
+
+                then("the monitor should be created with the template kept as it is") {
+                    response.isError shouldBe false
+                    response.structuredContentAs<HttpMonitorSchema>().shouldNotBeNull()
+                        .url shouldBe "https://{{ metaValues.host }}/health"
+                }
+            }
+
+            `when`("create-http-monitor is called with a URL template that references a missing meta value") {
+                val response = callTool(
+                    CREATE_HTTP_MONITOR,
+                    mapOf(
+                        "name" to "mcp-created-monitor-with-broken-template",
+                        "url" to "https://{{ metaValues.host }}/health",
+                        "uptimeCheckInterval" to 60,
+                    )
+                )
+
+                then("it should return an invalid-params protocol error and not create the monitor") {
+                    response.shouldHaveError(McpSchema.ErrorCodes.INVALID_PARAMS, "it references `host`")
+                    httpMonitorRepository.findByName("mcp-created-monitor-with-broken-template").shouldBeNull()
+                }
+            }
+
+            `when`("create-http-monitor is called with a URL that is neither a valid URL nor a template") {
+                val response = callTool(
+                    CREATE_HTTP_MONITOR,
+                    mapOf(
+                        "name" to "mcp-created-monitor-with-invalid-url",
+                        "url" to "not-a-url",
+                        "uptimeCheckInterval" to 60,
+                    )
+                )
+
+                then("it should return an invalid-params protocol error and not create the monitor") {
+                    response.shouldHaveError(McpSchema.ErrorCodes.INVALID_PARAMS, MonitorValidationMessages.URL_PATTERN)
+                    httpMonitorRepository.findByName("mcp-created-monitor-with-invalid-url").shouldBeNull()
                 }
             }
 

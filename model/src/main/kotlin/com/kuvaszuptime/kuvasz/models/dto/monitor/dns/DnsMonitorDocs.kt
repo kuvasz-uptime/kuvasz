@@ -1,7 +1,8 @@
 package com.kuvaszuptime.kuvasz.models.dto.monitor.dns
 
 object DnsMonitorDocs {
-    const val HOST = "The name to query (e.g. example.com)"
+    const val HOST = "The name to query (e.g. example.com), it can use the meta values of the monitor, " +
+        "e.g. `{{ metaValues.host }}`"
     const val RESOLVER_HOST =
         "Optional custom nameserver host to query. If not set, the system resolver is used."
     const val RESOLVER_PORT = "The port of the custom nameserver (1-65535, defaults to 53)"

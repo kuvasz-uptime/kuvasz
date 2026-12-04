@@ -3,6 +3,8 @@ package com.kuvaszuptime.kuvasz.services.check.http
 import com.kuvaszuptime.kuvasz.jooq.tables.records.HttpMonitorRecord
 import com.kuvaszuptime.kuvasz.models.dto.monitor.HttpMonitorDetailsDto
 import com.kuvaszuptime.kuvasz.models.monitor.http.HttpMonitorCreator
+import com.kuvaszuptime.kuvasz.models.monitor.http.resolvedRequestHeaders
+import com.kuvaszuptime.kuvasz.models.monitor.http.resolvedUrl
 import com.kuvaszuptime.kuvasz.repositories.HttpLatencyLogRepository
 import com.kuvaszuptime.kuvasz.repositories.HttpMonitorRepository
 import com.kuvaszuptime.kuvasz.services.monitor.MetricsHistoryMonitorTypeSupport
@@ -23,6 +25,8 @@ class HttpMonitorTypeSupport(
      * report the dangling reference instead of silently connecting directly.
      */
     override fun beforeUpsert(previous: HttpMonitorRecord?, toUpsert: HttpMonitorRecord) {
+        toUpsert.resolvedUrl()
+        toUpsert.resolvedRequestHeaders()
         val proxy = toUpsert.proxy.nullIfBlank()
         if (proxy != null && proxy != previous?.proxy) {
             proxyRegistry.requireConfiguredProxy(proxy)

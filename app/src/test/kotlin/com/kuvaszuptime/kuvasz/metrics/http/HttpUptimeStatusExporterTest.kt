@@ -10,6 +10,7 @@ import io.kotest.inspectors.forOne
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import io.micronaut.http.HttpStatus
+import tools.jackson.databind.node.JsonNodeFactory
 
 class HttpUptimeStatusExporterTest : HttpExporterTest("enabled-metrics-uptime-status") {
 
@@ -241,6 +242,65 @@ class HttpUptimeStatusExporterTest : HttpExporterTest("enabled-metrics-uptime-st
                         newlyEnabledMonitor shouldHaveNameTag disabledMonitorWithStatus.name
                         newlyEnabledMonitor shouldHaveValue 1.0
                     }
+                }
+            }
+
+            `when`("the URLs of the monitors are templates over their meta values") {
+
+                appContext = testAppContext()
+
+                val templatedMonitor = createHttpMonitor(
+                    httpMonitorRepository(),
+                    monitorName = "templated",
+                    url = "https://{{ metaValues.host }}/health",
+                    metaValues = mapOf("host" to "old.example.com"),
+                    enabled = true,
+                )
+                val sensitiveTemplatedMonitor = createHttpMonitor(
+                    httpMonitorRepository(),
+                    monitorName = "templated-sensitive",
+                    url = "https://{{ metaValues.host }}/health",
+                    metaValues = mapOf("host" to "secret.example.com"),
+                    sensitiveUrl = true,
+                    enabled = true,
+                )
+                val unresolvableMonitor = createHttpMonitor(
+                    httpMonitorRepository(),
+                    monitorName = "unresolvable",
+                    url = "https://{{ metaValues.missing }}/health",
+                    enabled = true,
+                )
+                listOf(templatedMonitor, sensitiveTemplatedMonitor, unresolvableMonitor).forEach { monitor ->
+                    httpUptimeEventRepository().insertFromMonitorEvent(
+                        HttpMonitorUpEvent(monitor, status = HttpStatus.OK, latency = 20, previousEvent = null)
+                    )
+                }
+
+                restartAppContextWithMetrics()
+
+                val metersAtStart = meterRegistry().meters
+
+                httpMonitorActions().updateMonitor(
+                    templatedMonitor.id,
+                    JsonNodeFactory.instance.objectNode().apply {
+                        putObject("metaValues").put("host", "new.example.com")
+                    },
+                )
+
+                val metersAfterUpdate = meterRegistry().meters
+
+                then("their target should be the resolved URL, masked if sensitive, or the template if unresolvable") {
+                    metersAtStart.single { it.id.getTag("name") == templatedMonitor.name } shouldHaveTargetTag
+                        "https://old.example.com/health"
+                    metersAtStart.single { it.id.getTag("name") == sensitiveTemplatedMonitor.name } shouldHaveTargetTag
+                        "MASKED URL"
+                    metersAtStart.single { it.id.getTag("name") == unresolvableMonitor.name } shouldHaveTargetTag
+                        "https://{{ metaValues.missing }}/health"
+                }
+
+                then("the target should follow a change of only the meta values") {
+                    metersAfterUpdate.single { it.id.getTag("name") == templatedMonitor.name } shouldHaveTargetTag
+                        "https://new.example.com/health"
                 }
             }
 

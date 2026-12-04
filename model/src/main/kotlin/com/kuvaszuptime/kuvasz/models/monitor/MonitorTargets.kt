@@ -1,0 +1,48 @@
+package com.kuvaszuptime.kuvasz.models.monitor
+
+import com.kuvaszuptime.kuvasz.jooq.MonitorRecord
+import jakarta.validation.ValidationException
+
+/**
+ * Renders a target field of the monitor (e.g. its URL or host) over its meta values. Everything that connects to the
+ * target has to use the resolved value, while the column keeps the template as it was typed.
+ */
+fun MonitorRecord.resolveTarget(
+    field: String,
+    value: String,
+    metaValues: Map<String, String> = metaValuesAsMap(),
+): String =
+    try {
+        MonitorTemplates.render(value, metaValues)
+    } catch (ex: MonitorTemplateException) {
+        throw InvalidMonitorTargetException(name, field, ex)
+    }
+
+/**
+ * A host-like target ends up in command arguments and request paths, so it can't look like an option or be split.
+ */
+fun MonitorRecord.resolveHostTarget(field: String, value: String): String =
+    resolveTarget(field, value).also { resolved ->
+        if (resolved.isEmpty() || resolved.startsWith('-') || resolved.any { it.isWhitespace() || it.isISOControl() }) {
+            throw InvalidMonitorTargetException(
+                name,
+                field,
+                "it must not be empty, start with a hyphen, or contain whitespace or control characters",
+            )
+        }
+    }
+
+/**
+ * For logs, metrics and labels, which must not fail: the resolved value if there is one, the template otherwise.
+ */
+fun MonitorRecord.displayTarget(value: String): String =
+    MonitorTemplates.renderOrNull(value, metaValuesAsMap()) ?: value
+
+/**
+ * Its message is safe to show anywhere, it never contains the value of the target.
+ */
+class InvalidMonitorTargetException(monitorName: String, field: String, reason: String, cause: Throwable? = null) :
+    ValidationException("The $field of the monitor [$monitorName] is invalid: $reason", cause) {
+    constructor(monitorName: String, field: String, cause: MonitorTemplateException) :
+        this(monitorName, field, cause.message.orEmpty(), cause)
+}

@@ -7,6 +7,7 @@ import com.kuvaszuptime.kuvasz.jooq.tables.records.HttpMonitorRecord
 import com.kuvaszuptime.kuvasz.jooq.tables.records.IcmpMonitorRecord
 import com.kuvaszuptime.kuvasz.jooq.tables.records.TcpMonitorRecord
 import com.kuvaszuptime.kuvasz.models.MonitorType
+import com.kuvaszuptime.kuvasz.models.monitor.displayTarget
 import com.kuvaszuptime.kuvasz.models.monitor.http.safeDisplayUrl
 import com.kuvaszuptime.kuvasz.repositories.SharedMonitorRepository
 import com.kuvaszuptime.kuvasz.services.EventDispatcher
@@ -85,10 +86,10 @@ abstract class DecimalGaugeExporter<SOURCE_VAL : Any, MONITOR : MonitorRecord>(
  */
 private fun MonitorRecord.gaugeTarget(): String? = when (this) {
     is HttpMonitorRecord -> safeDisplayUrl
-    is IcmpMonitorRecord -> host
-    is TcpMonitorRecord -> "$host:$port"
-    is DnsMonitorRecord -> host
-    is DockerMonitorRecord -> "$dockerHost/$container"
+    is IcmpMonitorRecord -> displayTarget(host)
+    is TcpMonitorRecord -> "${displayTarget(host)}:$port"
+    is DnsMonitorRecord -> displayTarget(host)
+    is DockerMonitorRecord -> "$dockerHost/${displayTarget(container)}"
     else -> null
 }
 

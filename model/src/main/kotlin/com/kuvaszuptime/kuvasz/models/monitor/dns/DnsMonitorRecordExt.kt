@@ -6,6 +6,7 @@ import com.kuvaszuptime.kuvasz.models.MonitorType
 import com.kuvaszuptime.kuvasz.models.monitor.MonitorID
 import com.kuvaszuptime.kuvasz.models.monitor.MonitorIDWithName
 import com.kuvaszuptime.kuvasz.models.monitor.NumericMonitorID
+import com.kuvaszuptime.kuvasz.models.monitor.resolveHostTarget
 import tools.jackson.databind.JsonNode
 
 private val converter = JsonNodeToMatcherListConverter()
@@ -33,3 +34,5 @@ fun DnsMonitorRecord.deduplicated(): DnsMonitorRecord =
 fun DnsMonitorRecord.monitorId() = MonitorID(MonitorType.DNS, name)
 fun DnsMonitorRecord.numericMonitorId() = NumericMonitorID(MonitorType.DNS, id)
 fun DnsMonitorRecord.idWithName() = MonitorIDWithName(MonitorType.DNS, id, name)
+
+fun DnsMonitorRecord.resolvedHost(): String = resolveHostTarget("host", host)

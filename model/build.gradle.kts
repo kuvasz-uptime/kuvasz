@@ -46,6 +46,10 @@ dependencies {
     implementation(mn.micronaut.http.client)
     implementation(mn.micronaut.jackson.databind)
 
+    // Templating
+    implementation(libs.pebble)
+    implementation(mn.caffeine)
+
     // OpenAPI & JsonSchema
     kapt(mn.micronaut.openapi)
     implementation(mn.swagger.annotations)

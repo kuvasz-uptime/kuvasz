@@ -2,7 +2,8 @@ package com.kuvaszuptime.kuvasz.services.check.http
 
 import com.kuvaszuptime.kuvasz.jooq.enums.HttpMethod
 import com.kuvaszuptime.kuvasz.jooq.tables.records.HttpMonitorRecord
-import com.kuvaszuptime.kuvasz.models.monitor.http.requestHeadersAsMap
+import com.kuvaszuptime.kuvasz.models.monitor.http.resolvedRequestHeaders
+import com.kuvaszuptime.kuvasz.models.monitor.http.resolvedUrl
 import com.kuvaszuptime.kuvasz.util.hasSameOriginAs
 import com.kuvaszuptime.kuvasz.util.loggerFor
 import io.micronaut.http.HttpHeaders
@@ -50,7 +51,7 @@ class HttpCheckRequestConfigurator {
      * @return The value of the Cookie header, or null if there is nothing to send
      */
     fun cookieHeaderFor(monitor: HttpMonitorRecord, uri: URI, cookieJar: HttpCheckCookieJar): String? {
-        val customCookieHeader = monitor.requestHeadersAsMap()
+        val customCookieHeader = monitor.resolvedRequestHeaders()
             .entries
             .firstOrNull { it.key.equals(HttpHeaders.COOKIE, ignoreCase = true) }
             ?.value
@@ -114,7 +115,7 @@ class HttpCheckRequestConfigurator {
             }
             // Adding the custom headers as a last step to make sure that they override the default ones
             if (monitor.isRequestHeaderPropagationAllowed(uri)) {
-                monitor.requestHeadersAsMap().forEach { header ->
+                monitor.resolvedRequestHeaders().forEach { header ->
                     headers.set(header.key, header.value)
                 }
             } else {
@@ -129,7 +130,7 @@ class HttpCheckRequestConfigurator {
      * differs from the monitored URL's origin (e.g. after a redirect) if the monitor explicitly allows it.
      */
     private fun HttpMonitorRecord.isRequestHeaderPropagationAllowed(uri: URI): Boolean =
-        crossOriginHeaderPropagation || uri.hasSameOriginAs(URI(url))
+        crossOriginHeaderPropagation || uri.hasSameOriginAs(URI(resolvedUrl()))
 
     companion object {
         private val logger = loggerFor<HttpCheckRequestConfigurator>()

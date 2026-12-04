@@ -180,6 +180,65 @@ class TcpUptimeCheckerTest(
                 }
             }
 
+            `when`("the host is a template over the meta values") {
+                val monitor = createTcpMonitor(
+                    monitorRepository,
+                    host = "db.{{ metaValues.env }}.internal",
+                    metaValues = mapOf("env" to "prod"),
+                )
+                val mock = getMock(connectExecutor)
+                every {
+                    mock.execute("db.prod.internal", monitor.port, monitor.timeoutMs)
+                } returns TcpCheckResult(isConnected = true, latencyMs = 12, error = null)
+
+                val upSubscriber = TestSubscriber<TcpMonitorUpEvent>()
+                eventDispatcher.subscribeToTcpMonitorUpEvents { it.forwardToSubscriber(upSubscriber) }
+
+                uptimeChecker.check(monitor)
+
+                then("the resolved host should be connected to") {
+                    upSubscriber.awaitCount(1)
+                    upSubscriber.values().single().monitor.id shouldBe monitor.id
+                    verify(exactly = 1) { mock.execute("db.prod.internal", monitor.port, monitor.timeoutMs) }
+                }
+            }
+
+            `when`("the host template can't be resolved anymore") {
+                val monitor = createTcpMonitor(monitorRepository, host = "{{ metaValues.missing }}")
+                val mock = getMock(connectExecutor)
+
+                val downSubscriber = TestSubscriber<TcpMonitorDownEvent>()
+                eventDispatcher.subscribeToTcpMonitorDownEvents { it.forwardToSubscriber(downSubscriber) }
+
+                uptimeChecker.check(monitor)
+
+                then("a DOWN event should be dispatched with the reason, without connecting anywhere") {
+                    downSubscriber.awaitCount(1)
+                    downSubscriber.values().single().error shouldBe
+                        "The host of the monitor [${monitor.name}] is invalid: it references `missing`, " +
+                        "which is not one of its meta values"
+                    verify(exactly = 0) { mock.execute(any(), any(), any(), any()) }
+                }
+            }
+
+            `when`("a host with whitespace was stored before it was forbidden") {
+                val monitor = createTcpMonitor(monitorRepository, host = "db.internal -x")
+                val mock = getMock(connectExecutor)
+
+                val downSubscriber = TestSubscriber<TcpMonitorDownEvent>()
+                eventDispatcher.subscribeToTcpMonitorDownEvents { it.forwardToSubscriber(downSubscriber) }
+
+                uptimeChecker.check(monitor)
+
+                then("a DOWN event should be dispatched, without connecting anywhere") {
+                    downSubscriber.awaitCount(1)
+                    downSubscriber.values().single().error shouldBe
+                        "The host of the monitor [${monitor.name}] is invalid: it must not be empty, " +
+                        "start with a hyphen, or contain whitespace or control characters"
+                    verify(exactly = 0) { mock.execute(any(), any(), any(), any()) }
+                }
+            }
+
             `when`("the monitor has metricsHistoryEnabled=false and a check runs") {
                 val monitor = createTcpMonitor(monitorRepository, metricsHistoryEnabled = false)
                 val mock = getMock(connectExecutor)

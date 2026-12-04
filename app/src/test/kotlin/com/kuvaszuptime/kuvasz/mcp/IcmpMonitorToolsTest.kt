@@ -89,6 +89,7 @@ class IcmpMonitorToolsTest(
                     icmpMonitorRepository,
                     displayName = "Details label",
                     metaValues = mapOf("env" to "mcp"),
+                    host = "{{ metaValues.env }}.example.com",
                 )
                 val response = callToolWithMcpClient(GET_ICMP_MONITOR_DETAILS, mapOf("monitorId" to monitor.id))
 
@@ -100,6 +101,7 @@ class IcmpMonitorToolsTest(
                     details.name shouldBe monitor.name
                     details.displayName shouldBe "Details label"
                     details.metaValues shouldBe mapOf("env" to "mcp")
+                    details.resolvedHost shouldBe "mcp.example.com"
                     details.ignoreConnectivityCheck shouldBe monitor.ignoreConnectivityCheck
 
                     response.contentAs<IcmpMonitorDetailsSchema>() shouldBe details
@@ -185,6 +187,22 @@ class IcmpMonitorToolsTest(
 
                         response.contentAs<IcmpMonitorSchema>() shouldBe this
                     }
+                }
+            }
+
+            `when`("create-icmp-monitor is called with a host template that references a missing meta value") {
+                val response = callTool(
+                    CREATE_ICMP_MONITOR,
+                    mapOf(
+                        "name" to "mcp-created-icmp-monitor-with-broken-template",
+                        "host" to "{{ metaValues.missing }}",
+                        "uptimeCheckInterval" to 60,
+                    )
+                )
+
+                then("it should return an invalid-params protocol error and not create the monitor") {
+                    response.shouldHaveError(McpSchema.ErrorCodes.INVALID_PARAMS, "it references `missing`")
+                    icmpMonitorRepository.findByName("mcp-created-icmp-monitor-with-broken-template").shouldBeNull()
                 }
             }
 

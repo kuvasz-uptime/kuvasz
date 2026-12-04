@@ -743,6 +743,49 @@ class UptimeCheckerE2ETest(
                 }
             }
 
+            `when`("it checks a monitor with a templated URL and header, redirected to a different origin") {
+                val monitor = createHttpMonitor(
+                    repository = monitorRepository,
+                    url = "http://{{ metaValues.host }}:1080/some-path",
+                    requestMethod = HttpMethod.GET,
+                    followRedirects = true,
+                    crossOriginHeaderPropagation = false,
+                    requestHeaders = mapOf(SECRET_HEADER to "{{ metaValues.secret }}"),
+                    metaValues = mapOf("host" to "localhost", "secret" to SECRET_HEADER_VALUE),
+                )
+                val upSubscriber = TestSubscriber<HttpMonitorUpEvent>()
+                eventDispatcher.subscribeToHttpMonitorUpEvents { it.forwardToSubscriber(upSubscriber) }
+
+                val originalRequest = getRequest("/some-path").withHeader(SECRET_HEADER, SECRET_HEADER_VALUE)
+                val sameHostRequest = getRequest("/same-host-path").withHeader(SECRET_HEADER, SECRET_HEADER_VALUE)
+                val otherHostRequest = getRequest("/other-host-path").withHeader(not(SECRET_HEADER), string(".*"))
+
+                mockServer.`when`(originalRequest).respond(
+                    response()
+                        .withStatusCode(HttpStatus.FOUND.code)
+                        .withHeader(HttpHeaders.LOCATION, "$mockServerUrl/same-host-path")
+                )
+                mockServer.`when`(sameHostRequest).respond(
+                    response()
+                        .withStatusCode(HttpStatus.FOUND.code)
+                        .withHeader(HttpHeaders.LOCATION, "$otherHostMockServerUrl/other-host-path")
+                )
+                mockServer.`when`(otherHostRequest).respond(
+                    response()
+                        .withStatusCode(HttpStatus.OK.code)
+                )
+
+                uptimeChecker.check(monitor)
+
+                then("it should compare the origins with the resolved URL, and send the resolved header only to it") {
+                    upSubscriber.awaitCount(1).values().first().status shouldBe HttpStatus.OK
+
+                    mockServer.verifyRequest(originalRequest)
+                    mockServer.verifyRequest(sameHostRequest)
+                    mockServer.verifyRequest(otherHostRequest)
+                }
+            }
+
             `when`("it checks a monitor that is redirected to a different origin - header propagation is enabled") {
                 val monitor = createHttpMonitor(
                     repository = monitorRepository,
@@ -1835,6 +1878,59 @@ class UptimeCheckerE2ETest(
                         request,
                         VerificationTimes.exactly(1)
                     )
+                }
+            }
+
+            `when`("it checks a monitor whose URL and request headers are templates over its meta values") {
+
+                val subscriber = TestSubscriber<HttpMonitorUpEvent>()
+                eventDispatcher.subscribeToHttpMonitorUpEvents { it.forwardToSubscriber(subscriber) }
+
+                val monitor = createHttpMonitor(
+                    repository = monitorRepository,
+                    url = "http://{{ metaValues.host }}:1080/{{ metaValues.path }}",
+                    requestMethod = HttpMethod.GET,
+                    requestHeaders = mapOf("X-Tenant" to "{{ metaValues.tenant }}"),
+                    metaValues = mapOf("host" to "localhost", "path" to "templated-path", "tenant" to "acme"),
+                )
+
+                val request = request()
+                    .withMethod(HttpMethod.GET.literal)
+                    .withPath("/templated-path")
+                    .withHeader("X-Tenant", "acme")
+
+                mockServer.`when`(request).respond(
+                    response().withStatusCode(HttpStatus.NO_CONTENT.code)
+                )
+
+                uptimeChecker.check(monitor)
+
+                then("it should send the request to the resolved URL with the resolved headers") {
+
+                    subscriber.awaitCount(1).values().single().monitor.id shouldBe monitor.id
+                    mockServer.verify(request, VerificationTimes.exactly(1))
+                }
+            }
+
+            `when`("it checks a monitor whose URL template can't be resolved anymore") {
+
+                val subscriber = TestSubscriber<HttpMonitorDownEvent>()
+                eventDispatcher.subscribeToHttpMonitorDownEvents { it.forwardToSubscriber(subscriber) }
+
+                val monitor = createHttpMonitor(
+                    repository = monitorRepository,
+                    url = "$mockServerUrl/{{ metaValues.missing }}",
+                    requestMethod = HttpMethod.GET,
+                )
+
+                uptimeChecker.check(monitor)
+
+                then("it should dispatch a MonitorDownEvent with the reason, without sending any request") {
+
+                    subscriber.awaitCount(1).values().single().error.message shouldBe
+                        "The url of the monitor [${monitor.name}] is invalid: it references `missing`, " +
+                        "which is not one of its meta values"
+                    mockServer.verify(request(), VerificationTimes.never())
                 }
             }
 

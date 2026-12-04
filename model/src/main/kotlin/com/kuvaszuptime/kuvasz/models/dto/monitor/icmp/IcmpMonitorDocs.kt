@@ -1,7 +1,8 @@
 package com.kuvaszuptime.kuvasz.models.dto.monitor.icmp
 
 object IcmpMonitorDocs {
-    const val HOST = "The hostname or IP address to ping"
+    const val HOST = "The hostname or IP address to ping, it can use the meta values of the monitor, " +
+        "e.g. `{{ metaValues.host }}`"
     const val PACKET_COUNT = "The number of ICMP packets to send per check (1-10)"
     const val TIMEOUT_SECONDS = "The per-ping timeout in seconds (1-30)"
     const val PACKET_LOSS_THRESHOLD =

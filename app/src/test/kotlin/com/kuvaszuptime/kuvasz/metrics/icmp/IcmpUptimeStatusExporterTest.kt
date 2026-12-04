@@ -22,6 +22,8 @@ class IcmpUptimeStatusExporterTest : IcmpExporterTest("enabled-metrics-icmp-upti
                     icmpMonitorRepository(),
                     monitorName = "test-enabled",
                     enabled = true,
+                    host = "{{ metaValues.host }}",
+                    metaValues = mapOf("host" to "templated.example.com"),
                 )
                 // Enabled monitor without status
                 createIcmpMonitor(
@@ -60,6 +62,7 @@ class IcmpUptimeStatusExporterTest : IcmpExporterTest("enabled-metrics-icmp-upti
                     val expectedMeter = registeredMeters.single()
                     expectedMeter.id.name shouldBe "kuvasz.icmp.uptime.status"
                     expectedMeter shouldHaveNameTag enabledMonitorWithStatus.name
+                    expectedMeter shouldHaveTargetTag "templated.example.com"
                     expectedMeter shouldHaveValue 1.0
                 }
             }

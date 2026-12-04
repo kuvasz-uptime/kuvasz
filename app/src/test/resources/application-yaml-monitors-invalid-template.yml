@@ -1,0 +1,7 @@
+http-monitors:
+  - name: broken-template
+    url: "https://{{ metaValues.host }}/health?token=s3cr3t-token"
+    sensitive-url: true
+    uptime-check-interval: 120
+    meta-values:
+      other: s3cr3t-value

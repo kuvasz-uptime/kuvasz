@@ -67,6 +67,7 @@ import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 import io.micronaut.http.HttpRequest
 import io.micronaut.http.HttpStatus
 import io.micronaut.http.client.HttpClient
@@ -155,7 +156,7 @@ class HttpMonitorControllerTest(
                     val responseItem = response.first()
                     responseItem.id shouldBe monitor.id
                     responseItem.name shouldBe monitor.name
-                    responseItem.url.toString() shouldBe monitor.url
+                    responseItem.url shouldBe monitor.url
                     responseItem.sensitiveUrl shouldBe false
                     responseItem.enabled shouldBe monitor.enabled
                     responseItem.sslCheckEnabled shouldBe monitor.sslCheckEnabled
@@ -325,7 +326,7 @@ class HttpMonitorControllerTest(
                     val responseItem = response.first()
                     responseItem.id shouldBe enabledMonitor.id
                     responseItem.name shouldBe enabledMonitor.name
-                    responseItem.url.toString() shouldBe enabledMonitor.url
+                    responseItem.url shouldBe enabledMonitor.url
                     responseItem.sensitiveUrl shouldBe enabledMonitor.sensitiveUrl
                     responseItem.enabled shouldBe enabledMonitor.enabled
                     responseItem.sslCheckEnabled shouldBe enabledMonitor.sslCheckEnabled
@@ -361,7 +362,7 @@ class HttpMonitorControllerTest(
                     val responseItem = response.first()
                     responseItem.id shouldBe disabledMonitor.id
                     responseItem.name shouldBe disabledMonitor.name
-                    responseItem.url.toString() shouldBe disabledMonitor.url
+                    responseItem.url shouldBe disabledMonitor.url
                     responseItem.sensitiveUrl shouldBe disabledMonitor.sensitiveUrl
                     responseItem.enabled shouldBe disabledMonitor.enabled
                     responseItem.sslCheckEnabled shouldBe disabledMonitor.sslCheckEnabled
@@ -738,7 +739,7 @@ class HttpMonitorControllerTest(
                     val response = monitorClient.getMonitorDetails(monitorId = monitor.id)
                     response.id shouldBe monitor.id
                     response.name shouldBe monitor.name
-                    response.url.toString() shouldBe monitor.url
+                    response.url shouldBe monitor.url
                     response.enabled shouldBe monitor.enabled
                     response.sslCheckEnabled shouldBe monitor.sslCheckEnabled
                     response.sensitiveUrl shouldBe monitor.sensitiveUrl
@@ -3072,6 +3073,167 @@ class HttpMonitorControllerTest(
                 then("it should return a 400") {
                     ex.status shouldBe HttpStatus.BAD_REQUEST
                     ex.message shouldContain ValidationMessages.VALID_META_VALUES
+                }
+            }
+        }
+
+        given("the templated URL of a HTTP monitor") {
+            fun createDto(
+                url: String,
+                metaValues: Map<String, String>,
+                sensitiveUrl: Boolean = false,
+                requestHeaders: Map<String, String> = emptyMap(),
+            ) = HttpMonitorCreateDto(
+                name = randomClientSecret(),
+                url = url,
+                sensitiveUrl = sensitiveUrl,
+                uptimeCheckInterval = 6000,
+                requestHeaders = requestHeaders,
+                metaValues = metaValues,
+            )
+
+
+            `when`("it is a template over the meta values") {
+                val created = monitorClient.createMonitor(
+                    createDto(
+                        url = "https://{{ metaValues.host }}/health?a=1&b=2",
+                        metaValues = mapOf("host" to "example.com"),
+                        requestHeaders = mapOf("X-Tenant" to "{{ metaValues.host }}"),
+                    )
+                )
+
+                then("the template should be kept as it is, and resolved in the details") {
+                    created.url shouldBe "https://{{ metaValues.host }}/health?a=1&b=2"
+                    with(monitorRepository.findById(created.id, null).shouldNotBeNull()) {
+                        url shouldBe "https://{{ metaValues.host }}/health?a=1&b=2"
+                        requestHeadersAsMap() shouldContainExactly mapOf("X-Tenant" to "{{ metaValues.host }}")
+                    }
+                    with(monitorClient.getMonitorDetails(created.id)) {
+                        url shouldBe "https://{{ metaValues.host }}/health?a=1&b=2"
+                        resolvedUrl shouldBe "https://example.com/health?a=1&b=2"
+                    }
+                }
+            }
+
+            `when`("it references a meta value that doesn't exist, while the URL is sensitive") {
+                val ex = shouldThrow<HttpClientResponseException> {
+                    monitorClient.createMonitor(
+                        createDto(
+                            url = "https://{{ metaValues.host }}/?token=s3cr3t-token",
+                            metaValues = mapOf("other" to "s3cr3t-value"),
+                            sensitiveUrl = true,
+                        )
+                    )
+                }
+
+                then("it should return a 400 naming the missing key, but neither the URL nor the values") {
+                    ex.status shouldBe HttpStatus.BAD_REQUEST
+                    ex.message shouldContain "The url of the monitor"
+                    ex.message shouldContain "is invalid: it references `host`, which is not one of its meta values"
+                    ex.message shouldNotContain "s3cr3t"
+                }
+            }
+
+            `when`("it doesn't resolve to an HTTP(S) URL") {
+                val ex = shouldThrow<HttpClientResponseException> {
+                    monitorClient.createMonitor(
+                        createDto(url = "{{ metaValues.scheme }}://example.com", metaValues = mapOf("scheme" to "ftp"))
+                    )
+                }
+
+                then("it should return a 400") {
+                    ex.status shouldBe HttpStatus.BAD_REQUEST
+                    ex.message shouldContain "it doesn't resolve to a valid HTTP(S) URL"
+                }
+            }
+
+            `when`("it uses tags, filters and methods") {
+                val monitor = monitorClient.createMonitor(
+                    createDto(
+                        url = "https://{% for part in metaValues.parts | split(',') %}{{ part | lower }}." +
+                            "{% endfor %}{{ metaValues.domain.substring(1) }}",
+                        metaValues = mapOf("parts" to "API,EU", "domain" to "xexample.com"),
+                    )
+                )
+
+                then("it should be resolved with them") {
+                    monitorClient.getMonitorDetails(monitor.id).resolvedUrl shouldBe "https://api.eu.example.com"
+                }
+            }
+
+            `when`("it calls a method that reaches into the JVM") {
+                val ex = shouldThrow<HttpClientResponseException> {
+                    monitorClient.createMonitor(
+                        createDto(url = "https://{{ metaValues.host.getClass() }}", metaValues = mapOf("host" to "a"))
+                    )
+                }
+
+                then("it should return a 400") {
+                    ex.status shouldBe HttpStatus.BAD_REQUEST
+                    ex.message shouldContain "The url of the monitor"
+                    ex.message shouldContain "its template could not be rendered"
+                }
+            }
+
+            `when`("a request header value references a meta value that doesn't exist") {
+                val ex = shouldThrow<HttpClientResponseException> {
+                    monitorClient.createMonitor(
+                        createDto(
+                            url = "https://example.com",
+                            metaValues = emptyMap(),
+                            requestHeaders = mapOf("X-Tenant" to "{{ metaValues.tenant }}"),
+                        )
+                    )
+                }
+
+                then("it should return a 400 naming the header") {
+                    ex.status shouldBe HttpStatus.BAD_REQUEST
+                    ex.message shouldContain "The request header [X-Tenant] of the monitor"
+                }
+            }
+
+            `when`("a stored template can't be resolved anymore") {
+                val monitor = createHttpMonitor(monitorRepository, url = "https://{{ metaValues.missing }}")
+
+                then("the resolved value should be null in the details, next to the template") {
+                    with(monitorClient.getMonitorDetails(monitor.id)) {
+                        url shouldBe "https://{{ metaValues.missing }}"
+                        resolvedUrl.shouldBeNull()
+                    }
+                }
+            }
+
+            `when`("only its meta values are changed, so that it can't be resolved anymore") {
+                val monitor = createHttpMonitor(
+                    monitorRepository,
+                    url = "https://{{ metaValues.host }}",
+                    metaValues = mapOf("host" to "example.com"),
+                )
+                val ex = shouldThrow<HttpClientResponseException> {
+                    monitorClient.updateMonitor(
+                        monitor.id,
+                        mapper.createObjectNode().apply { putObject("metaValues").put("other", "value") },
+                    )
+                }
+
+                then("it should return a 400, and keep the monitor as it was") {
+                    ex.status shouldBe HttpStatus.BAD_REQUEST
+                    ex.message shouldContain "references `host`"
+                    monitorRepository.findById(monitor.id, null).shouldNotBeNull()
+                        .metaValuesAsMap() shouldContainExactly mapOf("host" to "example.com")
+                }
+            }
+
+            `when`("only the URL is changed to a template over the existing meta values") {
+                val monitor = createHttpMonitor(monitorRepository, metaValues = mapOf("host" to "example.com"))
+                val updated = monitorClient.updateMonitor(
+                    monitor.id,
+                    mapper.createObjectNode().put("url", "https://{{ metaValues.host }}/new"),
+                )
+
+                then("it should be saved as a template, and resolved in the details") {
+                    updated.url shouldBe "https://{{ metaValues.host }}/new"
+                    monitorClient.getMonitorDetails(monitor.id).resolvedUrl shouldBe "https://example.com/new"
                 }
             }
         }

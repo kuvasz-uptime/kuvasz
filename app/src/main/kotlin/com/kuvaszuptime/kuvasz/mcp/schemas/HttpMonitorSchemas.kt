@@ -16,7 +16,6 @@ import io.micronaut.jsonschema.JsonSchema
 import jakarta.validation.constraints.Max
 import jakarta.validation.constraints.Min
 import jakarta.validation.constraints.NotBlank
-import jakarta.validation.constraints.Pattern
 import jakarta.validation.constraints.Positive
 import jakarta.validation.constraints.PositiveOrZero
 import java.time.Duration
@@ -110,6 +109,7 @@ data class HttpMonitorDetailsSchema(
     val category: String?,
     val ignoreConnectivityCheck: Boolean,
     val metaValues: Map<String, String>,
+    val resolvedUrl: String?,
     val uptimeStatus: UptimeStatus?,
     val uptimeStatusStartedAt: OffsetDateTime?,
     val lastUptimeCheck: OffsetDateTime?,
@@ -148,7 +148,7 @@ data class HttpMonitorDetailsSchema(
                 id = dto.id,
                 name = dto.name,
                 displayName = dto.displayName,
-                url = dto.url.toString(),
+                url = dto.url,
                 sensitiveUrl = dto.sensitiveUrl,
                 uptimeCheckInterval = dto.uptimeCheckInterval,
                 enabled = dto.enabled,
@@ -158,6 +158,7 @@ data class HttpMonitorDetailsSchema(
                 category = dto.category,
                 ignoreConnectivityCheck = dto.ignoreConnectivityCheck,
                 metaValues = dto.metaValues,
+                resolvedUrl = dto.resolvedUrl,
                 uptimeStatus = dto.uptimeStatus,
                 uptimeStatusStartedAt = dto.uptimeStatusStartedAt,
                 lastUptimeCheck = dto.lastUptimeCheck,
@@ -243,7 +244,7 @@ data class HttpMonitorSummarySchema(
                 id = dto.id,
                 name = dto.name,
                 displayName = dto.displayName,
-                url = dto.url.toString(),
+                url = dto.url,
                 enabled = dto.enabled,
                 sslCheckEnabled = dto.sslCheckEnabled,
                 createdAt = dto.createdAt,
@@ -277,7 +278,6 @@ data class HttpMonitorCreatorSchema(
     @get:NotBlank
     val name: String,
     val displayName: String? = null,
-    @get:Pattern(regexp = Validation.URI_REGEX)
     val url: String,
     val sensitiveUrl: Boolean?,
     @get:Min(Validation.MIN_UPTIME_CHECK_INTERVAL)

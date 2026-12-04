@@ -58,6 +58,7 @@ class MonitorRoundTripE2ETest(
                     monitorName = "roundtrip-http",
                     displayName = "Round trip HTTP",
                     metaValues = mapOf("env" to "roundtrip-http", "customerId" to "acme"),
+                    url = "https://{{ metaValues.env }}.example.com/health",
                     crossOriginHeaderPropagation = true,
                     sslExpiryThreshold = 15,
                     failureCountThreshold = 5,
@@ -88,7 +89,7 @@ class MonitorRoundTripE2ETest(
                 val icmpMonitor = createIcmpMonitor(
                     icmpMonitorRepository,
                     enabled = false,
-                    host = "example.com",
+                    host = "{{ metaValues.env }}.example.com",
                     monitorName = "roundtrip-icmp",
                     displayName = "Round trip ICMP",
                     metaValues = mapOf("env" to "roundtrip-icmp", "customerId" to "acme"),
@@ -103,7 +104,7 @@ class MonitorRoundTripE2ETest(
                 val tcpMonitor = createTcpMonitor(
                     tcpMonitorRepository,
                     enabled = false,
-                    host = "example.com",
+                    host = "{{ metaValues.env }}.example.com",
                     port = 5432,
                     monitorName = "roundtrip-tcp",
                     displayName = "Round trip TCP",
@@ -118,7 +119,7 @@ class MonitorRoundTripE2ETest(
                 val dnsMonitor = createDnsMonitor(
                     dnsMonitorRepository,
                     enabled = false,
-                    host = "example.com",
+                    host = "{{ metaValues.env }}.example.com",
                     monitorName = "roundtrip-dns",
                     displayName = "Round trip DNS",
                     metaValues = mapOf("env" to "roundtrip-dns", "customerId" to "acme"),

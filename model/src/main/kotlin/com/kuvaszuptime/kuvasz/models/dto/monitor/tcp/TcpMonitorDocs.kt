@@ -1,7 +1,8 @@
 package com.kuvaszuptime.kuvasz.models.dto.monitor.tcp
 
 object TcpMonitorDocs {
-    const val HOST = "The hostname or IP address to connect to"
+    const val HOST = "The hostname or IP address to connect to, it can use the meta values of the monitor, " +
+        "e.g. `{{ metaValues.host }}`"
     const val PORT = "The TCP port to connect to (1-65535)"
     const val TIMEOUT_MS = "The connection timeout in milliseconds (1-30000)"
     const val LATENCY_THRESHOLD_MS =

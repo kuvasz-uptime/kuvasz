@@ -155,7 +155,7 @@ class HttpMonitorV3ControllerTest(
                     HttpMonitorSortField.UPTIME_STATUS_STARTED_AT to { it.uptimeStatusStartedAt?.toInstant() },
                     HttpMonitorSortField.LAST_UPTIME_CHECK to { it.lastUptimeCheck?.toInstant() },
                     HttpMonitorSortField.UPTIME_CHECK_INTERVAL to { it.uptimeCheckInterval },
-                    HttpMonitorSortField.URL to { it.url.toString().lowercase() },
+                    HttpMonitorSortField.URL to { it.url.lowercase() },
                     HttpMonitorSortField.SSL_STATUS to { it.sslStatus },
                     HttpMonitorSortField.SSL_VALID_UNTIL to { it.sslValidUntil?.toInstant() },
                     HttpMonitorSortField.CREATED_AT to { it.createdAt.toInstant() },
@@ -200,7 +200,7 @@ class HttpMonitorV3ControllerTest(
 
                 then("a field without an order should be sorted in ascending order") {
                     fetchPage(sortedBy = HttpMonitorSortField.URL).result.map { it.id } shouldBe
-                        monitors.expectedIdsSortedBy(SortOrder.ASC) { it.url.toString().lowercase() }
+                        monitors.expectedIdsSortedBy(SortOrder.ASC) { it.url.lowercase() }
                 }
 
                 then("an order without a field should sort by the name") {

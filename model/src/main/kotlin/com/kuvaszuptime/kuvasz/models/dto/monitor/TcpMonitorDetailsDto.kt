@@ -4,6 +4,7 @@ import com.kuvaszuptime.kuvasz.jooq.enums.UptimeStatus
 import com.kuvaszuptime.kuvasz.models.dto.maintenance.MaintenanceWindowDetailsDto
 import com.kuvaszuptime.kuvasz.models.dto.monitor.tcp.TcpMonitorDocs
 import com.kuvaszuptime.kuvasz.models.handlers.IntegrationID
+import com.kuvaszuptime.kuvasz.models.monitor.MonitorTemplates
 import io.micronaut.core.annotation.Introspected
 import io.swagger.v3.oas.annotations.media.Schema
 import java.time.OffsetDateTime
@@ -64,4 +65,7 @@ data class TcpMonitorDetailsDto(
     override val metaValues: Map<String, String>,
     @param:Schema(description = TcpMonitorDocs.PROXY, required = true, nullable = true)
     val proxy: String?,
-) : MonitorDetailsDto
+) : MonitorDetailsDto {
+    @get:Schema(description = MonitorDocs.RESOLVED_HOST, required = true, nullable = true)
+    val resolvedHost: String? = MonitorTemplates.renderOrNull(host, metaValues)
+}

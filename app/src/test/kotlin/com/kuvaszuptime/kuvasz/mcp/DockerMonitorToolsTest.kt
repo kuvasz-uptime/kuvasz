@@ -102,6 +102,7 @@ class DockerMonitorToolsTest(
                     dockerMonitorRepository,
                     displayName = "Details label",
                     metaValues = mapOf("env" to "mcp"),
+                    container = "app-{{ metaValues.env }}",
                 )
                 createDockerUptimeEventRecord(
                     dslContext,
@@ -127,6 +128,7 @@ class DockerMonitorToolsTest(
                     details.ignoreConnectivityCheck shouldBe monitor.ignoreConnectivityCheck
                     details.dockerHost shouldBe monitor.dockerHost
                     details.container shouldBe monitor.container
+                    details.resolvedContainer shouldBe "app-mcp"
                     details.image shouldBe "nginx:1.27"
                     details.restartCount shouldBe 4
                     details.containerCreatedAt shouldBe OffsetDateTime.parse("2026-10-07T06:59:12.914442Z")
@@ -221,6 +223,23 @@ class DockerMonitorToolsTest(
                 }
             }
 
+            `when`("create-docker-monitor is called with a container template that references a missing meta value") {
+                val response = callTool(
+                    CREATE_DOCKER_MONITOR,
+                    mapOf(
+                        "name" to "mcp-created-docker-monitor-with-broken-template",
+                        "dockerHost" to "local",
+                        "container" to "{{ metaValues.missing }}",
+                        "uptimeCheckInterval" to 60,
+                    )
+                )
+
+                then("it should return an invalid-params protocol error and not create the monitor") {
+                    response.shouldHaveError(McpSchema.ErrorCodes.INVALID_PARAMS, "it references `missing`")
+                    dockerMonitorRepository.findByName("mcp-created-docker-monitor-with-broken-template").shouldBeNull()
+                }
+            }
+
             `when`("create-docker-monitor is called with an invalid meta value key") {
                 val response = callTool(
                     CREATE_DOCKER_MONITOR,
@@ -235,7 +254,8 @@ class DockerMonitorToolsTest(
 
                 then("it should return an invalid-params protocol error and not create the monitor") {
                     response.shouldHaveError(McpSchema.ErrorCodes.INVALID_PARAMS, ValidationMessages.VALID_META_VALUES)
-                    dockerMonitorRepository.findByName("mcp-created-docker-monitor-with-invalid-meta-values").shouldBeNull()
+                    dockerMonitorRepository.findByName("mcp-created-docker-monitor-with-invalid-meta-values")
+                        .shouldBeNull()
                 }
             }
 

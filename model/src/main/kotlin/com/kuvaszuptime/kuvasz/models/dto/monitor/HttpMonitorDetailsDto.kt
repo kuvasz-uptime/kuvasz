@@ -6,9 +6,9 @@ import com.kuvaszuptime.kuvasz.jooq.enums.UptimeStatus
 import com.kuvaszuptime.kuvasz.models.dto.maintenance.MaintenanceWindowDetailsDto
 import com.kuvaszuptime.kuvasz.models.dto.monitor.http.HttpMonitorDocs
 import com.kuvaszuptime.kuvasz.models.handlers.IntegrationID
+import com.kuvaszuptime.kuvasz.models.monitor.MonitorTemplates
 import io.micronaut.core.annotation.Introspected
 import io.swagger.v3.oas.annotations.media.Schema
-import java.net.URI
 import java.time.OffsetDateTime
 
 @Introspected
@@ -20,7 +20,7 @@ data class HttpMonitorDetailsDto(
     @param:Schema(description = MonitorDocs.DISPLAY_NAME, required = true, nullable = true)
     override val displayName: String?,
     @param:Schema(description = HttpMonitorDocs.URL, required = true)
-    val url: URI,
+    val url: String,
     @param:Schema(description = HttpMonitorDocs.SENSITIVE_URL, required = true)
     val sensitiveUrl: Boolean,
     @param:Schema(description = MonitorDocs.UPTIME_CHECK_INTERVAL, required = true)
@@ -103,4 +103,7 @@ data class HttpMonitorDetailsDto(
     override val ignoreConnectivityCheck: Boolean,
     @param:Schema(description = MonitorDocs.META_VALUES, required = true)
     override val metaValues: Map<String, String>,
-) : MonitorDetailsDto
+) : MonitorDetailsDto {
+    @get:Schema(description = HttpMonitorDocs.RESOLVED_URL, required = true, nullable = true)
+    val resolvedUrl: String? = MonitorTemplates.renderOrNull(url, metaValues)
+}

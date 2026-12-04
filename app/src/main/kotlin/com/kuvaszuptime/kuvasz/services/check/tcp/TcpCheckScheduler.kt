@@ -2,6 +2,7 @@ package com.kuvaszuptime.kuvasz.services.check.tcp
 
 import com.kuvaszuptime.kuvasz.jooq.tables.records.TcpMonitorRecord
 import com.kuvaszuptime.kuvasz.models.MonitorType
+import com.kuvaszuptime.kuvasz.models.monitor.displayTarget
 import com.kuvaszuptime.kuvasz.repositories.TcpMonitorRepository
 import com.kuvaszuptime.kuvasz.services.check.UptimeCheckLockRegistry
 import com.kuvaszuptime.kuvasz.services.check.UptimeCheckScheduler
@@ -33,7 +34,7 @@ class TcpCheckScheduler(
     override val monitorType = MonitorType.TCP
 
     override val TcpMonitorRecord.checkTarget: String
-        get() = "$host:$port"
+        get() = "${displayTarget(host)}:$port"
 
     override suspend fun runCheck(monitor: TcpMonitorRecord, doAfter: (TcpMonitorRecord) -> Unit) =
         uptimeChecker.check(monitor, doAfter)

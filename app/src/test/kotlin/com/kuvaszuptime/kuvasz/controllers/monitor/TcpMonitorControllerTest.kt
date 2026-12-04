@@ -49,6 +49,7 @@ import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 import io.micronaut.http.HttpRequest
 import io.micronaut.http.HttpStatus
 import io.micronaut.http.client.HttpClient
@@ -1377,6 +1378,107 @@ class TcpMonitorControllerTest(
                 then("it should return a 400") {
                     ex.status shouldBe HttpStatus.BAD_REQUEST
                     ex.message shouldContain ValidationMessages.VALID_META_VALUES
+                }
+            }
+        }
+
+        given("the templated host of a TCP monitor") {
+            fun createDto(host: String, metaValues: Map<String, String>) =
+                TcpMonitorCreateDto(
+                    name = randomClientSecret(),
+                    port = 5432,
+                    host = host,
+                    uptimeCheckInterval = 60,
+                    metaValues = metaValues,
+                )
+
+
+            `when`("it is a template over the meta values") {
+                val created = monitorClient.createMonitor(
+                    createDto("{{ metaValues.target }}", mapOf("target" to "target.example.com"))
+                )
+
+                then("the template should be kept as it is, and resolved in the details") {
+                    created.host shouldBe "{{ metaValues.target }}"
+                    monitorRepository.findById(created.id, null).shouldNotBeNull().host shouldBe
+                        "{{ metaValues.target }}"
+                    monitorClient.getMonitorDetails(created.id).resolvedHost shouldBe "target.example.com"
+                }
+            }
+
+            `when`("it references a meta value that doesn't exist") {
+                val ex = shouldThrow<HttpClientResponseException> {
+                    monitorClient.createMonitor(createDto("{{ metaValues.target }}", mapOf("other" to "s3cr3t")))
+                }
+
+                then("it should return a 400 naming the missing key, but not the values") {
+                    ex.status shouldBe HttpStatus.BAD_REQUEST
+                    ex.message shouldContain "is invalid: it references `target`, which is not one of its meta values"
+                    ex.message shouldNotContain "s3cr3t"
+                }
+            }
+
+            `when`("it could be taken as an option or split up, typed or resolved") {
+                val typed = shouldThrow<HttpClientResponseException> {
+                    monitorClient.createMonitor(createDto("-f", emptyMap()))
+                }
+                val resolved = shouldThrow<HttpClientResponseException> {
+                    monitorClient.createMonitor(createDto("{{ metaValues.target }}", mapOf("target" to "a b")))
+                }
+
+                then("it should return a 400") {
+                    listOf(typed, resolved).forEach { ex ->
+                        ex.status shouldBe HttpStatus.BAD_REQUEST
+                        ex.message shouldContain "it must not be empty, start with a hyphen, or contain whitespace"
+                    }
+                }
+            }
+
+            `when`("only its meta values are changed") {
+                val monitor = createTcpMonitor(
+                    monitorRepository,
+                    host = "{{ metaValues.target }}",
+                    metaValues = mapOf("target" to "old.example.com"),
+                )
+                monitorClient.updateMonitor(
+                    monitor.id,
+                    mapper.createObjectNode().apply { putObject("metaValues").put("target", "new.example.com") },
+                )
+
+                then("the resolved value should change with them") {
+                    monitorClient.getMonitorDetails(monitor.id).resolvedHost shouldBe "new.example.com"
+                }
+            }
+
+            `when`("a stored template can't be resolved anymore") {
+                val monitor = createTcpMonitor(monitorRepository, host = "{{ metaValues.missing }}")
+
+                then("the resolved value should be null in the details, next to the template") {
+                    with(monitorClient.getMonitorDetails(monitor.id)) {
+                        host shouldBe "{{ metaValues.missing }}"
+                        resolvedHost.shouldBeNull()
+                    }
+                }
+            }
+
+            `when`("only its meta values are changed, so that it can't be resolved anymore") {
+                val monitor = createTcpMonitor(
+                    monitorRepository,
+                    host = "{{ metaValues.target }}",
+                    metaValues = mapOf("target" to "old.example.com"),
+                )
+                val ex = shouldThrow<HttpClientResponseException> {
+                    monitorClient.updateMonitor(
+                        monitor.id,
+                        mapper.createObjectNode().apply { putObject("metaValues").put("other", "value") },
+                    )
+                }
+
+                then("it should return a 400, and keep the monitor as it was") {
+                    ex.status shouldBe HttpStatus.BAD_REQUEST
+                    ex.message shouldContain "references `target`"
+                    monitorRepository.findById(monitor.id, null).shouldNotBeNull()
+                        .metaValuesAsMap() shouldContainExactly mapOf("target" to "old.example.com")
                 }
             }
         }

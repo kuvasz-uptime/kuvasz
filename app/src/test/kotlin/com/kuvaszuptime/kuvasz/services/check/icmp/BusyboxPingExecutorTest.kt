@@ -68,4 +68,8 @@ class BusyboxPingExecutorTest : StringSpec({
         result.rawOutput shouldBe ""
         result.packetsReceived shouldBe 0
     }
+
+    "prepareCommand ends the options before the host, so a host can never be taken as one" {
+        executor.prepareCommand("-f", 3, 5) shouldBe listOf("ping", "-c", "3", "-W", "5", "--", "-f")
+    }
 })

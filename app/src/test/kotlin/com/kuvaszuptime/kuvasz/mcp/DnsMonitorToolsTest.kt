@@ -93,7 +93,7 @@ class DnsMonitorToolsTest(
                     dnsMonitorRepository,
                     displayName = "Details label",
                     metaValues = mapOf("env" to "mcp"),
-                    host = "example.com",
+                    host = "{{ metaValues.env }}.example.com",
                     transport = DnsTransport.TCP,
                     recordMatchers = listOf(DnsRecordMatcher(DnsRecordType.A, DnsMatchType.EXACT, "1.2.3.4")),
                 )
@@ -108,7 +108,8 @@ class DnsMonitorToolsTest(
                     details.displayName shouldBe "Details label"
                     details.metaValues shouldBe mapOf("env" to "mcp")
                     details.ignoreConnectivityCheck shouldBe monitor.ignoreConnectivityCheck
-                    details.host shouldBe "example.com"
+                    details.host shouldBe "{{ metaValues.env }}.example.com"
+                    details.resolvedHost shouldBe "mcp.example.com"
                     details.transport shouldBe DnsTransport.TCP
                     details.recordMatchers.forOne { it.value shouldBe "1.2.3.4" }
 
@@ -196,6 +197,22 @@ class DnsMonitorToolsTest(
 
                         response.contentAs<DnsMonitorSchema>() shouldBe this
                     }
+                }
+            }
+
+            `when`("create-dns-monitor is called with a host template that references a missing meta value") {
+                val response = callTool(
+                    CREATE_DNS_MONITOR,
+                    mapOf(
+                        "name" to "mcp-created-dns-monitor-with-broken-template",
+                        "host" to "{{ metaValues.missing }}",
+                        "uptimeCheckInterval" to 60,
+                    )
+                )
+
+                then("it should return an invalid-params protocol error and not create the monitor") {
+                    response.shouldHaveError(McpSchema.ErrorCodes.INVALID_PARAMS, "it references `missing`")
+                    dnsMonitorRepository.findByName("mcp-created-dns-monitor-with-broken-template").shouldBeNull()
                 }
             }
 

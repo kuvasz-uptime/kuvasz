@@ -1,0 +1,17 @@
+http-monitors:
+  - name: templated-prod
+    url: "https://{{ metaValues.host }}/health"
+    uptime-check-interval: 120
+    request-headers:
+      X-Environment: "{{ metaValues.env }}"
+    meta-values: &templated-base
+      host: prod.example.com
+      env: production
+  - name: templated-staging
+    url: "https://{{ metaValues.host }}/health"
+    uptime-check-interval: 120
+    request-headers:
+      X-Environment: "{{ metaValues.env }}"
+    meta-values:
+      <<: *templated-base
+      host: staging.example.com

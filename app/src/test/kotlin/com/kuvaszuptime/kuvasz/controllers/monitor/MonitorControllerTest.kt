@@ -54,6 +54,7 @@ import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 import io.micronaut.http.HttpHeaders
 import io.micronaut.http.HttpRequest
 import io.micronaut.http.HttpStatus
@@ -1187,9 +1188,12 @@ class MonitorControllerTest(
                 val dns = createDnsMonitor(dnsMonitorRepository, monitorName = "invalid-meta-dns")
                 val docker = createDockerMonitor(dockerMonitorRepository, monitorName = "invalid-meta-docker")
                 val invalidMonitorsByYamlKey = mapOf(
-                    "http-monitors" to HttpMonitorExportDto.fromMonitorRecord(http).copy(metaValues = invalidMetaValues),
-                    "push-monitors" to PushMonitorExportDto.fromMonitorRecord(push).copy(metaValues = invalidMetaValues),
-                    "icmp-monitors" to IcmpMonitorExportDto.fromMonitorRecord(icmp).copy(metaValues = invalidMetaValues),
+                    "http-monitors" to
+                        HttpMonitorExportDto.fromMonitorRecord(http).copy(metaValues = invalidMetaValues),
+                    "push-monitors" to
+                        PushMonitorExportDto.fromMonitorRecord(push).copy(metaValues = invalidMetaValues),
+                    "icmp-monitors" to
+                        IcmpMonitorExportDto.fromMonitorRecord(icmp).copy(metaValues = invalidMetaValues),
                     "tcp-monitors" to TcpMonitorExportDto.fromMonitorRecord(tcp).copy(metaValues = invalidMetaValues),
                     "dns-monitors" to DnsMonitorExportDto.fromMonitorRecord(dns).copy(metaValues = invalidMetaValues),
                     "docker-monitors" to
@@ -1224,6 +1228,53 @@ class MonitorControllerTest(
                         dnsMonitorRepository.findByName(dns.name),
                         dockerMonitorRepository.findByName(docker.name),
                     ).forEach { it.shouldNotBeNull().metaValuesAsMap().shouldBeEmpty() }
+                }
+            }
+
+            `when`("a monitor in the uploaded YAML has a target template that can't be resolved") {
+                val existing = createHttpMonitor(httpMonitorRepository, monitorName = "keep-me", displayName = "Before")
+                val brokenIcmpMonitor = mapOf(
+                    "name" to "broken-template-icmp",
+                    "host" to "{{ metaValues.missing }}.example.com",
+                    "uptime-check-interval" to 60,
+                    "packet-count" to 3,
+                    "timeout-seconds" to 5,
+                    "packet-loss-threshold" to 50,
+                    "failure-count-threshold" to 1,
+                    "enabled" to true,
+                    "metrics-history-enabled" to false,
+                    "ignore-connectivity-check" to false,
+                    "integrations" to emptyList<String>(),
+                    "meta-values" to mapOf("other" to "s3cr3t"),
+                )
+                val yamlContent = yamlMapper.writeValueAsBytes(
+                    mapOf(
+                        "http-monitors" to listOf(
+                            HttpMonitorExportDto.fromMonitorRecord(existing).copy(displayName = "After")
+                        ),
+                        "icmp-monitors" to listOf(brokenIcmpMonitor),
+                    )
+                )
+
+                then("it should return 400 naming the target, and import nothing, with or without a dry run") {
+                    listOf(true, false).forEach { dryRun ->
+                        val multipartBody = MultipartBody.builder()
+                            .addPart("file", "broken-template.yml", MediaType.APPLICATION_YAML_TYPE, yamlContent)
+                            .build()
+                        val request = HttpRequest.POST("/api/v2/monitors/import/yaml?dryRun=$dryRun", multipartBody)
+                            .contentType(MediaType.MULTIPART_FORM_DATA_TYPE)
+                            .accept(MediaType.APPLICATION_JSON_TYPE)
+
+                        val ex = shouldThrow<HttpClientResponseException> {
+                            client.exchange(request, ServiceError::class.java).awaitFirst()
+                        }
+                        ex.status shouldBe HttpStatus.BAD_REQUEST
+                        ex.message shouldContain
+                            "The host of the monitor [broken-template-icmp] is invalid: it references `missing`"
+                        ex.message shouldNotContain "s3cr3t"
+                    }
+                    httpMonitorRepository.findByName("keep-me").shouldNotBeNull().displayName shouldBe "Before"
+                    icmpMonitorRepository.findByName("broken-template-icmp").shouldBeNull()
                 }
             }
 
