@@ -4,6 +4,7 @@ import com.kuvaszuptime.kuvasz.models.MonitorType
 import com.kuvaszuptime.kuvasz.models.handlers.IntegrationEventType
 import com.kuvaszuptime.kuvasz.models.handlers.WebhookHttpMethod
 import com.kuvaszuptime.kuvasz.models.handlers.webhook.GenericWebhookMessage
+import com.kuvaszuptime.kuvasz.models.handlers.webhook.WebhookMetaValues
 import com.kuvaszuptime.kuvasz.models.monitor.MonitorID
 import com.kuvaszuptime.kuvasz.util.toUri
 import io.kotest.assertions.fail
@@ -15,6 +16,7 @@ import io.micronaut.http.HttpStatus
 import io.micronaut.http.MediaType
 import io.micronaut.test.extensions.kotest5.annotation.MicronautTest
 import org.mockserver.integration.ClientAndServer
+import org.mockserver.matchers.MatchType
 import org.mockserver.model.HttpRequest.request
 import org.mockserver.model.HttpResponse.response
 import org.mockserver.model.JsonBody
@@ -42,13 +44,14 @@ class GenericWebhookClientTest(
         monitorDetailsUrl = "/http-monitors/123",
         timestamp = 1278432,
         type = IntegrationEventType.HTTP_DOWN,
-        eventDetails = "nice details!"
+        eventDetails = "nice details!",
+        metaValues = WebhookMetaValues(mapOf("customer" to "acme")),
     )
 
     context("the webhook client") {
 
         @Suppress("MaxLineLength")
-        should("send a correct POST request - generic message") {
+        should("send a correct POST request - generic message, without the meta values of the monitor") {
 
             val request = request()
                 .withMethod(HttpMethod.POST.name)
@@ -56,7 +59,8 @@ class GenericWebhookClientTest(
                 .withHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON)
                 .withBody(
                     JsonBody.json(
-                        """{"monitorId":123,"monitorUrn":"http:test","monitorName":"test","monitorLabel":"Test monitor","monitorDetailsUrl":"/http-monitors/123","timestamp":1278432,"type":"HTTP_DOWN","eventDetails":"nice details!"}"""
+                        """{"monitorId":123,"monitorUrn":"http:test","monitorName":"test","monitorLabel":"Test monitor","monitorDetailsUrl":"/http-monitors/123","timestamp":1278432,"type":"HTTP_DOWN","eventDetails":"nice details!"}""",
+                        MatchType.STRICT,
                     )
                 )
 

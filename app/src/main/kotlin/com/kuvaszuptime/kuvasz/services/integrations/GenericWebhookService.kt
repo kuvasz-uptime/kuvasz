@@ -31,6 +31,7 @@ import com.kuvaszuptime.kuvasz.models.events.SSLWillExpireEvent
 import com.kuvaszuptime.kuvasz.models.handlers.WebhookHttpMethod
 import com.kuvaszuptime.kuvasz.models.handlers.WebhookNotificationConfig
 import com.kuvaszuptime.kuvasz.models.monitor.dns.DnsRecordType
+import com.kuvaszuptime.kuvasz.models.monitor.http.toJsonNode
 import com.kuvaszuptime.kuvasz.models.monitor.ssl.CertificateInfo
 import com.kuvaszuptime.kuvasz.models.monitor.ssl.SSLValidationError
 import com.kuvaszuptime.kuvasz.util.getCurrentTimestamp
@@ -91,27 +92,34 @@ class GenericWebhookService(
         private val logger = loggerFor<GenericWebhookService>()
     }
 
+    // Shows the mechanism in the test messages, e.g. with `{{ ctx.metaValues.environment }}`
+    private val testMetaValues = mapOf("environment" to "test").toJsonNode()
+
     private val testHttpMonitorRecord = HttpMonitorRecord().apply {
         id = 1
         setName("Test monitor")
+        metaValues = testMetaValues
         sensitiveUrl = false
         url = "https://test.monitor"
     }
     private val testPushMonitorRecord = PushMonitorRecord().apply {
         id = 2
         setName("Test monitor")
+        metaValues = testMetaValues
     }
 
     @Suppress("MagicNumber")
     private val testIcmpMonitorRecord = IcmpMonitorRecord().apply {
         id = 3
         setName("Test monitor")
+        metaValues = testMetaValues
     }
 
     @Suppress("MagicNumber")
     private val testTcpMonitorRecord = TcpMonitorRecord().apply {
         id = 4
         setName("Test monitor")
+        metaValues = testMetaValues
         host = "test.monitor"
         port = 8080
     }
@@ -120,6 +128,7 @@ class GenericWebhookService(
     private val testDnsMonitorRecord = DnsMonitorRecord().apply {
         id = 5
         setName("Test monitor")
+        metaValues = testMetaValues
         host = "test.monitor"
     }
 
@@ -127,6 +136,7 @@ class GenericWebhookService(
     private val testDockerMonitorRecord = DockerMonitorRecord().apply {
         id = 6
         setName("Test monitor")
+        metaValues = testMetaValues
         dockerHost = "local"
         container = "test-container"
     }

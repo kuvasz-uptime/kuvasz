@@ -62,6 +62,10 @@ class MonitorTargetsTest : BehaviorSpec({
                 }
         }
 
+        then("a plain URL should be used as it is, as it is validated on input") {
+            httpMonitor("https://example.com/path.").resolvedUrl() shouldBe "https://example.com/path."
+        }
+
         then("the display URL should be resolved, masked if it's sensitive, and fall back to the template") {
             httpMonitor("https://{{ metaValues.host }}", mapOf("host" to "example.com"))
                 .safeDisplayUrl shouldBe "https://example.com"
@@ -97,12 +101,20 @@ class MonitorTargetsTest : BehaviorSpec({
             }
         }
 
-        then("a value with a line break should be rejected") {
+        then("a template that renders a line break should be rejected") {
             shouldBeInvalidTarget("request header [X-Tenant]", "http-monitor", "it must not contain line breaks") {
-                httpMonitor("https://example.com")
-                    .setRequestHeaders(mapOf("X-Tenant" to "acme\r\nX-Injected: $secret").toJsonNode())
+                httpMonitor("https://example.com", mapOf("token" to secret))
+                    .setRequestHeaders(
+                        mapOf("X-Tenant" to "acme\r\nX-Injected: {{ metaValues.token }}").toJsonNode()
+                    )
                     .resolvedRequestHeaders()
             }
+        }
+
+        then("a plain value should be sent as it is") {
+            httpMonitor("https://example.com")
+                .setRequestHeaders(mapOf("X-Tenant" to "acme\nnext").toJsonNode())
+                .resolvedRequestHeaders() shouldContainExactly mapOf("X-Tenant" to "acme\nnext")
         }
     }
 
@@ -134,6 +146,20 @@ class MonitorTargetsTest : BehaviorSpec({
                     .setMetaValues(emptyMap<String, String>().toJsonNode())
                     .resolvedContainer()
             }
+        }
+
+        then("only a value that can render differently than before should be checked before it's saved") {
+            val template = "{{ metaValues.host }}"
+            val previous = icmpMonitor(template, mapOf("host" to "a.example.com"))
+            val sameMetaValues = icmpMonitor(template, mapOf("host" to "a.example.com"))
+            val otherMetaValues = icmpMonitor(template, mapOf("host" to "b.example.com"))
+
+            sameMetaValues.needsTargetValidationOnSave("-new", null, null) shouldBe true
+            sameMetaValues.needsTargetValidationOnSave("-other", previous, "-legacy") shouldBe true
+            sameMetaValues.needsTargetValidationOnSave("-legacy", previous, "-legacy") shouldBe false
+            otherMetaValues.needsTargetValidationOnSave("-legacy", previous, "-legacy") shouldBe false
+            sameMetaValues.needsTargetValidationOnSave(template, previous, template) shouldBe false
+            otherMetaValues.needsTargetValidationOnSave(template, previous, template) shouldBe true
         }
 
         then("the display value should be resolved, and fall back to the template") {

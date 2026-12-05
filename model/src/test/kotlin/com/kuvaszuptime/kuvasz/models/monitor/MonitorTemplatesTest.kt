@@ -65,7 +65,25 @@ class MonitorTemplatesTest : BehaviorSpec({
         then("a missing meta value should be named") {
             shouldBeRejected("https://{{ metaValues.missing }}/$secret", "references `missing`")
             shouldBeRejected("{{ metaValues.missing }}", "which is not one of its meta values")
-            shouldBeRejected("{{ unknownVariable }}", "references `unknownVariable`")
+            shouldBeRejected("{{ metaValues [ 'missing' ] }}", "references `missing`")
+            shouldBeRejected("{{ metaValues[\"missing\"] }}", "references `missing`")
+        }
+
+        then("an unknown variable should be named, and pointed to the meta values") {
+            shouldBeRejected("{{ unknownVariable }}", "references `unknownVariable`, which is not defined")
+            shouldBeRejected(
+                "{{ metavalues.host }}",
+                "references `metavalues`, which is not defined, only `metaValues` is",
+            )
+        }
+
+        then("a missing key that the template doesn't contain should not be named, as it can be a meta value") {
+            listOf(
+                "{{ metaValues[metaValues.token] }}",
+                "{{ metaValues[metaValues.token ~ ''] }}",
+                "{{ metaValues['mis' ~ 'sing'] }}",
+                "{{ metaValues.host }}{{ metaValues[metaValues.port] }}",
+            ).forEach { shouldBeRejected(it, "it references a key that is not one of its meta values") }
         }
 
         then("a syntax error should be reported with its line") {

@@ -7,6 +7,7 @@ import io.pebbletemplates.pebble.cache.tag.NoOpTagCache
 import io.pebbletemplates.pebble.cache.template.CaffeineTemplateCache
 import io.pebbletemplates.pebble.error.AttributeNotFoundException
 import io.pebbletemplates.pebble.error.ParserException
+import io.pebbletemplates.pebble.error.RootAttributeNotFoundException
 import io.pebbletemplates.pebble.loader.StringLoader
 import java.io.StringWriter
 
@@ -44,8 +45,15 @@ object MonitorTemplates {
             return StringWriter().also { writer ->
                 engine.getTemplate(template).evaluate(writer, context)
             }.toString()
+        } catch (ex: RootAttributeNotFoundException) {
+            "it references `${ex.attributeName}`, which is not defined, only `$META_VALUES_VARIABLE` is"
         } catch (ex: AttributeNotFoundException) {
-            "it references `${ex.attributeName}`, which is not one of its meta values"
+            // The key can be computed from a meta value, so it's only named if the template contains it anyway
+            if (ex.attributeName in template) {
+                "it references `${ex.attributeName}`, which is not one of its meta values"
+            } else {
+                "it references a key that is not one of its meta values"
+            }
         } catch (ex: ParserException) {
             "its template syntax is invalid at line ${ex.lineNumber}"
         } catch (_: RuntimeException) {

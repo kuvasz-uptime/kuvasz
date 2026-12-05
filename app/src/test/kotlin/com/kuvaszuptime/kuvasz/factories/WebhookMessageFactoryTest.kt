@@ -10,7 +10,9 @@ import com.kuvaszuptime.kuvasz.models.events.HttpMonitorDownEvent
 import com.kuvaszuptime.kuvasz.models.events.HttpMonitorUpEvent
 import com.kuvaszuptime.kuvasz.models.events.MaintenanceWindowStartEvent
 import com.kuvaszuptime.kuvasz.models.handlers.IntegrationEventType
+import com.kuvaszuptime.kuvasz.models.handlers.webhook.WebhookMetaValues
 import com.kuvaszuptime.kuvasz.models.monitor.dns.DnsRecordType
+import com.kuvaszuptime.kuvasz.models.monitor.http.toJsonNode
 import io.kotest.assertions.throwables.shouldThrowAny
 import io.kotest.core.spec.style.ShouldSpec
 import io.kotest.matchers.shouldBe
@@ -163,6 +165,50 @@ class WebhookMessageFactoryTest(private val factory: WebhookMessageFactory) : Sh
                 monitorName shouldBe ""
                 monitorLabel shouldBe ""
             }
+        }
+    }
+
+    context("the meta values of the monitor") {
+
+        val event = HttpMonitorUpEvent(
+            monitor = HttpMonitorRecord().apply {
+                id = 23423
+                setName("payments")
+                sensitiveUrl = false
+                url = "https://irrelevant"
+                metaValues = mapOf("customer" to "acme", "team" to "<payments & billing>").toJsonNode()
+            },
+            status = HttpStatus.OK,
+            latency = 123,
+            previousEvent = null,
+        )
+
+        should("be available in the templates") {
+            factory.fromEvent(event, "{{ ctx.metaValues.customer }}|{{ ctx.metaValues['customer'] }}") shouldBe
+                "acme|acme"
+        }
+
+        should("be escaped like every other value of the context") {
+            factory.fromEvent(event, "{{ ctx.metaValues.team }}") shouldBe "&lt;payments &amp; billing&gt;"
+            factory.fromEvent(event, "{{ ctx.metaValues.team | raw }}") shouldBe "<payments & billing>"
+        }
+
+        should("render a missing one as an empty string, so a default can be given for it") {
+            factory.fromEvent(event, "[{{ ctx.metaValues.missing }}]") shouldBe "[]"
+            factory.fromEvent(event, "{{ ctx.metaValues.missing | default('n/a') }}") shouldBe "n/a"
+            factory.fromEvent(event, "{% if ctx.metaValues.missing is empty %}none{% endif %}") shouldBe "none"
+        }
+
+        should("be iterable") {
+            factory.fromEvent(event, "{% for entry in ctx.metaValues %}{{ entry.key }};{% endfor %}") shouldBe
+                "customer;team;"
+        }
+
+        should("be empty for a maintenance event, which is not about a single monitor") {
+            val window = MaintenanceWindowRecord().setId(99).setName("test_window").setEnabled(true)
+
+            factory.fromEvent(MaintenanceWindowStartEvent(window), "[{{ ctx.metaValues.customer }}]") shouldBe "[]"
+            factory.fromEvent(MaintenanceWindowStartEvent(window)).metaValues shouldBe WebhookMetaValues(emptyMap())
         }
     }
 

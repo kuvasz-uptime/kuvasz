@@ -33,6 +33,18 @@ fun MonitorRecord.resolveHostTarget(field: String, value: String): String =
     }
 
 /**
+ * A target that renders the same as before is not checked again before it's saved, so a monitor that was saved before
+ * the rules of its target existed doesn't fail the startup or an unrelated update. Its checks report it instead.
+ */
+fun MonitorRecord.needsTargetValidationOnSave(
+    value: String,
+    previous: MonitorRecord?,
+    previousValue: String?,
+): Boolean =
+    value != previousValue ||
+        MonitorTemplates.isTemplate(value) && metaValuesAsMap() != previous?.metaValuesAsMap()
+
+/**
  * For logs, metrics and labels, which must not fail: the resolved value if there is one, the template otherwise.
  */
 fun MonitorRecord.displayTarget(value: String): String =

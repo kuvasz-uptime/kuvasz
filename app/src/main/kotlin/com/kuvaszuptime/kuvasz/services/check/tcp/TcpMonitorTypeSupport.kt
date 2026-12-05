@@ -2,6 +2,7 @@ package com.kuvaszuptime.kuvasz.services.check.tcp
 
 import com.kuvaszuptime.kuvasz.jooq.tables.records.TcpMonitorRecord
 import com.kuvaszuptime.kuvasz.models.dto.monitor.TcpMonitorDetailsDto
+import com.kuvaszuptime.kuvasz.models.monitor.needsTargetValidationOnSave
 import com.kuvaszuptime.kuvasz.models.monitor.tcp.TcpMonitorCreator
 import com.kuvaszuptime.kuvasz.models.monitor.tcp.resolvedHost
 import com.kuvaszuptime.kuvasz.repositories.TcpMetricsLogRepository
@@ -24,7 +25,9 @@ class TcpMonitorTypeSupport(
      * reference instead of silently connecting directly.
      */
     override fun beforeUpsert(previous: TcpMonitorRecord?, toUpsert: TcpMonitorRecord) {
-        toUpsert.resolvedHost()
+        if (toUpsert.needsTargetValidationOnSave(toUpsert.host, previous, previous?.host)) {
+            toUpsert.resolvedHost()
+        }
         val proxy = toUpsert.proxy.nullIfBlank()
         if (proxy != null && proxy != previous?.proxy) {
             proxyRegistry.requireConfiguredProxy(proxy)

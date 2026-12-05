@@ -1309,6 +1309,23 @@ class IcmpMonitorControllerTest(
                         .metaValuesAsMap() shouldContainExactly mapOf("target" to "old.example.com")
                 }
             }
+
+            `when`("a plain host was saved before the rules of the hosts existed") {
+                val monitor = createIcmpMonitor(monitorRepository, host = "-legacy", uptimeCheckInterval = 60)
+                monitorClient.updateMonitor(monitor.id, mapper.createObjectNode().put("uptimeCheckInterval", 120))
+                val ex = shouldThrow<HttpClientResponseException> {
+                    monitorClient.updateMonitor(monitor.id, mapper.createObjectNode().put("host", "-other"))
+                }
+
+                then("an unrelated update should be saved, but a new host should be checked") {
+                    with(monitorRepository.findById(monitor.id, null).shouldNotBeNull()) {
+                        host shouldBe "-legacy"
+                        uptimeCheckInterval shouldBe 120
+                    }
+                    ex.status shouldBe HttpStatus.BAD_REQUEST
+                    ex.message shouldContain "start with a hyphen"
+                }
+            }
         }
 
         given("the category of a ICMP monitor") {

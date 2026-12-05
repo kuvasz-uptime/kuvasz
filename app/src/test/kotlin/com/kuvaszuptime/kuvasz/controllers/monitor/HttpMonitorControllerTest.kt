@@ -3236,6 +3236,45 @@ class HttpMonitorControllerTest(
                     monitorClient.getMonitorDetails(monitor.id).resolvedUrl shouldBe "https://example.com/new"
                 }
             }
+
+            `when`("a request header value looked like a template before the meta values existed") {
+                val monitor = createHttpMonitor(
+                    monitorRepository,
+                    uptimeCheckInterval = 60,
+                    requestHeaders = mapOf("X-Filter" to "{{legacy}}"),
+                )
+                monitorClient.updateMonitor(monitor.id, mapper.createObjectNode().put("uptimeCheckInterval", 120))
+                monitorClient.updateMonitor(
+                    monitor.id,
+                    mapper.createObjectNode().apply {
+                        putObject("requestHeaders").put("X-Filter", "{{legacy}}").put("X-New", "plain")
+                    },
+                )
+                val changedHeaderEx = shouldThrow<HttpClientResponseException> {
+                    monitorClient.updateMonitor(
+                        monitor.id,
+                        mapper.createObjectNode().apply { putObject("requestHeaders").put("X-Filter", "{{other}}") },
+                    )
+                }
+                val changedMetaValuesEx = shouldThrow<HttpClientResponseException> {
+                    monitorClient.updateMonitor(
+                        monitor.id,
+                        mapper.createObjectNode().apply { putObject("metaValues").put("other", "value") },
+                    )
+                }
+
+                then("the unchanged value should not block an update, but a change that affects it should be checked") {
+                    with(monitorRepository.findById(monitor.id, null).shouldNotBeNull()) {
+                        uptimeCheckInterval shouldBe 120
+                        requestHeadersAsMap() shouldContainExactly mapOf("X-Filter" to "{{legacy}}", "X-New" to "plain")
+                        metaValuesAsMap().shouldBeEmpty()
+                    }
+                    listOf(changedHeaderEx, changedMetaValuesEx).forEach { ex ->
+                        ex.status shouldBe HttpStatus.BAD_REQUEST
+                        ex.message shouldContain "The request header [X-Filter] of the monitor"
+                    }
+                }
+            }
         }
 
         given("the category of a HTTP monitor") {

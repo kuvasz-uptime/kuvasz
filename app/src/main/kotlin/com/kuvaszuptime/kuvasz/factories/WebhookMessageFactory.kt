@@ -18,12 +18,14 @@ import com.kuvaszuptime.kuvasz.models.events.SSLMonitorEvent
 import com.kuvaszuptime.kuvasz.models.events.UptimeMonitorEvent
 import com.kuvaszuptime.kuvasz.models.events.formatters.PlainTextMessageFormatter
 import com.kuvaszuptime.kuvasz.models.handlers.webhook.GenericWebhookMessage
+import com.kuvaszuptime.kuvasz.models.handlers.webhook.WebhookMetaValues
 import com.kuvaszuptime.kuvasz.models.monitor.MonitorID
 import com.kuvaszuptime.kuvasz.models.monitor.dns.monitorId
 import com.kuvaszuptime.kuvasz.models.monitor.docker.monitorId
 import com.kuvaszuptime.kuvasz.models.monitor.effectiveName
 import com.kuvaszuptime.kuvasz.models.monitor.http.monitorId
 import com.kuvaszuptime.kuvasz.models.monitor.icmp.monitorId
+import com.kuvaszuptime.kuvasz.models.monitor.metaValuesAsMap
 import com.kuvaszuptime.kuvasz.models.monitor.push.monitorId
 import com.kuvaszuptime.kuvasz.models.monitor.relativeDetailsUrl
 import com.kuvaszuptime.kuvasz.models.monitor.tcp.monitorId
@@ -63,6 +65,7 @@ class WebhookMessageFactory(private val templateEngine: PebbleEngine) {
             timestamp = event.dispatchedAt.toInstant().toEpochMilli(),
             type = event.toIntegrationEventType(),
             eventDetails = event.toFormattedMessage(),
+            metaValues = WebhookMetaValues(event.monitor.metaValuesAsMap()),
         )
 
     fun fromEvent(event: NotifiableEvent, literalTemplate: String): String {
@@ -83,6 +86,7 @@ class WebhookMessageFactory(private val templateEngine: PebbleEngine) {
             timestamp = event.dispatchedAt.toInstant().toEpochMilli(),
             type = event.toIntegrationEventType(),
             eventDetails = PlainTextMessageFormatter.toFormattedMessage(event),
+            metaValues = WebhookMetaValues(emptyMap()),
         )
 
     @Suppress("NotImplementedDeclaration")

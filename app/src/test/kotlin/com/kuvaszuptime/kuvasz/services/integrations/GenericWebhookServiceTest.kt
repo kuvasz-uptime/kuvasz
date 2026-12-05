@@ -120,6 +120,7 @@ class GenericWebhookServiceTest(
 
                 genericMessages.forAll { message ->
                     message.monitorName shouldBe "Test monitor"
+                    message.metaValues["environment"] shouldBe "test"
                 }
                 genericMessages.forExactly(5) { message ->
                     message.monitorId shouldBe 1
@@ -224,6 +225,7 @@ class GenericWebhookServiceTest(
                     "X-Custom-Header" to "custom-value",
                     "X-Event-Type" to "{{ ctx.type }}",
                     "ThisIsAlsoTemplated" to "{{ ctx.monitorName}}",
+                    "X-Environment" to "{{ ctx.metaValues.environment }}",
                 )
             )
 
@@ -250,6 +252,7 @@ class GenericWebhookServiceTest(
                             "X-Custom-Header" to "custom-value",
                             "X-Event-Type" to "PUSH_DOWN",
                             "ThisIsAlsoTemplated" to "Test monitor",
+                            "X-Environment" to "test",
                         ),
                         payload = any(),
                     )
@@ -260,7 +263,7 @@ class GenericWebhookServiceTest(
         `when`("the url is templated") {
             val config = buildConfig(
                 excludedEventTypes = IntegrationEventType.entries.minus(IntegrationEventType.PUSH_DOWN),
-                targetUrl = "https://irrelevant.com/webhook/{{ ctx.type }}",
+                targetUrl = "https://irrelevant.com/webhook/{{ ctx.type }}?env={{ ctx.metaValues.environment }}",
             )
 
             every {
@@ -281,7 +284,7 @@ class GenericWebhookServiceTest(
                 verify(exactly = 1) {
                     mockClient.sendMessage(
                         httpMethod = WebhookHttpMethod.POST,
-                        url = URI("https://irrelevant.com/webhook/PUSH_DOWN"),
+                        url = URI("https://irrelevant.com/webhook/PUSH_DOWN?env=test"),
                         headers = any(),
                         payload = any(),
                     )
