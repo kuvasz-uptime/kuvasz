@@ -7,7 +7,7 @@ pluginManagement {
 }
 
 plugins {
-    id("io.micronaut.platform.catalog") version "5.0.2"
+    id("io.micronaut.platform.catalog") version "5.1.0"
 }
 
 dependencyResolutionManagement {
