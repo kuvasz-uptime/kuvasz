@@ -9,6 +9,7 @@ import com.kuvaszuptime.kuvasz.models.monitor.dns.resolvedHost
 import com.kuvaszuptime.kuvasz.models.monitor.docker.resolvedContainer
 import com.kuvaszuptime.kuvasz.models.monitor.http.resolvedRequestHeaders
 import com.kuvaszuptime.kuvasz.models.monitor.http.resolvedUrl
+import com.kuvaszuptime.kuvasz.models.monitor.http.resolvedUrlOrNull
 import com.kuvaszuptime.kuvasz.models.monitor.http.safeDisplayUrl
 import com.kuvaszuptime.kuvasz.models.monitor.http.toJsonNode
 import com.kuvaszuptime.kuvasz.models.monitor.icmp.resolvedHost
@@ -16,6 +17,7 @@ import com.kuvaszuptime.kuvasz.models.monitor.tcp.resolvedHost
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.maps.shouldContainExactly
+import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
@@ -64,6 +66,14 @@ class MonitorTargetsTest : BehaviorSpec({
 
         then("a plain URL should be used as it is, as it is validated on input") {
             httpMonitor("https://example.com/path.").resolvedUrl() shouldBe "https://example.com/path."
+        }
+
+        then("the URL for the places that must not fail, e.g. a link, should only be a valid one") {
+            resolvedUrlOrNull("https://{{ metaValues.host }}", mapOf("host" to "example.com")) shouldBe
+                "https://example.com"
+            resolvedUrlOrNull("{{ metaValues.url }}", mapOf("url" to "javascript:alert(1)")).shouldBeNull()
+            resolvedUrlOrNull("https://{{ metaValues.missing }}", emptyMap()).shouldBeNull()
+            resolvedUrlOrNull("https://example.com/path.", emptyMap()) shouldBe "https://example.com/path."
         }
 
         then("the display URL should be resolved, masked if it's sensitive, and fall back to the template") {

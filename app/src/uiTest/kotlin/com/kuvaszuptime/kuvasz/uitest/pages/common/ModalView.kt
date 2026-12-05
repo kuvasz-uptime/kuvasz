@@ -85,6 +85,44 @@ abstract class ModalView(protected val page: Page) {
         page.waitForFunction("select => !select.tomselect.refreshTimeout", select)
     }
 
+    // The description of a field, which the info icon of its label shows in a tooltip. Bootstrap moves the title of
+    // the icon to another attribute once the tooltip is set up.
+    fun fieldDescription(inputId: String): String? =
+        modal.locator("label[for='$inputId'] [data-bs-toggle='tooltip']")
+            .evaluate("icon => icon.getAttribute('data-bs-original-title') ?? icon.getAttribute('title')") as String?
+
+    // The accordion of the meta values every monitor form has, whose id is prefixed with the type of the monitor
+    private val metaValuesAccordionToggle: Locator
+        get() = modal.locator("[data-testid^='accordion-toggle-'][data-testid$='-monitor-meta-values']")
+
+    fun openMetaValues() {
+        val toggleTestId = checkNotNull(metaValuesAccordionToggle.getAttribute("data-testid"))
+        openAccordion(toggleTestId.removePrefix("accordion-toggle-"))
+    }
+
+    val newMetaValueKeyInput: Locator get() = modal.locator("[id$='-newMetaValueKey-input']")
+    val newMetaValueValueInput: Locator get() = modal.locator("[id$='-newMetaValueValue-input']")
+    val addMetaValueButton: Locator get() = modal.getByTestId("add-key-value-button-metaValues")
+    val metaValueRows: Locator get() = modal.getByTestId("key-value-row-metaValues")
+
+    fun setNewMetaValue(key: String, value: String) {
+        openMetaValues()
+        newMetaValueKeyInput.fill(key)
+        newMetaValueValueInput.fill(value)
+    }
+
+    fun addMetaValue(key: String, value: String) {
+        setNewMetaValue(key, value)
+        addMetaValueButton.click()
+    }
+
+    fun metaValueRow(key: String): Locator = metaValueRows.filter(Locator.FilterOptions().setHasText(key))
+
+    fun removeMetaValue(key: String) {
+        openMetaValues()
+        metaValueRow(key).getByTestId("remove-key-value-button-metaValues").click()
+    }
+
     // The checkboxes of the integrations accordion, which stays collapsed (but rendered) until it is opened.
     val integrationCheckboxes: Locator get() = modal.getByTestId("integration-checkbox")
 

@@ -6611,7 +6611,7 @@ components:
         resolvedUrl:
           type: string
           description: "The URL with the meta values of the monitor filled in, or\
-            \ null if it can't be rendered"
+            \ null if it can't be rendered into a valid URL"
           nullable: true
     HttpMonitorDto:
       required:

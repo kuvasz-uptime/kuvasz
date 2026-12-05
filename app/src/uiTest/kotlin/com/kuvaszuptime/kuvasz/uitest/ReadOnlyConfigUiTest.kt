@@ -76,8 +76,20 @@ class ReadOnlyConfigUiTest : UiTestSpec() {
                 list,
                 "yaml-icmp-monitor",
                 "name" to "yaml-icmp-monitor",
-                "host" to "127.0.0.1",
+                "host" to "{{ metaValues.host }}",
             )
+            // The meta values are listed, but they can't be changed
+            with(UpsertModalReadOnlyView(page)) {
+                openMetaValues()
+                assertThat(metaValueRows).hasCount(2)
+                assertThat(metaValueRow("team")).containsText("core")
+                assertThat(metaValueRow("team").getByTestId("remove-key-value-button-metaValues")).isDisabled()
+                assertThat(newMetaValueKeyInput).isDisabled()
+                assertThat(newMetaValueValueInput).isDisabled()
+                assertThat(addMetaValueButton).isDisabled()
+            }
+            // The heading shows the host that is checked
+            assertThat(page.locator("#icmp-monitor-detail-heading")).containsText("127.0.0.1")
         }
 
         "YAML-configured TCP monitors are read-only on the list, detail page and config modal" {

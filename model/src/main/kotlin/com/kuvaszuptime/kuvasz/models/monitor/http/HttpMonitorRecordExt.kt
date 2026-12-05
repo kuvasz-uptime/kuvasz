@@ -31,6 +31,10 @@ val HttpMonitorRecord.safeDisplayUrl: String
 
 private val urlRegex = Regex(Validation.URI_REGEX)
 
+fun resolvedUrlOrNull(url: String, metaValues: Map<String, String>): String? =
+    MonitorTemplates.renderOrNull(url, metaValues)
+        ?.takeIf { resolved -> !MonitorTemplates.isTemplate(url) || urlRegex.matches(resolved) }
+
 fun HttpMonitorRecord.resolvedUrl(): String =
     resolveTarget("url", url).also { resolved ->
         // A plain URL is validated on input like it always was, so only a rendered one is checked here

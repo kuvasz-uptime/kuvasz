@@ -2742,6 +2742,69 @@ test('monitor forms populate, reset and send the display name', () => {
     });
 });
 
+const everyMonitorForm = (errorMessages = {}) => [
+    upsertHttpMonitorForm(null, errorMessages, 'category-select', false, 'select', [], 'proxy-select', [], '(not configured)', 0),
+    upsertPushMonitorForm(null, errorMessages, 'category-select', false, 0),
+    upsertIcmpMonitorForm(null, errorMessages, 'category-select', false, 0),
+    upsertTcpMonitorForm(null, errorMessages, 'category-select', false, 'proxy-select', [], '(not configured)', 0),
+    upsertDnsMonitorForm(null, errorMessages, 'category-select', false, 0),
+    upsertDockerMonitorForm(
+        null, errorMessages, 'category-select', false, 'host-select', 'container-select', ['local'], '(not configured)', 0,
+    ),
+];
+
+test('monitor forms populate, edit, send and reset the meta values, without changing the source monitor', () => {
+    everyMonitorForm().forEach((form) => {
+        const source = {name: 'payments', metaValues: {env: 'prod', team: 'core'}};
+        form.populateFrom(source);
+        assert.deepEqual(form.metaValues, {env: 'prod', team: 'core'});
+
+        Object.assign(form, {newMetaValueKey: 'customer', newMetaValueValue: 'acme'});
+        form.validateNewMetaValue();
+        form.addMetaValue();
+        form.removeMetaValue('team');
+        assert.deepEqual(form.buildRequestBody().metaValues, {env: 'prod', customer: 'acme'});
+        assert.equal(form.newMetaValueKey, '');
+        assert.equal(form.newMetaValueValue, '');
+        assert.equal(form.isMetaValueAddable, false);
+        // An abandoned edit would otherwise show up the next time the form is reset to the monitor
+        assert.deepEqual(source.metaValues, {env: 'prod', team: 'core'});
+
+        // A key that is added again replaces its value
+        Object.assign(form, {newMetaValueKey: 'env', newMetaValueValue: 'staging'});
+        form.addMetaValue();
+        assert.deepEqual(form.metaValues, {env: 'staging', customer: 'acme'});
+
+        form.populateFrom(null);
+        assert.deepEqual(form.buildRequestBody().metaValues, {});
+    });
+});
+
+test('validateNewMetaValue follows the key and value rules of the server, and only lets a valid entry be added', () => {
+    const cases = [
+        // [key, value, expected error, addable]
+        ['', '', null, false],
+        ['env', '', null, true],
+        ['_Env_1', '{{ not a template here }} é', null, true],
+        ['1env', 'prod', 'KEY', false],
+        ['my-key', 'prod', 'KEY', false],
+        ['a.b', 'prod', 'KEY', false],
+        ['env ', 'prod', 'KEY', false],
+        ['env', 'a\tb', 'VALUE', false],
+        ['env', 'a\u0085b', 'VALUE', false],
+        ['', 'a\u0000b', 'VALUE', false],
+    ];
+    for (const [key, value, expectedError, expectedAddable] of cases) {
+        const [form] = everyMonitorForm({metaValueKeyInvalid: 'KEY', metaValueValueInvalid: 'VALUE'});
+        form.populateFrom(null);
+        Object.assign(form, {newMetaValueKey: key, newMetaValueValue: value});
+        form.addMetaValue();
+        const label = `key=${JSON.stringify(key)} value=${JSON.stringify(value)}`;
+        assert.equal(form.errors.newMetaValue, expectedError, label);
+        assert.deepEqual(form.metaValues, expectedAddable ? {[key]: value} : {}, label);
+    }
+});
+
 test('validateCategory flags categories longer than 100 characters', () => {
     const form = upsertHttpMonitorForm(null, {categoryTooLong: 'too long'}, 'category-select', false, 'select', [], 'proxy-select', [], '(not configured)', 0);
     form.populateFrom(null);
@@ -3068,7 +3131,7 @@ test('upsert creates a monitor and redirects to its page', async (t) => {
     assert.equal(requests[0].method, 'POST');
     assert.deepEqual(requests[0].body, {
         name: 'ping', displayName: null, failureCountThreshold: 1, integrations: [], category: null,
-        ignoreConnectivityCheck: false, host: 'example.com',
+        ignoreConnectivityCheck: false, metaValues: {}, host: 'example.com',
         uptimeCheckInterval: 60, packetCount: 3, timeoutSeconds: 5, packetLossThreshold: 100,
         metricsHistoryEnabled: true, enabled: true,
     });
@@ -3198,7 +3261,7 @@ test('cloneFrom copies the source monitor under the new name, with a fresh clien
     const pushSource = {
         name: 'job', displayName: 'Nightly job', heartbeatInterval: 30, clientSecret: 'x'.repeat(36), category: 'Jobs',
     };
-    const icmpSource = {name: 'ping', host: 'example.com', packetCount: 5};
+    const icmpSource = {name: 'ping', host: 'example.com', packetCount: 5, metaValues: {env: 'prod'}};
     const requests = stubRequests(t, jsonResponse(pushSource), jsonResponse(icmpSource));
     const pushForm = upsertPushMonitorForm(null, {}, 'category-select', false, 0);
     const icmpForm = upsertIcmpMonitorForm(null, {}, 'category-select', false, 0);
@@ -3220,6 +3283,8 @@ test('cloneFrom copies the source monitor under the new name, with a fresh clien
     assert.equal(icmpForm.name, 'ping (copy)');
     assert.equal(icmpForm.host, 'example.com');
     assert.equal(icmpForm.packetCount, 5);
+    // A clone usually differs from its source only in some of its meta values
+    assert.deepEqual(icmpForm.metaValues, {env: 'prod'});
 });
 
 test('HTTP validators enforce the name, SSL expiry, interval, failure count and response time rules', () => {
@@ -3244,6 +3309,39 @@ test('HTTP validators enforce the name, SSL expiry, interval, failure count and 
     // responseTimeThresholdMillis: optional (null), otherwise valid 1..30000
     assertValidatorBoundaries(buildForm, 'responseTimeThresholdMillis', 'validateResponseTimeThreshold', 'RT', [
         [null, false], [0, true], [1, false], [30000, false], [30001, true], ['', true],
+    ]);
+});
+
+test('HTTP form discards the headers of an abandoned edit when it is reset to its monitor', () => {
+    const monitor = {
+        id: 1, name: 'api', url: 'https://example.com',
+        requestHeaders: {'X-Kept': 'kept'}, expectedHeaders: {'X-Kept': 'kept'},
+    };
+    const form = upsertHttpMonitorForm(monitor, {}, 'category-select', false, 'select', [], 'proxy-select', [], '(not configured)', 0);
+    form.resetState();
+
+    Object.assign(form, {newRequestHeaderKey: 'X-Abandoned', newRequestHeaderValue: 'value'});
+    form.addRequestHeader();
+    form.removeRequestHeader('X-Kept');
+    Object.assign(form, {newExpectedHeaderKey: 'X-Abandoned', newExpectedHeaderValue: 'value'});
+    form.addExpectedHeader();
+    form.removeExpectedHeader('X-Kept');
+    form.resetState();
+
+    assert.deepEqual(form.requestHeaders, {'X-Kept': 'kept'});
+    assert.deepEqual(form.expectedHeaders, {'X-Kept': 'kept'});
+    assert.deepEqual(monitor.requestHeaders, {'X-Kept': 'kept'});
+    assert.deepEqual(monitor.expectedHeaders, {'X-Kept': 'kept'});
+});
+
+test('HTTP validateUrl leaves a templated URL to the server, as it can only be checked once it is resolved', () => {
+    const msgs = {urlRequired: 'REQ', urlInvalid: 'INV'};
+    const buildForm = () => upsertHttpMonitorForm(null, msgs, 'category-select', false, 'select', [], 'proxy-select', [], '(not configured)', 0);
+
+    assertValidatorBoundaries(buildForm, 'url', 'validateUrl', 'REQ', [['', true]]);
+    assertValidatorBoundaries(buildForm, 'url', 'validateUrl', 'INV', [
+        ['example.com', true], ['https://example.com', false], ['https://{{ metaValues.host }}/health', false],
+        ['{{ metaValues.url }}', false],
     ]);
 });
 

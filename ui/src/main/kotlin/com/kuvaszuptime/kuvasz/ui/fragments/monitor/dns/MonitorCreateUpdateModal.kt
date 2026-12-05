@@ -214,7 +214,7 @@ internal fun FlowContent.dnsMonitorCreateUpdateModal(
                 propName = "host",
                 label = Messages.dnsHostLabel(),
                 placeholder = Messages.dnsHostPlaceholder(),
-                description = null,
+                description = Messages.targetTemplateHint(),
                 required = true,
                 onInput = "validateHost()",
                 disabledIf = "$isReadOnlyMode",

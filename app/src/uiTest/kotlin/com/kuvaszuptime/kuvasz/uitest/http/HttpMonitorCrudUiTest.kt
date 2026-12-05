@@ -2,6 +2,8 @@ package com.kuvaszuptime.kuvasz.uitest.http
 
 import com.kuvaszuptime.kuvasz.i18n.Messages
 import com.kuvaszuptime.kuvasz.mocks.createHttpMonitor
+import com.kuvaszuptime.kuvasz.models.monitor.http.requestHeadersAsMap
+import com.kuvaszuptime.kuvasz.models.monitor.metaValuesAsMap
 import com.kuvaszuptime.kuvasz.repositories.HttpMonitorRepository
 import com.kuvaszuptime.kuvasz.uitest.PlaywrightSupport
 import com.kuvaszuptime.kuvasz.uitest.UiTestSpec
@@ -11,6 +13,7 @@ import com.kuvaszuptime.kuvasz.uitest.shouldAcceptAfterFixing
 import com.kuvaszuptime.kuvasz.uitest.shouldRejectWith
 import com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat
 import io.kotest.matchers.collections.shouldContain
+import io.kotest.matchers.maps.shouldContainExactly
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -23,6 +26,37 @@ private const val UPDATED_UPTIME_CHECK_INTERVAL = 300
 @MicronautTest(environments = [PlaywrightSupport.UI_TEST_ENV])
 class HttpMonitorCrudUiTest(private val httpMonitorRepository: HttpMonitorRepository) : UiTestSpec() {
     init {
+        "the URL and the request headers of an HTTP monitor can use its meta values" {
+            val page = newPage()
+            val list = HttpMonitorListPage(page)
+            list.navigate()
+
+            val name = "E2E HTTP Meta Values"
+            val modal = list.openCreateModal().setName(name).setUrl("https://{{ metaValues.host }}/health")
+            // Only the server can tell whether a template resolves into a valid URL
+            assertThat(modal.validationError(Messages.errorInvalidUrl())).hasCount(0)
+            modal.addMetaValue("host", "example.com")
+            modal.addMetaValue("tenant", "acme")
+            modal.expandRequestSettings().setNewRequestHeader("X-Tenant", "{{ metaValues.tenant }}").addRequestHeader()
+            modal.save()
+            page.waitForURL("**/http-monitors/*")
+            val details = HttpMonitorDetailsPage(page)
+            assertThat(details.targetLink).hasAttribute("href", "https://example.com/health")
+            with(httpMonitorRepository.findByName(name).shouldNotBeNull()) {
+                url shouldBe "https://{{ metaValues.host }}/health"
+                requestHeadersAsMap() shouldContainExactly mapOf("X-Tenant" to "{{ metaValues.tenant }}")
+                metaValuesAsMap() shouldContainExactly mapOf("host" to "example.com", "tenant" to "acme")
+            }
+
+            // The server rejects a change that the URL can't be resolved after, naming what's missing
+            val configureModal = details.openConfigureModal()
+            configureModal.removeMetaValue("host")
+            configureModal.save()
+            assertThat(configureModal.formError).containsText("it references `host`")
+            httpMonitorRepository.findByName(name).shouldNotBeNull().metaValuesAsMap().keys shouldBe
+                setOf("host", "tenant")
+        }
+
         "an HTTP monitor can be created, edited and deleted entirely through the UI" {
             val page = newPage()
             val list = HttpMonitorListPage(page)
@@ -279,14 +313,23 @@ class HttpMonitorCrudUiTest(private val httpMonitorRepository: HttpMonitorReposi
             page.waitForURL("**/http-monitors/*")
             val details = HttpMonitorDetailsPage(page)
 
-            details.openConfigureModal()
+            val abandoned = details.openConfigureModal()
                 .setName("HTTP Reset Renamed")
                 .setUrl("https://changed.example.com")
-                .dismiss()
+            abandoned.expandRequestSettings().setNewRequestHeader("X-Abandoned", "value").addRequestHeader()
+            abandoned.expandEvaluationSettings().addExpectedHeader("X-Abandoned", "value")
+            abandoned.addMetaValue("abandoned", "value")
+            assertThat(abandoned.requestHeaderRows).hasCount(1)
+            assertThat(abandoned.expectedHeaderRows).hasCount(1)
+            assertThat(abandoned.metaValueRows).hasCount(1)
+            abandoned.dismiss()
 
             val reopened = details.openConfigureModal()
             assertThat(reopened.nameInput).hasValue(originalName)
             assertThat(reopened.urlInput).hasValue(originalUrl)
+            assertThat(reopened.requestHeaderRows).hasCount(0)
+            assertThat(reopened.expectedHeaderRows).hasCount(0)
+            assertThat(reopened.metaValueRows).hasCount(0)
         }
 
         "an HTTP monitor can be edited from its list row, and saving it leads back to the list" {

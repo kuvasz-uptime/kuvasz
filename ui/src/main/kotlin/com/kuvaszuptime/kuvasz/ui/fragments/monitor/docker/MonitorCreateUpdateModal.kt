@@ -205,7 +205,7 @@ private fun FlowContent.containerSelector(
     formLabel(
         label = Messages.dockerContainerLabel(),
         inputName = selectId,
-        description = Messages.dockerContainerDescription(),
+        description = "${Messages.dockerContainerDescription()} ${Messages.targetTemplateHint()}",
         required = true,
     )
     select {

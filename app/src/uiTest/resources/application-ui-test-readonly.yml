@@ -11,7 +11,10 @@ push-monitors:
     heartbeat-interval: 300
 icmp-monitors:
   - name: yaml-icmp-monitor
-    host: 127.0.0.1
+    host: "{{ metaValues.host }}"
+    meta-values:
+      host: 127.0.0.1
+      team: core
     uptime-check-interval: 60
 tcp-monitors:
   - name: yaml-tcp-monitor

@@ -20,6 +20,39 @@ import java.util.regex.Pattern
 @MicronautTest(environments = [PlaywrightSupport.UI_TEST_ENV])
 class HttpMonitorDetailsUiTest(private val httpMonitorRepository: HttpMonitorRepository) : UiTestSpec() {
     init {
+        "the heading links the URL only if it resolves into a valid one, and shows the template otherwise" {
+            val resolvable = createHttpMonitor(
+                httpMonitorRepository,
+                monitorName = "Templated URL",
+                url = "https://{{ metaValues.host }}/health",
+                metaValues = mapOf("host" to "example.com"),
+            )
+            // Stored directly, as the API rejects both of them
+            val unresolvable = createHttpMonitor(
+                httpMonitorRepository,
+                monitorName = "Unresolvable URL",
+                url = "https://{{ metaValues.missing }}/health",
+            )
+            val notAUrl = createHttpMonitor(
+                httpMonitorRepository,
+                monitorName = "Template Of A Script",
+                url = "{{ metaValues.url }}",
+                metaValues = mapOf("url" to "javascript:alert(1)"),
+            )
+
+            val page = newPage()
+            val details = HttpMonitorDetailsPage(page)
+            details.navigate(resolvable.id)
+            assertThat(details.targetLink).hasAttribute("href", "https://example.com/health")
+            assertThat(details.targetLink).containsText("https://example.com/health")
+
+            listOf(unresolvable, notAUrl).forEach { monitor ->
+                details.navigate(monitor.id)
+                assertThat(details.headingElements).containsText(monitor.url)
+                assertThat(details.targetLink).hasCount(0)
+            }
+        }
+
         "a seeded monitor's detail page renders the uptime, metrics and SSL blocks and the latency chart" {
             val monitor = createHttpMonitor(httpMonitorRepository, monitorName = "Detail Page Monitor")
 

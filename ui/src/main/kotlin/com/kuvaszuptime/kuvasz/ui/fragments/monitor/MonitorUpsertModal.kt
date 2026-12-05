@@ -5,6 +5,7 @@ import com.kuvaszuptime.kuvasz.i18n.Messages
 import com.kuvaszuptime.kuvasz.models.dto.monitor.MonitorDetailsDto
 import com.kuvaszuptime.kuvasz.ui.CSSClass.*
 import com.kuvaszuptime.kuvasz.ui.components.*
+import com.kuvaszuptime.kuvasz.ui.icons.*
 import com.kuvaszuptime.kuvasz.ui.utils.*
 import kotlinx.html.*
 
@@ -35,14 +36,18 @@ internal fun FlowContent.monitorUpsertModal(
         globals.editabilityState.areStatusPagesReadOnly()
     // Every type has its own id, because the dashboard renders the create modal of all of them at once
     val categorySelectId = "${typeUiConfig.slug}-monitor-category-select"
-    val formArgs = listOf(
-        serializedMonitor.toString(),
-        errorMessages.asJsonString(),
-        "'$categorySelectId'",
-        isMonitorNameReadOnly.toString(),
-    ) +
-        extraFormArgs +
-        globals.enabledIntegrations.count { it.value.global }.toString()
+    val formArgs = buildList {
+        addAll(
+            listOf(
+                serializedMonitor.toString(),
+                (errorMessages + metaValueErrorMessages()).asJsonString(),
+                "'$categorySelectId'",
+                isMonitorNameReadOnly.toString(),
+            )
+        )
+        addAll(extraFormArgs)
+        add(globals.enabledIntegrations.count { it.value.global }.toString())
+    }
 
     fieldIdPrefixedDiv(typeUiConfig.slug) {
         id = modalId
@@ -144,6 +149,11 @@ internal fun FlowContent.monitorUpsertModal(
                     val settingsAccordionId = "${typeUiConfig.slug}-monitor-settings-accordion"
                     accordion(id = settingsAccordionId) {
                         extraSettings(isReadOnlyMode, settingsAccordionId)
+                        metaValuesAccordionItem(
+                            elementId = "${typeUiConfig.slug}-monitor-meta-values",
+                            parentAccordionId = settingsAccordionId,
+                            isReadOnlyMode = isReadOnlyMode,
+                        )
                         // Integration Settings
                         integrationsAccordionItem(
                             elementId = "${typeUiConfig.slug}-monitor-integration-settings",
@@ -164,6 +174,38 @@ internal fun FlowContent.monitorUpsertModal(
         }
     }
     handleFormResetOnModalClose(modalId = modalId, eventName = modalClosedEvent)
+}
+
+private fun metaValueErrorMessages() = mapOf(
+    "metaValueKeyInvalid" to Messages.errorMetaValueKeyInvalid(),
+    "metaValueValueInvalid" to Messages.errorMetaValueValueInvalid(),
+)
+
+private fun FlowContent.metaValuesAccordionItem(
+    elementId: String,
+    parentAccordionId: String,
+    isReadOnlyMode: Boolean,
+) = accordionItem(
+    id = elementId,
+    parentId = parentAccordionId,
+    title = Messages.metaValuesLabel(),
+    titleIcon = Icon.BRACES,
+) {
+    keyValueTable(
+        label = Messages.metaValuesLabel(),
+        description = Messages.metaValuesDescription(),
+        keyLabel = Messages.metaValueKeyLabel(),
+        valueLabel = Messages.metaValueValueLabel(),
+        errorProp = "newMetaValue",
+        isReadOnly = isReadOnlyMode,
+        xModelName = "metaValues",
+        xNewKeyModelName = "newMetaValueKey",
+        xNewValueModelName = "newMetaValueValue",
+        onInput = "validateNewMetaValue()",
+        onRemove = "removeMetaValue(key)",
+        onAdd = "addMetaValue()",
+        isAddable = "isMetaValueAddable",
+    )
 }
 
 /**
