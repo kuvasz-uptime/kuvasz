@@ -20,11 +20,14 @@ import com.kuvaszuptime.kuvasz.models.IncidentType
 import com.kuvaszuptime.kuvasz.models.dto.incident.IncidentStatus
 import com.kuvaszuptime.kuvasz.models.handlers.IntegrationID
 import com.kuvaszuptime.kuvasz.models.handlers.IntegrationType
+import com.kuvaszuptime.kuvasz.models.pagination.ListDefaults
+import com.kuvaszuptime.kuvasz.models.pagination.PageRequest
 import com.kuvaszuptime.kuvasz.testutils.shouldBe
 import com.kuvaszuptime.kuvasz.util.getCurrentTimestamp
 import io.kotest.inspectors.forAll
 import io.kotest.inspectors.forOne
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
@@ -2060,6 +2063,142 @@ class IncidentRepositoryTest(
                 }
             }
         }
+        given("the getIncidentsPage() and getAllIncidents() methods") {
+
+            fun listFilter(includeDisabled: Boolean = false, type: IncidentType? = null, name: String? = null) =
+                IncidentListFilter(
+                    monitorId = null,
+                    from = getCurrentTimestamp().minusDays(7),
+                    to = null,
+                    includeResolved = true,
+                    includeDisabled = includeDisabled,
+                    type = type,
+                    name = name,
+                )
+
+            `when`("there are more incidents than a page can hold") {
+                val now = getCurrentTimestamp()
+                val alpha = createHttpMonitor(httpMonitorRepository, monitorName = "alpha")
+                val bravo = createTcpMonitor(tcpMonitorRepository, monitorName = "bravo")
+                (1L..3L).forEach { hours ->
+                    createHttpUptimeEventRecord(
+                        dslContext,
+                        monitorId = alpha.id,
+                        status = UptimeStatus.DOWN,
+                        startedAt = now.minusHours(hours * 2),
+                        endedAt = now.minusHours(hours * 2 - 1),
+                    )
+                    createTcpUptimeEventRecord(
+                        dslContext,
+                        monitorId = bravo.id,
+                        status = UptimeStatus.DOWN,
+                        startedAt = now.minusHours(hours * 2 + 1),
+                        endedAt = now.minusHours(hours * 2),
+                    )
+                }
+                val sorting = ListDefaults.INCIDENT_SORTING
+
+                then("every incident should be returned, in the order of the pages") {
+                    val all = incidentRepository.getAllIncidents(listFilter(), sorting)
+                    val walked = (1..3).flatMap { page ->
+                        incidentRepository.getIncidentsPage(listFilter(), sorting, PageRequest(page, 2)).result
+                    }
+
+                    all shouldHaveSize 6
+                    all shouldBe walked
+                    all.map { it.startedAt } shouldBe all.map { it.startedAt }.sortedDescending()
+                }
+
+                then("the filters should be applied") {
+                    incidentRepository.getAllIncidents(listFilter(name = "ALP"), sorting)
+                        .map { it.monitorName }
+                        .toSet() shouldBe setOf("alpha")
+                    incidentRepository.getAllIncidents(listFilter(type = IncidentType.TCP), sorting)
+                        .map { it.incidentType }
+                        .toSet() shouldBe setOf(IncidentType.TCP)
+                    incidentRepository.getAllIncidents(listFilter().copy(includeResolved = false), sorting)
+                        .shouldBeEmpty()
+                }
+            }
+
+            `when`("there are incidents of disabled monitors of every type") {
+                val now = getCurrentTimestamp()
+                val httpMonitor = createHttpMonitor(httpMonitorRepository, enabled = false)
+                val sslCheckDisabled = createHttpMonitor(httpMonitorRepository, sslCheckEnabled = false)
+                createHttpUptimeEventRecord(
+                    dslContext,
+                    monitorId = httpMonitor.id,
+                    status = UptimeStatus.DOWN,
+                    startedAt = now,
+                    endedAt = null,
+                )
+                listOf(httpMonitor.id, sslCheckDisabled.id).forEach { monitorId ->
+                    createSSLEventRecord(
+                        dslContext,
+                        monitorId = monitorId,
+                        status = SslStatus.INVALID,
+                        startedAt = now,
+                        endedAt = null,
+                    )
+                }
+                createPushUptimeEventRecord(
+                    dslContext,
+                    monitorId = createPushMonitor(pushMonitorRepository, enabled = false).id,
+                    status = UptimeStatus.DOWN,
+                    startedAt = now,
+                    endedAt = null,
+                )
+                createIcmpUptimeEventRecord(
+                    dslContext,
+                    monitorId = createIcmpMonitor(icmpMonitorRepository, enabled = false).id,
+                    status = UptimeStatus.DOWN,
+                    startedAt = now,
+                    endedAt = null,
+                )
+                createTcpUptimeEventRecord(
+                    dslContext,
+                    monitorId = createTcpMonitor(tcpMonitorRepository, enabled = false).id,
+                    status = UptimeStatus.DOWN,
+                    startedAt = now,
+                    endedAt = null,
+                )
+                createDnsUptimeEventRecord(
+                    dslContext,
+                    monitorId = createDnsMonitor(dnsMonitorRepository, enabled = false).id,
+                    status = UptimeStatus.DOWN,
+                    startedAt = now,
+                    endedAt = null,
+                )
+                createDockerUptimeEventRecord(
+                    dslContext,
+                    monitorId = createDockerMonitor(dockerMonitorRepository, enabled = false).id,
+                    status = UptimeStatus.DOWN,
+                    startedAt = now,
+                    endedAt = null,
+                )
+                val sorting = ListDefaults.INCIDENT_SORTING
+
+                then("they should be left out by default") {
+                    incidentRepository.getAllIncidents(listFilter(), sorting).shouldBeEmpty()
+                    incidentRepository.getIncidentsPage(listFilter(), sorting, PageRequest(1, 10)).totalCount shouldBe 0
+                    incidentRepository.getIncidents(includeResolved = true).shouldBeEmpty()
+                }
+
+                then("they should be returned if they are asked for, with their monitors marked as disabled") {
+                    val incidents = incidentRepository.getAllIncidents(listFilter(includeDisabled = true), sorting)
+
+                    incidents.map { it.incidentType } shouldContainExactlyInAnyOrder
+                        IncidentType.entries + IncidentType.SSL
+                    incidents.forAll { it.isMonitorEnabled shouldBe false }
+                    incidents.filter { it.incidentType == IncidentType.SSL }.map { it.monitorId }.toSet() shouldBe
+                        setOf(httpMonitor.id, sslCheckDisabled.id)
+                    incidentRepository
+                        .getIncidentsPage(listFilter(includeDisabled = true), sorting, PageRequest(1, 10))
+                        .totalCount shouldBe 8
+                }
+            }
+        }
+
         given("the findEventIdStartedAt() method") {
 
             // More precise than the microseconds Postgres stores, like the timestamps of the dispatched events

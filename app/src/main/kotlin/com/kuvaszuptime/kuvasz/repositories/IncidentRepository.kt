@@ -31,6 +31,7 @@ import jakarta.inject.Singleton
 import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.Field
+import org.jooq.SortField
 import org.jooq.Table
 import org.jooq.TableField
 import org.jooq.impl.DSL
@@ -68,6 +69,7 @@ class IncidentRepository(private val dslContext: DSLContext) {
             period = period?.let(::untilNow),
             states = includeResolved.toIncidentStates(),
             includeSslIncidents = includeSslIncidents,
+            includeDisabled = false,
             types = types,
         )
         if (selects.isEmpty()) return emptyList()
@@ -80,33 +82,16 @@ class IncidentRepository(private val dslContext: DSLContext) {
     }
 
     /**
-     * Fetches a page of the incidents, the same ones [getIncidents] would return, optionally narrowed to a single
-     * [type] (selected on its own, without the UNION ALL of every type) and to the monitors whose name contains [name].
-     * The incidents with the same value are sorted by their type and the ID of their event, which identify them.
+     * Fetches a page of the incidents that match the [filter]. The incidents with the same value are sorted by their
+     * type and the ID of their event, which identify them.
      */
     fun getIncidentsPage(
-        monitorId: Long?,
-        period: Duration,
-        includeResolved: Boolean,
-        type: IncidentType?,
-        name: String?,
+        filter: IncidentListFilter,
         sorting: Sorting<IncidentSortField>,
         pageRequest: PageRequest,
     ): PagedResult<IncidentDto> {
-        val incidents = incidentSelects(
-            monitorId = monitorId,
-            period = untilNow(period),
-            states = includeResolved.toIncidentStates(),
-            includeSslIncidents = true,
-            types = type?.let { setOf(it) },
-        ).unionAll().asTable("incident")
-        val condition = containsIgnoreCaseCondition(
-            listOf(
-                incidents.incidentField(IncidentDto::monitorName.name),
-                incidents.incidentField(IncidentDto::monitorDisplayName.name),
-            ),
-            name,
-        )
+        val incidents = filteredIncidents(filter)
+        val condition = monitorNameCondition(incidents, filter.name)
 
         return dslContext
             .selectFrom(incidents)
@@ -114,14 +99,51 @@ class IncidentRepository(private val dslContext: DSLContext) {
             .fetchPage(
                 countQuery = dslContext.selectCount().from(incidents).where(condition),
                 pageRequest = pageRequest,
-                orderBy = listOf(
-                    sorting.field.toField(incidents).sortedIn(sorting.order),
-                    incidents.incidentField(IncidentDto::incidentType.name).asc(),
-                    checkNotNull(incidents.field(IncidentDto::eventId.name)).asc(),
-                ),
+                orderBy = incidentListOrder(incidents, sorting),
                 type = IncidentDto::class.java,
             )
     }
+
+    /** Fetches every incident that matches the [filter], in the same order as [getIncidentsPage] pages them. */
+    fun getAllIncidents(filter: IncidentListFilter, sorting: Sorting<IncidentSortField>): List<IncidentDto> {
+        val incidents = filteredIncidents(filter)
+
+        return dslContext
+            .selectFrom(incidents)
+            .where(monitorNameCondition(incidents, filter.name))
+            .orderBy(incidentListOrder(incidents, sorting))
+            .fetchInto(IncidentDto::class.java)
+    }
+
+    /**
+     * The incidents of the [filter], optionally narrowed to a single type (selected on its own, without the UNION ALL
+     * of every type), but not yet to the name of their monitor.
+     */
+    private fun filteredIncidents(filter: IncidentListFilter): Table<*> =
+        incidentSelects(
+            monitorId = filter.monitorId,
+            period = OpenPeriod(filter.from, filter.to),
+            states = filter.includeResolved.toIncidentStates(),
+            includeSslIncidents = true,
+            includeDisabled = filter.includeDisabled,
+            types = filter.type?.let { setOf(it) },
+        ).unionAll().asTable("incident")
+
+    private fun monitorNameCondition(incidents: Table<*>, name: String?): Condition =
+        containsIgnoreCaseCondition(
+            listOf(
+                incidents.incidentField(IncidentDto::monitorName.name),
+                incidents.incidentField(IncidentDto::monitorDisplayName.name),
+            ),
+            name,
+        )
+
+    private fun incidentListOrder(incidents: Table<*>, sorting: Sorting<IncidentSortField>): List<SortField<*>> =
+        listOf(
+            sorting.field.toField(incidents).sortedIn(sorting.order),
+            incidents.incidentField(IncidentDto::incidentType.name).asc(),
+            checkNotNull(incidents.field(IncidentDto::eventId.name)).asc(),
+        )
 
     private fun Table<*>.incidentField(name: String): Field<String> = checkNotNull(field(name, String::class.java))
 
@@ -157,6 +179,7 @@ class IncidentRepository(private val dslContext: DSLContext) {
             period = untilNow(period),
             states = IncidentStates.RESOLVED,
             includeSslIncidents = includeSslIncidents,
+            includeDisabled = false,
         )
             .map { it.orderBy(endedAt.desc()).limit(limit) }
             .unionAll()
@@ -247,15 +270,16 @@ class IncidentRepository(private val dslContext: DSLContext) {
         monitorId: Long?,
         period: OpenPeriod?,
         states: IncidentStates,
+        includeDisabled: Boolean = false,
         eventId: Long? = null,
     ) = when (incidentType) {
-        IncidentType.HTTP -> httpUptimeIncidentSelect(monitorId, period, states, eventId)
-        IncidentType.SSL -> sslIncidentsSelect(monitorId, period, states, eventId)
-        IncidentType.PUSH -> pushUptimeIncidentSelect(monitorId, period, states, eventId)
-        IncidentType.ICMP -> icmpUptimeIncidentSelect(monitorId, period, states, eventId)
-        IncidentType.TCP -> tcpUptimeIncidentSelect(monitorId, period, states, eventId)
-        IncidentType.DNS -> dnsUptimeIncidentSelect(monitorId, period, states, eventId)
-        IncidentType.DOCKER -> dockerUptimeIncidentSelect(monitorId, period, states, eventId)
+        IncidentType.HTTP -> httpUptimeIncidentSelect(monitorId, period, states, includeDisabled, eventId)
+        IncidentType.SSL -> sslIncidentsSelect(monitorId, period, states, includeDisabled, eventId)
+        IncidentType.PUSH -> pushUptimeIncidentSelect(monitorId, period, states, includeDisabled, eventId)
+        IncidentType.ICMP -> icmpUptimeIncidentSelect(monitorId, period, states, includeDisabled, eventId)
+        IncidentType.TCP -> tcpUptimeIncidentSelect(monitorId, period, states, includeDisabled, eventId)
+        IncidentType.DNS -> dnsUptimeIncidentSelect(monitorId, period, states, includeDisabled, eventId)
+        IncidentType.DOCKER -> dockerUptimeIncidentSelect(monitorId, period, states, includeDisabled, eventId)
     }
 
     /** The incidents of every requested type, each of them selected on its own. */
@@ -264,18 +288,20 @@ class IncidentRepository(private val dslContext: DSLContext) {
         period: OpenPeriod?,
         states: IncidentStates,
         includeSslIncidents: Boolean,
+        includeDisabled: Boolean,
         types: Set<IncidentType>? = null,
     ) = IncidentType.entries
         .filter { type -> types == null || type in types }
         .filter { type -> includeSslIncidents || type != IncidentType.SSL }
-        .map { type -> dslContext.incidentSelect(type, monitorId, period, states) }
+        .map { type -> dslContext.incidentSelect(type, monitorId, period, states, includeDisabled) }
 
     @Suppress("IgnoredReturnValue")
     private fun DSLContext.httpUptimeIncidentSelect(
-        monitorId: Long? = null,
-        period: OpenPeriod? = null,
+        monitorId: Long?,
+        period: OpenPeriod?,
         states: IncidentStates,
-        eventId: Long? = null,
+        includeDisabled: Boolean,
+        eventId: Long?,
     ) = this
         .select(
             HTTP_MONITOR.ID.`as`(IncidentDto::monitorId.name),
@@ -298,17 +324,18 @@ class IncidentRepository(private val dslContext: DSLContext) {
             when {
                 eventId != null -> and(HTTP_UPTIME_EVENT.ID.eq(eventId))
                 monitorId != null -> and(HTTP_MONITOR.ID.eq(monitorId))
-                else -> and(HTTP_MONITOR.ENABLED.isTrue)
+                !includeDisabled -> and(HTTP_MONITOR.ENABLED.isTrue)
             }
             and(incidentStatesCondition(HTTP_UPTIME_EVENT.STARTED_AT, HTTP_UPTIME_EVENT.ENDED_AT, period, states))
         }
 
     @Suppress("IgnoredReturnValue")
     private fun DSLContext.pushUptimeIncidentSelect(
-        monitorId: Long? = null,
-        period: OpenPeriod? = null,
+        monitorId: Long?,
+        period: OpenPeriod?,
         states: IncidentStates,
-        eventId: Long? = null,
+        includeDisabled: Boolean,
+        eventId: Long?,
     ) = this
         .select(
             PUSH_MONITOR.ID.`as`(IncidentDto::monitorId.name),
@@ -331,17 +358,18 @@ class IncidentRepository(private val dslContext: DSLContext) {
             when {
                 eventId != null -> and(PUSH_UPTIME_EVENT.ID.eq(eventId))
                 monitorId != null -> and(PUSH_MONITOR.ID.eq(monitorId))
-                else -> and(PUSH_MONITOR.ENABLED.isTrue)
+                !includeDisabled -> and(PUSH_MONITOR.ENABLED.isTrue)
             }
             and(incidentStatesCondition(PUSH_UPTIME_EVENT.STARTED_AT, PUSH_UPTIME_EVENT.ENDED_AT, period, states))
         }
 
     @Suppress("IgnoredReturnValue")
     private fun DSLContext.icmpUptimeIncidentSelect(
-        monitorId: Long? = null,
-        period: OpenPeriod? = null,
+        monitorId: Long?,
+        period: OpenPeriod?,
         states: IncidentStates,
-        eventId: Long? = null,
+        includeDisabled: Boolean,
+        eventId: Long?,
     ) = this
         .select(
             ICMP_MONITOR.ID.`as`(IncidentDto::monitorId.name),
@@ -364,17 +392,18 @@ class IncidentRepository(private val dslContext: DSLContext) {
             when {
                 eventId != null -> and(ICMP_UPTIME_EVENT.ID.eq(eventId))
                 monitorId != null -> and(ICMP_MONITOR.ID.eq(monitorId))
-                else -> and(ICMP_MONITOR.ENABLED.isTrue)
+                !includeDisabled -> and(ICMP_MONITOR.ENABLED.isTrue)
             }
             and(incidentStatesCondition(ICMP_UPTIME_EVENT.STARTED_AT, ICMP_UPTIME_EVENT.ENDED_AT, period, states))
         }
 
     @Suppress("IgnoredReturnValue")
     private fun DSLContext.tcpUptimeIncidentSelect(
-        monitorId: Long? = null,
-        period: OpenPeriod? = null,
+        monitorId: Long?,
+        period: OpenPeriod?,
         states: IncidentStates,
-        eventId: Long? = null,
+        includeDisabled: Boolean,
+        eventId: Long?,
     ) = this
         .select(
             TCP_MONITOR.ID.`as`(IncidentDto::monitorId.name),
@@ -397,17 +426,18 @@ class IncidentRepository(private val dslContext: DSLContext) {
             when {
                 eventId != null -> and(TCP_UPTIME_EVENT.ID.eq(eventId))
                 monitorId != null -> and(TCP_MONITOR.ID.eq(monitorId))
-                else -> and(TCP_MONITOR.ENABLED.isTrue)
+                !includeDisabled -> and(TCP_MONITOR.ENABLED.isTrue)
             }
             and(incidentStatesCondition(TCP_UPTIME_EVENT.STARTED_AT, TCP_UPTIME_EVENT.ENDED_AT, period, states))
         }
 
     @Suppress("IgnoredReturnValue")
     private fun DSLContext.dockerUptimeIncidentSelect(
-        monitorId: Long? = null,
-        period: OpenPeriod? = null,
+        monitorId: Long?,
+        period: OpenPeriod?,
         states: IncidentStates,
-        eventId: Long? = null,
+        includeDisabled: Boolean,
+        eventId: Long?,
     ) = this
         .select(
             DOCKER_MONITOR.ID.`as`(IncidentDto::monitorId.name),
@@ -438,17 +468,18 @@ class IncidentRepository(private val dslContext: DSLContext) {
             when {
                 eventId != null -> and(DOCKER_UPTIME_EVENT.ID.eq(eventId))
                 monitorId != null -> and(DOCKER_MONITOR.ID.eq(monitorId))
-                else -> and(DOCKER_MONITOR.ENABLED.isTrue)
+                !includeDisabled -> and(DOCKER_MONITOR.ENABLED.isTrue)
             }
             and(incidentStatesCondition(DOCKER_UPTIME_EVENT.STARTED_AT, DOCKER_UPTIME_EVENT.ENDED_AT, period, states))
         }
 
     @Suppress("IgnoredReturnValue")
     private fun DSLContext.dnsUptimeIncidentSelect(
-        monitorId: Long? = null,
-        period: OpenPeriod? = null,
+        monitorId: Long?,
+        period: OpenPeriod?,
         states: IncidentStates,
-        eventId: Long? = null,
+        includeDisabled: Boolean,
+        eventId: Long?,
     ) = this
         .select(
             DNS_MONITOR.ID.`as`(IncidentDto::monitorId.name),
@@ -471,17 +502,18 @@ class IncidentRepository(private val dslContext: DSLContext) {
             when {
                 eventId != null -> and(DNS_UPTIME_EVENT.ID.eq(eventId))
                 monitorId != null -> and(DNS_MONITOR.ID.eq(monitorId))
-                else -> and(DNS_MONITOR.ENABLED.isTrue)
+                !includeDisabled -> and(DNS_MONITOR.ENABLED.isTrue)
             }
             and(incidentStatesCondition(DNS_UPTIME_EVENT.STARTED_AT, DNS_UPTIME_EVENT.ENDED_AT, period, states))
         }
 
     @Suppress("IgnoredReturnValue")
     private fun DSLContext.sslIncidentsSelect(
-        monitorId: Long? = null,
-        period: OpenPeriod? = null,
+        monitorId: Long?,
+        period: OpenPeriod?,
         states: IncidentStates,
-        eventId: Long? = null,
+        includeDisabled: Boolean,
+        eventId: Long?,
     ) = this
         .select(
             HTTP_MONITOR.ID.`as`(IncidentDto::monitorId.name),
@@ -505,7 +537,7 @@ class IncidentRepository(private val dslContext: DSLContext) {
             when {
                 eventId != null -> and(SSL_EVENT.ID.eq(eventId))
                 monitorId != null -> and(HTTP_MONITOR.ID.eq(monitorId))
-                else -> and(HTTP_MONITOR.ENABLED.isTrue).and(HTTP_MONITOR.SSL_CHECK_ENABLED.isTrue)
+                !includeDisabled -> and(HTTP_MONITOR.ENABLED.isTrue).and(HTTP_MONITOR.SSL_CHECK_ENABLED.isTrue)
             }
             and(incidentStatesCondition(SSL_EVENT.STARTED_AT, SSL_EVENT.ENDED_AT, period, states))
         }
@@ -604,6 +636,21 @@ class IncidentRepository(private val dslContext: DSLContext) {
         return stateCondition.and(startedByEnd)
     }
 }
+
+/**
+ * The filters of the incident list: the incidents that were open at any time between [from] and [to] (until now if
+ * [to] is null). Without a [monitorId], only the incidents of the enabled monitors are returned, unless
+ * [includeDisabled] is set (an SSL incident's monitor is enabled if its SSL check is enabled too).
+ */
+data class IncidentListFilter(
+    val monitorId: Long?,
+    val from: OffsetDateTime,
+    val to: OffsetDateTime?,
+    val includeResolved: Boolean,
+    val includeDisabled: Boolean,
+    val type: IncidentType?,
+    val name: String?,
+)
 
 data class NotifiedIntegrations(
     val started: List<IntegrationID>,

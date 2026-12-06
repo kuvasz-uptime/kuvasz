@@ -38,6 +38,7 @@ import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
+import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import io.micronaut.http.HttpStatus
 import io.micronaut.http.client.HttpClient
@@ -48,6 +49,7 @@ import kotlinx.coroutines.reactive.awaitFirst
 import org.jooq.Record
 import org.jooq.TableField
 import java.time.Duration
+import java.time.OffsetDateTime
 
 // Far above what the sequences of the event tables reach during the tests, so the IDs can be set explicitly
 private const val EVENT_ID_BASE = 1_000_000L
@@ -130,10 +132,100 @@ class IncidentV3ControllerTest(
                     fetchIncidents(period = Duration.ofMinutes(30)).totalCount shouldBe 4
                     fetchIncidents(period = Duration.ofDays(10)).totalCount shouldBe 7
                 }
+
+                then("the incidents of the disabled monitors should be returned too, if they are asked for") {
+                    val withDisabled = fetchIncidents(includeDisabled = true).result
+
+                    withDisabled shouldHaveSize seeded.size + 1
+                    withDisabled
+                        .filterNot { identity(it) in seeded }
+                        .map { it.monitorName to it.isMonitorEnabled } shouldBe listOf("disabled" to false)
+                    fetchIncidents(includeDisabled = false).result.map(identity) shouldContainExactlyInAnyOrder seeded
+                }
+            }
+
+            `when`("there are incidents before, during and after a range") {
+                val now = getCurrentTimestamp()
+                val from = now.minusDays(10)
+                val to = now.minusDays(5)
+                val monitor = createHttpMonitor(httpMonitorRepository)
+                val sslDisabled = createHttpMonitor(httpMonitorRepository, sslCheckEnabled = false)
+
+                fun incident(startedAt: OffsetDateTime, endedAt: OffsetDateTime?) = createHttpUptimeEventRecord(
+                    dslContext,
+                    monitorId = monitor.id,
+                    status = UptimeStatus.DOWN,
+                    startedAt = startedAt,
+                    endedAt = endedAt,
+                ).id
+
+                incident(startedAt = now.minusDays(12), endedAt = now.minusDays(11))
+                val overlappingTheStart = incident(startedAt = now.minusDays(12), endedAt = now.minusDays(9))
+                val inside = incident(startedAt = now.minusDays(8), endedAt = now.minusDays(7))
+                val overlappingTheEnd = incident(startedAt = now.minusDays(6), endedAt = now.minusDays(2))
+                val startedAtTheEnd = incident(startedAt = to, endedAt = now.minusDays(4))
+                val ongoing = incident(startedAt = now.minusDays(7), endedAt = null)
+                incident(startedAt = now.minusDays(4), endedAt = now.minusDays(3))
+                incident(startedAt = now.minusDays(1), endedAt = null)
+                val sslIncident = createSSLEventRecord(
+                    dslContext,
+                    monitorId = sslDisabled.id,
+                    status = SslStatus.INVALID,
+                    startedAt = now.minusDays(8),
+                    endedAt = now.minusDays(7),
+                ).id
+
+                then("it should return the incidents that were open at any time of the range") {
+                    fetchIncidents(from = from, to = to).result.map { it.eventId } shouldContainExactlyInAnyOrder
+                        listOf(overlappingTheStart, inside, overlappingTheEnd, startedAtTheEnd, ongoing)
+                }
+
+                then("the range should be combined with the other filters") {
+                    fetchIncidents(from = from, to = to, includeResolved = false).result.map { it.eventId } shouldBe
+                        listOf(ongoing)
+                    fetchIncidents(from = from, to = to, name = "nope").result.shouldBeEmpty()
+                }
+
+                then("the type endpoint should apply the range too") {
+                    incidentClient.getIncidentsOfTypePage(
+                        incidentType = IncidentType.HTTP,
+                        monitorId = null,
+                        period = null,
+                        from = from,
+                        to = now.minusDays(7).minusHours(1),
+                        includeResolved = null,
+                        includeDisabled = null,
+                        name = null,
+                        page = 1,
+                        size = 100,
+                        sortedBy = IncidentSortField.STARTED_AT,
+                        sortOrder = SortOrder.ASC,
+                    ).result.map { it.eventId } shouldBe listOf(overlappingTheStart, inside)
+                }
+
+                then("the SSL incidents of a monitor with a disabled SSL check should be returned only if asked for") {
+                    fetchIncidents(from = from, to = to).result
+                        .none { it.incidentType == IncidentType.SSL } shouldBe true
+                    fetchIncidents(from = from, to = to, includeDisabled = true).result
+                        .single { it.incidentType == IncidentType.SSL }
+                        .let { it.eventId to it.isMonitorEnabled } shouldBe (sslIncident to false)
+                }
             }
 
             `when`("the parameters are invalid") {
-                val invalidQueries = listOf("page=0", "size=0", "sortedBy=NOPE", "sortOrder=SIDEWAYS", "period=NOPE")
+                val invalidQueries = listOf(
+                    "page=0",
+                    "size=0",
+                    "sortedBy=NOPE",
+                    "sortOrder=SIDEWAYS",
+                    "period=NOPE",
+                    "from=NOPE&to=2026-01-02T00:00:00Z",
+                    "from=2026-01-01T00:00:00Z",
+                    "to=2026-01-02T00:00:00Z",
+                    "from=2026-01-02T00:00:00Z&to=2026-01-02T00:00:00Z",
+                    "from=2026-01-03T00:00:00Z&to=2026-01-02T00:00:00Z",
+                    "period=P1D&from=2026-01-01T00:00:00Z&to=2026-01-02T00:00:00Z",
+                )
 
                 then("it should return 400") {
                     invalidQueries.forEach { query ->
@@ -158,7 +250,10 @@ class IncidentV3ControllerTest(
                         incidentType = IncidentType.SSL,
                         monitorId = null,
                         period = null,
+                        from = null,
+                        to = null,
                         includeResolved = null,
+                        includeDisabled = null,
                         name = null,
                         page = 1,
                         size = 100,
@@ -177,7 +272,10 @@ class IncidentV3ControllerTest(
                         incidentType = IncidentType.TCP,
                         monitorId = tcpMonitorId,
                         period = null,
+                        from = null,
+                        to = null,
                         includeResolved = null,
+                        includeDisabled = null,
                         name = "ALPHA",
                         page = 1,
                         size = 100,
@@ -192,7 +290,10 @@ class IncidentV3ControllerTest(
                             incidentType = IncidentType.SSL,
                             monitorId = null,
                             period = period,
+                            from = null,
+                            to = null,
                             includeResolved = includeResolved,
+                            includeDisabled = null,
                             name = null,
                             page = 1,
                             size = 100,
@@ -213,7 +314,10 @@ class IncidentV3ControllerTest(
                         incidentType = IncidentType.DOCKER,
                         monitorId = null,
                         period = null,
+                        from = null,
+                        to = null,
                         includeResolved = null,
+                        includeDisabled = null,
                         name = null,
                         page = 1,
                         size = 100,
@@ -335,7 +439,10 @@ class IncidentV3ControllerTest(
 
     private fun fetchIncidents(
         includeResolved: Boolean? = null,
+        includeDisabled: Boolean? = null,
         period: Duration? = null,
+        from: OffsetDateTime? = null,
+        to: OffsetDateTime? = null,
         name: String? = null,
         page: Int = 1,
         size: Int = 100,
@@ -344,7 +451,10 @@ class IncidentV3ControllerTest(
     ) = incidentClient.getIncidentsPage(
         monitorId = null,
         period = period,
+        from = from,
+        to = to,
         includeResolved = includeResolved,
+        includeDisabled = includeDisabled,
         name = name,
         page = page,
         size = size,

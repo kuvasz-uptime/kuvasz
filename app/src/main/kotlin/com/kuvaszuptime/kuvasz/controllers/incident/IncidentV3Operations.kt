@@ -14,6 +14,7 @@ import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.constraints.Min
 import java.time.Duration
+import java.time.OffsetDateTime
 
 interface IncidentV3Operations {
 
@@ -26,18 +27,24 @@ interface IncidentV3Operations {
         @QueryValue
         @Parameter(
             required = false,
-            schema = Schema(
-                implementation = Duration::class,
-                description = "An ISO-8601 Duration string, default P7D",
-            )
+            schema = Schema(implementation = Duration::class, description = PaginationDocs.INCIDENT_PERIOD),
         )
         period: Duration?,
+        @QueryValue
+        @Parameter(required = false, description = PaginationDocs.INCIDENT_FROM)
+        from: OffsetDateTime?,
+        @QueryValue
+        @Parameter(required = false, description = PaginationDocs.HISTORY_TO)
+        to: OffsetDateTime?,
         @QueryValue
         @Parameter(
             required = false,
             description = "If false, only ongoing incidents are returned, default true",
         )
         includeResolved: Boolean?,
+        @QueryValue
+        @Parameter(required = false, description = PaginationDocs.INCIDENT_INCLUDE_DISABLED)
+        includeDisabled: Boolean?,
         @QueryValue
         @Parameter(required = false, description = PaginationDocs.INCIDENT_NAME_FILTER)
         name: String?,
@@ -67,18 +74,24 @@ interface IncidentV3Operations {
         @QueryValue
         @Parameter(
             required = false,
-            schema = Schema(
-                implementation = Duration::class,
-                description = "An ISO-8601 Duration string, default P7D",
-            )
+            schema = Schema(implementation = Duration::class, description = PaginationDocs.INCIDENT_PERIOD),
         )
         period: Duration?,
+        @QueryValue
+        @Parameter(required = false, description = PaginationDocs.INCIDENT_FROM)
+        from: OffsetDateTime?,
+        @QueryValue
+        @Parameter(required = false, description = PaginationDocs.HISTORY_TO)
+        to: OffsetDateTime?,
         @QueryValue
         @Parameter(
             required = false,
             description = "If false, only ongoing incidents are returned, default true",
         )
         includeResolved: Boolean?,
+        @QueryValue
+        @Parameter(required = false, description = PaginationDocs.INCIDENT_INCLUDE_DISABLED)
+        includeDisabled: Boolean?,
         @QueryValue
         @Parameter(required = false, description = PaginationDocs.INCIDENT_NAME_FILTER)
         name: String?,

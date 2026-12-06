@@ -5,7 +5,10 @@ import com.kuvaszuptime.kuvasz.models.IncidentType
 import com.kuvaszuptime.kuvasz.models.dto.incident.IncidentDto
 import com.kuvaszuptime.kuvasz.models.dto.incident.IncidentStatus
 import com.kuvaszuptime.kuvasz.models.dto.pagination.PagedResult
+import com.kuvaszuptime.kuvasz.models.pagination.ListDefaults
+import com.kuvaszuptime.kuvasz.repositories.IncidentListFilter
 import com.kuvaszuptime.kuvasz.repositories.IncidentRepository
+import com.kuvaszuptime.kuvasz.repositories.periodStart
 import com.kuvaszuptime.kuvasz.security.ui.WebSecured
 import com.kuvaszuptime.kuvasz.services.incident.IncidentActions
 import com.kuvaszuptime.kuvasz.ui.fragments.monitor.*
@@ -97,11 +100,15 @@ class WebUIIncidentController(
         val filters = query.filters
         return fetchListPage(query.pageRequest) { pageRequest ->
             incidentRepository.getIncidentsPage(
-                monitorId = filters.monitorId.value,
-                period = filters.period.value,
-                includeResolved = filters.includeResolved.value,
-                type = filters.type.value,
-                name = filters.name.value,
+                filter = IncidentListFilter(
+                    monitorId = filters.monitorId.value,
+                    from = periodStart(filters.period.value),
+                    to = null,
+                    includeResolved = filters.includeResolved.value,
+                    includeDisabled = ListDefaults.INCIDENT_INCLUDE_DISABLED,
+                    type = filters.type.value,
+                    name = filters.name.value,
+                ),
                 sorting = query.sorting,
                 pageRequest = pageRequest,
             )

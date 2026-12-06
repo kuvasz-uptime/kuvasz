@@ -10,7 +10,9 @@ import com.kuvaszuptime.kuvasz.mcp.schemas.IncidentNoteCreatorSchema
 import com.kuvaszuptime.kuvasz.mcp.schemas.IncidentSchema
 import com.kuvaszuptime.kuvasz.models.IncidentType
 import com.kuvaszuptime.kuvasz.models.pagination.ListDefaults
+import com.kuvaszuptime.kuvasz.repositories.IncidentListFilter
 import com.kuvaszuptime.kuvasz.repositories.IncidentRepository
+import com.kuvaszuptime.kuvasz.repositories.periodStart
 import com.kuvaszuptime.kuvasz.services.incident.IncidentActions
 import com.kuvaszuptime.kuvasz.validation.throwIfNotEmpty
 import io.micronaut.mcp.annotations.Tool
@@ -54,11 +56,15 @@ class IncidentTools(
         @ToolArg(description = ListToolArgs.SORT_ORDER) sortOrder: String? = null,
     ): IncidentListSchema {
         val incidents = incidentRepository.getIncidentsPage(
-            monitorId = monitorId,
-            period = period.asDuration() ?: ListDefaults.INCIDENT_PERIOD,
-            includeResolved = includeResolved ?: ListDefaults.INCIDENT_INCLUDE_RESOLVED,
-            type = incidentType?.ifBlank { null }?.toIncidentType(),
-            name = name,
+            filter = IncidentListFilter(
+                monitorId = monitorId,
+                from = periodStart(period.asDuration() ?: ListDefaults.INCIDENT_PERIOD),
+                to = null,
+                includeResolved = includeResolved ?: ListDefaults.INCIDENT_INCLUDE_RESOLVED,
+                includeDisabled = ListDefaults.INCIDENT_INCLUDE_DISABLED,
+                type = incidentType?.ifBlank { null }?.toIncidentType(),
+                name = name,
+            ),
             sorting = sortingOf(sortedBy, sortOrder, default = ListDefaults.INCIDENT_SORTING),
             pageRequest = pageRequestOf(page, size),
         )
