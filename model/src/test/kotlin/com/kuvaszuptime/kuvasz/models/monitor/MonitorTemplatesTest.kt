@@ -86,6 +86,13 @@ class MonitorTemplatesTest : BehaviorSpec({
             ).forEach { shouldBeRejected(it, "it references a key that is not one of its meta values") }
         }
 
+        then("a key read from a null should not be named either, as it can be a meta value") {
+            listOf(
+                "{{ null[metaValues.token] }}",
+                "{{ (metaValues.host is empty ? 'a' : null)[metaValues.token] }}",
+            ).forEach { shouldBeRejected(it, "it references something that is not defined") }
+        }
+
         then("a syntax error should be reported with its line") {
             shouldBeRejected("first line\n{{ metaValues.host ", "invalid at line 2")
         }

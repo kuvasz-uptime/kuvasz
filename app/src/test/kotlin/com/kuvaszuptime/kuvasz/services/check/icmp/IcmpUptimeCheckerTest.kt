@@ -1,5 +1,9 @@
 package com.kuvaszuptime.kuvasz.services.check.icmp
 
+import ch.qos.logback.classic.Level
+import ch.qos.logback.classic.Logger
+import ch.qos.logback.classic.spi.ILoggingEvent
+import ch.qos.logback.core.read.ListAppender
 import com.kuvaszuptime.kuvasz.DatabaseBehaviorSpec
 import com.kuvaszuptime.kuvasz.jooq.enums.UptimeStatus
 import com.kuvaszuptime.kuvasz.jooq.tables.MaintenanceWindow.MAINTENANCE_WINDOW
@@ -25,6 +29,7 @@ import io.mockk.mockk
 import io.mockk.verify
 import io.reactivex.rxjava3.subscribers.TestSubscriber
 import kotlinx.coroutines.delay
+import org.slf4j.LoggerFactory
 import kotlin.time.Duration.Companion.milliseconds
 
 @MicronautTest(startApplication = false)
@@ -333,7 +338,14 @@ class IcmpUptimeCheckerTest(
                 val downSubscriber = TestSubscriber<IcmpMonitorDownEvent>()
                 eventDispatcher.subscribeToIcmpMonitorDownEvents { it.forwardToSubscriber(downSubscriber) }
 
-                uptimeChecker.check(monitor)
+                val logs = ListAppender<ILoggingEvent>().apply { start() }
+                val checkerLogger = LoggerFactory.getLogger(IcmpUptimeChecker::class.java) as Logger
+                checkerLogger.addAppender(logs)
+                try {
+                    uptimeChecker.check(monitor)
+                } finally {
+                    checkerLogger.detachAppender(logs)
+                }
 
                 then("a DOWN event should be dispatched with the reason, without pinging anything") {
                     downSubscriber.awaitCount(1)
@@ -341,6 +353,10 @@ class IcmpUptimeCheckerTest(
                         "The host of the monitor [${monitor.name}] is invalid: it references `missing`, " +
                         "which is not one of its meta values"
                     verify(exactly = 0) { pingExecutorMock.execute(any(), any(), any()) }
+                }
+
+                then("it should not be logged as an error, as it's reported by the event") {
+                    logs.list.filter { it.level == Level.ERROR }.shouldBeEmpty()
                 }
             }
 

@@ -199,6 +199,18 @@ class WebhookMessageFactoryTest(private val factory: WebhookMessageFactory) : Sh
             factory.fromEvent(event, "{% if ctx.metaValues.missing is empty %}none{% endif %}") shouldBe "none"
         }
 
+        should("not tell a missing one from an empty one, except by its emptiness, as the docs say") {
+            factory.fromEvent(event, "{{ ctx.metaValues contains 'missing' }}") shouldBe "true"
+            factory.fromEvent(event, "{{ ctx.metaValues.missing is defined }}") shouldBe "true"
+            factory.fromEvent(event, "{{ ctx.metaValues.missing is not empty }}") shouldBe "false"
+            factory.fromEvent(event, "{{ ctx.metaValues.customer is not empty }}") shouldBe "true"
+        }
+
+        should("be encodable for a URL") {
+            factory.fromEvent(event, "?team={{ ctx.metaValues.team | urlencode }}") shouldBe
+                "?team=%3Cpayments+%26+billing%3E"
+        }
+
         should("be iterable") {
             factory.fromEvent(event, "{% for entry in ctx.metaValues %}{{ entry.key }};{% endfor %}") shouldBe
                 "customer;team;"

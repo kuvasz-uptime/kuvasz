@@ -1326,6 +1326,26 @@ class HttpMonitorControllerTest(
                 }
             }
 
+            `when`("it is called with a URL that matches the pattern, but can't be parsed") {
+                val monitorToCreate = HttpMonitorCreateDto(
+                    name = "test_monitor",
+                    url = "https://valid-url.com/?q=50%off",
+                    uptimeCheckInterval = 6000,
+                    enabled = true
+                )
+                val request = HttpRequest.POST("/api/v2/http-monitors", monitorToCreate)
+                val response = shouldThrow<HttpClientResponseException> {
+                    client.exchange(request).awaitFirst()
+                }
+
+                then("it should return a 400") {
+                    response.status shouldBe HttpStatus.BAD_REQUEST
+                    response.message shouldContain
+                        "The url of the monitor [test_monitor] is invalid: it isn't a valid HTTP(S) URL"
+                    monitorRepository.findByName(monitorToCreate.name).shouldBeNull()
+                }
+            }
+
             `when`("it is called with a too long category") {
                 val monitorToCreate = HttpMonitorCreateDto(
                     name = "test_monitor",
@@ -3273,6 +3293,33 @@ class HttpMonitorControllerTest(
                         ex.status shouldBe HttpStatus.BAD_REQUEST
                         ex.message shouldContain "The request header [X-Filter] of the monitor"
                     }
+                }
+            }
+        }
+
+        given("a HTTP monitor whose plain URL was saved before it had to be parsable") {
+            `when`("it is updated") {
+                val monitor = createHttpMonitor(
+                    monitorRepository,
+                    uptimeCheckInterval = 60,
+                    url = "https://valid-url.com/?q=50%off",
+                )
+                monitorClient.updateMonitor(monitor.id, mapper.createObjectNode().put("uptimeCheckInterval", 120))
+                val changedUrlEx = shouldThrow<HttpClientResponseException> {
+                    monitorClient.updateMonitor(
+                        monitor.id,
+                        mapper.createObjectNode().put("url", "https://valid-url.com/?q=60%off"),
+                    )
+                }
+
+                then("the unchanged URL should not block an update, but a changed one should be checked") {
+                    with(monitorRepository.findById(monitor.id, null).shouldNotBeNull()) {
+                        uptimeCheckInterval shouldBe 120
+                        url shouldBe "https://valid-url.com/?q=50%off"
+                    }
+                    changedUrlEx.status shouldBe HttpStatus.BAD_REQUEST
+                    changedUrlEx.message shouldContain
+                        "The url of the monitor [${monitor.name}] is invalid: it isn't a valid HTTP(S) URL"
                 }
             }
         }

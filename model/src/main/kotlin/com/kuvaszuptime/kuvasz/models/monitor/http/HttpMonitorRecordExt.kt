@@ -14,6 +14,8 @@ import com.kuvaszuptime.kuvasz.models.monitor.displayTarget
 import com.kuvaszuptime.kuvasz.models.monitor.metaValuesAsMap
 import com.kuvaszuptime.kuvasz.models.monitor.resolveTarget
 import tools.jackson.databind.JsonNode
+import java.net.URI
+import java.net.URISyntaxException
 
 private val converter = JsonNodeToMapConverter()
 
@@ -31,15 +33,34 @@ val HttpMonitorRecord.safeDisplayUrl: String
 
 private val urlRegex = Regex(Validation.URI_REGEX)
 
+/**
+ * The URL regex lets a few values through (e.g. a `%` that doesn't start an escape) that can't be parsed as a URI,
+ * which the checks need, and whose parsing error would contain the whole URL.
+ */
+fun isParsableUrl(url: String): Boolean =
+    try {
+        URI(url)
+        true
+    } catch (_: URISyntaxException) {
+        false
+    }
+
+// A plain URL is checked against the regex on input like it always was, so only a rendered one is checked here
+private fun isValidResolvedUrl(url: String, resolved: String): Boolean =
+    (!MonitorTemplates.isTemplate(url) || urlRegex.matches(resolved)) && isParsableUrl(resolved)
+
 fun resolvedUrlOrNull(url: String, metaValues: Map<String, String>): String? =
-    MonitorTemplates.renderOrNull(url, metaValues)
-        ?.takeIf { resolved -> !MonitorTemplates.isTemplate(url) || urlRegex.matches(resolved) }
+    MonitorTemplates.renderOrNull(url, metaValues)?.takeIf { resolved -> isValidResolvedUrl(url, resolved) }
 
 fun HttpMonitorRecord.resolvedUrl(): String =
     resolveTarget("url", url).also { resolved ->
-        // A plain URL is validated on input like it always was, so only a rendered one is checked here
-        if (MonitorTemplates.isTemplate(url) && !urlRegex.matches(resolved)) {
-            throw InvalidMonitorTargetException(name, "url", "it doesn't resolve to a valid HTTP(S) URL")
+        if (!isValidResolvedUrl(url, resolved)) {
+            val reason = if (MonitorTemplates.isTemplate(url)) {
+                "it doesn't resolve to a valid HTTP(S) URL"
+            } else {
+                "it isn't a valid HTTP(S) URL"
+            }
+            throw InvalidMonitorTargetException(name, "url", reason)
         }
     }
 

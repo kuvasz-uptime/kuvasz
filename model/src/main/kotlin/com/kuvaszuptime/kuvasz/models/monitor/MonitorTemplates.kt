@@ -38,7 +38,7 @@ object MonitorTemplates {
 
         // Pebble throws all kinds of unchecked exceptions on bad operands, and its messages contain the template, so
         // they are never passed on, not even as a cause
-        @Suppress("TooGenericExceptionCaught", "SwallowedException")
+        @Suppress("TooGenericExceptionCaught")
         val reason = try {
             val context = mapOf(META_VALUES_VARIABLE to metaValues)
 
@@ -46,7 +46,12 @@ object MonitorTemplates {
                 engine.getTemplate(template).evaluate(writer, context)
             }.toString()
         } catch (ex: RootAttributeNotFoundException) {
-            "it references `${ex.attributeName}`, which is not defined, only `$META_VALUES_VARIABLE` is"
+            // Also thrown for a key read from a null (e.g. `null[metaValues.token]`), where the name is computed
+            if (ex.attributeName in template) {
+                "it references `${ex.attributeName}`, which is not defined, only `$META_VALUES_VARIABLE` is"
+            } else {
+                "it references something that is not defined"
+            }
         } catch (ex: AttributeNotFoundException) {
             // The key can be computed from a meta value, so it's only named if the template contains it anyway
             if (ex.attributeName in template) {

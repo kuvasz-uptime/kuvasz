@@ -64,8 +64,20 @@ class MonitorTargetsTest : BehaviorSpec({
                 }
         }
 
+        then("a template that resolves to a URL that can't be parsed should be rejected") {
+            shouldBeInvalidTarget("url", "http-monitor", "it doesn't resolve to a valid HTTP(S) URL") {
+                httpMonitor("https://example.com/?q={{ metaValues.q }}", mapOf("q" to "50%off-$secret")).resolvedUrl()
+            }
+        }
+
         then("a plain URL should be used as it is, as it is validated on input") {
             httpMonitor("https://example.com/path.").resolvedUrl() shouldBe "https://example.com/path."
+        }
+
+        then("a plain URL that was saved before it had to be parsable should be rejected without its value") {
+            shouldBeInvalidTarget("url", "http-monitor", "it isn't a valid HTTP(S) URL") {
+                httpMonitor("https://example.com/?q=50%off-$secret").resolvedUrl()
+            }
         }
 
         then("the URL for the places that must not fail, e.g. a link, should only be a valid one") {
@@ -74,6 +86,8 @@ class MonitorTargetsTest : BehaviorSpec({
             resolvedUrlOrNull("{{ metaValues.url }}", mapOf("url" to "javascript:alert(1)")).shouldBeNull()
             resolvedUrlOrNull("https://{{ metaValues.missing }}", emptyMap()).shouldBeNull()
             resolvedUrlOrNull("https://example.com/path.", emptyMap()) shouldBe "https://example.com/path."
+            resolvedUrlOrNull("https://example.com/?q={{ metaValues.q }}", mapOf("q" to "50%off")).shouldBeNull()
+            resolvedUrlOrNull("https://example.com/?q=50%off", emptyMap()).shouldBeNull()
         }
 
         then("the display URL should be resolved, masked if it's sensitive, and fall back to the template") {

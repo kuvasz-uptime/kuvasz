@@ -1934,6 +1934,51 @@ class UptimeCheckerE2ETest(
                 }
             }
 
+            `when`("it checks a sensitive monitor whose URL template resolves to a URL that can't be parsed") {
+
+                val subscriber = TestSubscriber<HttpMonitorDownEvent>()
+                eventDispatcher.subscribeToHttpMonitorDownEvents { it.forwardToSubscriber(subscriber) }
+
+                val monitor = createHttpMonitor(
+                    repository = monitorRepository,
+                    url = "$mockServerUrl/?q={{ metaValues.q }}",
+                    requestMethod = HttpMethod.GET,
+                    sensitiveUrl = true,
+                    metaValues = mapOf("q" to "50%off-s3cr3t"),
+                )
+
+                uptimeChecker.check(monitor)
+
+                then("it should dispatch a MonitorDownEvent without the URL in it") {
+
+                    subscriber.awaitCount(1).values().single().error.message shouldBe
+                        "The url of the monitor [${monitor.name}] is invalid: it doesn't resolve to a valid HTTP(S) URL"
+                    mockServer.verify(request(), VerificationTimes.never())
+                }
+            }
+
+            `when`("it checks a sensitive monitor whose plain URL can't be parsed") {
+
+                val subscriber = TestSubscriber<HttpMonitorDownEvent>()
+                eventDispatcher.subscribeToHttpMonitorDownEvents { it.forwardToSubscriber(subscriber) }
+
+                val monitor = createHttpMonitor(
+                    repository = monitorRepository,
+                    url = "$mockServerUrl/?q=50%off-s3cr3t",
+                    requestMethod = HttpMethod.GET,
+                    sensitiveUrl = true,
+                )
+
+                uptimeChecker.check(monitor)
+
+                then("it should dispatch a MonitorDownEvent without the URL in it") {
+
+                    subscriber.awaitCount(1).values().single().error.message shouldBe
+                        "The url of the monitor [${monitor.name}] is invalid: it isn't a valid HTTP(S) URL"
+                    mockServer.verify(request(), VerificationTimes.never())
+                }
+            }
+
             `when`("it checks a monitor with a custom request body") {
 
                 val subscriber = TestSubscriber<HttpMonitorUpEvent>()
