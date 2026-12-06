@@ -28,6 +28,7 @@ class DnsMonitorCrudUiTest(private val dnsMonitorRepository: DnsMonitorRepositor
 
             val name = "E2E DNS Meta Values"
             val modal = list.openCreateModal().setName(name).setHost("{{ metaValues.env }}.example.com")
+            modal.templateHint("dns-host-input") shouldBe Messages.targetTemplateHint()
             modal.addMetaValue("env", "staging")
             modal.save()
             page.waitForURL("**/dns-monitors/*")

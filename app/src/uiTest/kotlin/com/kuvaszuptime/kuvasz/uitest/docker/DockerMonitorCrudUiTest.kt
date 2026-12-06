@@ -33,6 +33,7 @@ class DockerMonitorCrudUiTest(private val dockerMonitorRepository: DockerMonitor
                 .setName(name)
                 .setDockerHost("local")
                 .setContainer("app-{{ metaValues.env }}")
+            modal.templateHint("docker-monitor-container-select") shouldBe Messages.targetTemplateHint()
             modal.addMetaValue("env", "prod")
             modal.save()
             page.waitForURL("**/docker-monitors/*")

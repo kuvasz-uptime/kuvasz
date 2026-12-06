@@ -35,6 +35,10 @@ class HttpMonitorCrudUiTest(private val httpMonitorRepository: HttpMonitorReposi
             val modal = list.openCreateModal().setName(name).setUrl("https://{{ metaValues.host }}/health")
             // Only the server can tell whether a template resolves into a valid URL
             assertThat(modal.validationError(Messages.errorInvalidUrl())).hasCount(0)
+            modal.templateHint("http-url-input") shouldBe Messages.targetTemplateHint()
+            // Only the values of the request headers are templates, not their names, nor the expected headers
+            modal.keyValueTemplateHint("requestHeaders") shouldBe Messages.targetTemplateHint()
+            modal.keyValueTemplateHint("expectedHeaders").shouldBeNull()
             modal.addMetaValue("host", "example.com")
             modal.addMetaValue("tenant", "acme")
             modal.expandRequestSettings().setNewRequestHeader("X-Tenant", "{{ metaValues.tenant }}").addRequestHeader()

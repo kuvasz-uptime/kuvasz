@@ -85,11 +85,25 @@ abstract class ModalView(protected val page: Page) {
         page.waitForFunction("select => !select.tomselect.refreshTimeout", select)
     }
 
-    // The description of a field, which the info icon of its label shows in a tooltip. Bootstrap moves the title of
-    // the icon to another attribute once the tooltip is set up.
-    fun fieldDescription(inputId: String): String? =
-        modal.locator("label[for='$inputId'] [data-bs-toggle='tooltip']")
-            .evaluate("icon => icon.getAttribute('data-bs-original-title') ?? icon.getAttribute('title')") as String?
+    // The hint of the indicator that marks a field as a template over the meta values, or null if it isn't one. A
+    // TomSelect points the label of its select to its own input.
+    fun templateHint(inputId: String): String? =
+        tooltipOf(
+            modal.locator("label[for='$inputId'], label[for='$inputId-ts-control']")
+                .locator("[data-testid='template-indicator']")
+        )
+
+    // The same, for the values of an editable map, e.g. the request headers, whose value column has the indicator
+    fun keyValueTemplateHint(xModelName: String): String? =
+        tooltipOf(modal.locator("[data-testid='key-value-table-$xModelName'] th [data-testid='template-indicator']"))
+
+    // Bootstrap moves the title of an element to another attribute once its tooltip is set up
+    private fun tooltipOf(locator: Locator): String? =
+        if (locator.count() == 0) {
+            null
+        } else {
+            locator.evaluate("el => el.getAttribute('data-bs-original-title') ?? el.getAttribute('title')") as String?
+        }
 
     // The accordion of the meta values every monitor form has, whose id is prefixed with the type of the monitor
     private val metaValuesAccordionToggle: Locator

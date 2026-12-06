@@ -4,7 +4,7 @@ import com.kuvaszuptime.kuvasz.i18n.Messages
 import com.kuvaszuptime.kuvasz.models.handlers.IntegrationConfig
 import com.kuvaszuptime.kuvasz.models.handlers.IntegrationType
 import com.kuvaszuptime.kuvasz.models.handlers.id
-import com.kuvaszuptime.kuvasz.ui.CSSClass
+import com.kuvaszuptime.kuvasz.ui.*
 import com.kuvaszuptime.kuvasz.ui.CSSClass.*
 import com.kuvaszuptime.kuvasz.ui.icons.*
 import com.kuvaszuptime.kuvasz.ui.utils.*
@@ -16,6 +16,7 @@ internal fun FlowContent.formLabel(
     inputName: String? = null,
     description: String? = null,
     descriptionShownIf: String? = null,
+    isTemplatable: Boolean = false,
 ) {
     label {
         val labelClasses = mutableSetOf(FORM_LABEL).addIf(required, REQUIRED)
@@ -34,6 +35,19 @@ internal fun FlowContent.formLabel(
                 icon(Icon.INFO_CIRCLE)
             }
         }
+        if (isTemplatable) templateIndicator()
+    }
+}
+
+internal fun FlowOrPhrasingContent.templateIndicator() {
+    span {
+        classes(BADGE, BADGE_ICONONLY, BADGE_OUTLINE, MS_2)
+        testId("template-indicator")
+        tooltip(
+            title = Messages.targetTemplateHint(),
+            location = TooltipLocation.RIGHT
+        )
+        icon(Icon.BRACES)
     }
 }
 
@@ -69,6 +83,7 @@ internal fun FlowContent.validatedInput(
     dataListItems: Set<String> = emptySet(),
     smallControl: Boolean = false,
     descriptionShownIf: String? = null,
+    isTemplatable: Boolean = false,
 ) {
     val inputName = fieldId(propName, "input")
     val dataListId = fieldId(propName, "datalist")
@@ -79,6 +94,7 @@ internal fun FlowContent.validatedInput(
             inputName = inputName,
             description = description,
             descriptionShownIf = descriptionShownIf,
+            isTemplatable = isTemplatable,
         )
     }
     val renderInput: FlowContent.() -> Unit = {
@@ -141,6 +157,7 @@ internal fun FlowContent.keyValueTable(
     onAdd: String,
     isAddable: String,
     keySuggestions: Set<String> = emptySet(),
+    areValuesTemplatable: Boolean = false,
 ) {
     formLabel(
         label = label,
@@ -149,11 +166,15 @@ internal fun FlowContent.keyValueTable(
     )
     table {
         classes(TABLE, TABLE_SM, TABLE_VCENTER)
+        testId("key-value-table-$xModelName")
         xBindErrorClass(errorProp)
         thead {
             tr {
                 th { +keyLabel }
-                th { +valueLabel }
+                th {
+                    +valueLabel
+                    if (areValuesTemplatable) templateIndicator()
+                }
                 th {}
             }
         }

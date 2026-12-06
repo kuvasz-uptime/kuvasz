@@ -30,6 +30,7 @@ class TcpMonitorCrudUiTest(private val tcpMonitorRepository: TcpMonitorRepositor
 
             val name = "E2E TCP Meta Values"
             val modal = list.openCreateModal().setName(name).setHost("{{ metaValues.host }}").setPort("5432")
+            modal.templateHint("tcp-host-input") shouldBe Messages.targetTemplateHint()
             modal.addMetaValue("host", "127.0.0.1")
             modal.save()
             page.waitForURL("**/tcp-monitors/*")

@@ -28,7 +28,8 @@ class IcmpMonitorCrudUiTest(private val icmpMonitorRepository: IcmpMonitorReposi
             val name = "E2E ICMP Meta Values"
             val modal = list.openCreateModal().setName(name).setHost("{{ metaValues.host }}")
             Messages.targetTemplateHint() shouldContain "{{ metaValues.host }}"
-            modal.fieldDescription("icmp-host-input") shouldBe Messages.targetTemplateHint()
+            modal.templateHint("icmp-host-input") shouldBe Messages.targetTemplateHint()
+            modal.templateHint("icmp-name-input").shouldBeNull()
             // A key has to work as a variable of the templates, so a wrong one can't be added
             modal.setNewMetaValue("my-host", "127.0.0.1")
             assertThat(modal.validationError(Messages.errorMetaValueKeyInvalid())).isVisible()

@@ -117,7 +117,7 @@ internal fun FlowContent.httpMonitorCreateUpdateModal(
                     classes(MT_4, MB_3)
                     keyValueTable(
                         label = Messages.requestHeadersLabel(),
-                        description = "${Messages.requestHeadersDescription()} ${Messages.targetTemplateHint()}",
+                        description = Messages.requestHeadersDescription(),
                         keyLabel = Messages.headerNameLabel(),
                         valueLabel = Messages.headerValueLabel(),
                         errorProp = "newRequestHeader",
@@ -130,6 +130,7 @@ internal fun FlowContent.httpMonitorCreateUpdateModal(
                         onAdd = "addRequestHeader()",
                         isAddable = "isRequestHeaderAddable",
                         keySuggestions = KnownHttpHeaders.headerNames,
+                        areValuesTemplatable = true,
                     )
                 }
                 // Request body
@@ -284,7 +285,7 @@ internal fun FlowContent.httpMonitorCreateUpdateModal(
                 propName = "url",
                 label = Messages.monitorUrlLabel(),
                 placeholder = Messages.monitorUrlPlaceholder(),
-                description = Messages.targetTemplateHint(),
+                isTemplatable = true,
                 required = true,
                 onInput = "validateUrl()",
                 disabledIf = "$isReadOnlyMode",
