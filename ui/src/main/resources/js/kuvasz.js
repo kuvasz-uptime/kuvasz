@@ -1612,6 +1612,13 @@ const isValidUrl = (url) => {
     return urlPattern.test(url);
 };
 
+// The server renders a value with a brace as a template over the meta values, and validates it once it's resolved
+const isTemplate = (value) => value.includes('{');
+
+const META_VALUE_KEY_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/;
+// The same characters as the ISO control characters of Java, which the server rejects in a meta value
+const CONTROL_CHARACTER_PATTERN = /[\u0000-\u001F\u007F-\u009F]/;
+
 const isValidSlug = (slug) => {
     const slugPattern = /^[a-z0-9_-]{1,50}/;
     return slugPattern.test(slug);
@@ -1783,6 +1790,11 @@ const monitorForm = ({
         this.integrations = source?.integrations || [];
         this.category = source?.category || null;
         this.ignoreConnectivityCheck = source?.ignoreConnectivityCheck ?? defaultIgnoreConnectivityCheck;
+        // A copy, so that an abandoned edit doesn't change the monitor the form was rendered with
+        this.metaValues = {...source?.metaValues};
+        this.newMetaValueKey = '';
+        this.newMetaValueValue = '';
+        this.isMetaValueAddable = false;
         resetCategorySelect(categorySelectId, this.category);
         this.populateTypeFields(source);
         this.errors = {};
@@ -1828,6 +1840,32 @@ const monitorForm = ({
             rangeError(this.failureCountThreshold, 1, Infinity, this.errorMessages.failureCountThresholdInvalid);
     },
 
+    // An empty value is a valid one
+    validateNewMetaValue() {
+        const key = this.newMetaValueKey;
+        if (key !== '' && !META_VALUE_KEY_PATTERN.test(key)) {
+            this.errors.newMetaValue = this.errorMessages.metaValueKeyInvalid;
+        } else if (CONTROL_CHARACTER_PATTERN.test(this.newMetaValueValue)) {
+            this.errors.newMetaValue = this.errorMessages.metaValueValueInvalid;
+        } else {
+            this.errors.newMetaValue = null;
+        }
+        this.isMetaValueAddable = key !== '' && this.errors.newMetaValue === null;
+    },
+
+    addMetaValue() {
+        this.validateNewMetaValue();
+        if (!this.isMetaValueAddable) return;
+        this.metaValues[this.newMetaValueKey] = this.newMetaValueValue;
+        this.newMetaValueKey = '';
+        this.newMetaValueValue = '';
+        this.isMetaValueAddable = false;
+    },
+
+    removeMetaValue(key) {
+        delete this.metaValues[key];
+    },
+
     handleBadRequest(errorData) {
         if (errorData.errorCode === 'MONITOR_NAME_CANNOT_BE_CHANGED') {
             this.errors.name = this.errorMessages.nameCannotBeChanged;
@@ -1844,6 +1882,7 @@ const monitorForm = ({
             integrations: this.integrations,
             category: sanitizeTextInput(this.category),
             ignoreConnectivityCheck: this.ignoreConnectivityCheck,
+            metaValues: this.metaValues,
             ...this.typeRequestBody(),
             ...(this.isUpdate ? {} : {enabled: true}),
         };
@@ -1926,8 +1965,9 @@ const upsertHttpMonitorForm = (
         this.expectedKeywordCaseSensitive = source?.expectedKeywordCaseSensitive || false;
         this.expectedKeywordNegated = source?.expectedKeywordNegated || false;
         this.responseTimeThresholdMillis = source?.responseTimeThresholdMillis || null;
-        this.requestHeaders = source?.requestHeaders || {};
-        this.expectedHeaders = source?.expectedHeaders || {};
+        // Copies, so that an abandoned edit doesn't change the monitor the form was rendered with
+        this.requestHeaders = {...source?.requestHeaders};
+        this.expectedHeaders = {...source?.expectedHeaders};
         this.requestBody = source?.requestBody || null;
         this.newRequestHeaderKey = '';
         this.newRequestHeaderValue = '';
@@ -2001,7 +2041,7 @@ const upsertHttpMonitorForm = (
         if (!this.url) {
             this.errors.url = this.errorMessages.urlRequired;
         } else {
-            this.errors.url = isValidUrl(this.url) ? null : this.errorMessages.urlInvalid;
+            this.errors.url = isTemplate(this.url) || isValidUrl(this.url) ? null : this.errorMessages.urlInvalid;
         }
     },
 

@@ -6,6 +6,7 @@ import com.kuvaszuptime.kuvasz.jooq.tables.records.HttpUptimeEventRecord
 import com.kuvaszuptime.kuvasz.models.checks.HttpCheckResponse
 import com.kuvaszuptime.kuvasz.models.checks.HttpCheckResult
 import com.kuvaszuptime.kuvasz.models.events.HttpMonitorDownEvent
+import com.kuvaszuptime.kuvasz.models.monitor.http.resolvedUrl
 import com.kuvaszuptime.kuvasz.repositories.HttpUptimeEventRepository
 import com.kuvaszuptime.kuvasz.repositories.PendingFailureRepository
 import com.kuvaszuptime.kuvasz.services.EventDispatcher
@@ -53,5 +54,5 @@ data class HttpResponseCheckContext(
      * that returned it, so resolving it against [monitor]'s URL would send the check to a different resource than
      * the one the hop actually pointed at - typically back to the monitor's own host.
      */
-    val currentUri: URI get() = visitedUrls.lastOrNull() ?: URI(monitor.url)
+    val currentUri: URI get() = visitedUrls.lastOrNull() ?: URI(monitor.resolvedUrl())
 }

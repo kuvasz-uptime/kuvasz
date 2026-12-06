@@ -42,6 +42,9 @@ import org.jooq.impl.Internal;
 import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
+import org.jooq.jackson3.extensions.converters.JSONBtoJacksonConverter;
+
+import tools.jackson.databind.JsonNode;
 
 
 /**
@@ -144,6 +147,11 @@ public class DockerMonitor extends TableImpl<DockerMonitorRecord> {
      * The column <code>kuvasz.docker_monitor.display_name</code>.
      */
     public final TableField<DockerMonitorRecord, String> DISPLAY_NAME = createField(DSL.name("display_name"), SQLDataType.CLOB, this, "");
+
+    /**
+     * The column <code>kuvasz.docker_monitor.meta_values</code>.
+     */
+    public final TableField<DockerMonitorRecord, JsonNode> META_VALUES = createField(DSL.name("meta_values"), SQLDataType.JSONB.nullable(false).defaultValue(DSL.field(DSL.raw("'{}'::jsonb"), SQLDataType.JSONB)), this, "", new JSONBtoJacksonConverter<JsonNode>(JsonNode.class));
 
     private DockerMonitor(Name alias, Table<DockerMonitorRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);

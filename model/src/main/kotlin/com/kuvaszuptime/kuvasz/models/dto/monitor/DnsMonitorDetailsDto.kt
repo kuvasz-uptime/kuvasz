@@ -6,6 +6,7 @@ import com.kuvaszuptime.kuvasz.jooq.enums.UptimeStatus
 import com.kuvaszuptime.kuvasz.models.dto.maintenance.MaintenanceWindowDetailsDto
 import com.kuvaszuptime.kuvasz.models.dto.monitor.dns.DnsMonitorDocs
 import com.kuvaszuptime.kuvasz.models.handlers.IntegrationID
+import com.kuvaszuptime.kuvasz.models.monitor.MonitorTemplates
 import com.kuvaszuptime.kuvasz.models.monitor.dns.DnsRecordMatcher
 import com.kuvaszuptime.kuvasz.models.monitor.dns.DnsRecordType
 import io.micronaut.core.annotation.Introspected
@@ -76,4 +77,9 @@ data class DnsMonitorDetailsDto(
     override val category: String?,
     @param:Schema(description = MonitorDocs.IGNORE_CONNECTIVITY_CHECK, required = true)
     override val ignoreConnectivityCheck: Boolean,
-) : MonitorDetailsDto
+    @param:Schema(description = MonitorDocs.META_VALUES, required = true)
+    override val metaValues: Map<String, String>,
+) : MonitorDetailsDto {
+    @get:Schema(description = MonitorDocs.RESOLVED_HOST, required = true, nullable = true)
+    val resolvedHost: String? = MonitorTemplates.renderOrNull(host, metaValues)
+}

@@ -5,6 +5,7 @@ import com.kuvaszuptime.kuvasz.models.dto.MonitorValidationMessages
 import com.kuvaszuptime.kuvasz.models.dto.Validation
 import com.kuvaszuptime.kuvasz.models.handlers.IntegrationID
 import com.kuvaszuptime.kuvasz.models.monitor.MonitorCreator
+import com.kuvaszuptime.kuvasz.models.monitor.http.toJsonNode
 import com.kuvaszuptime.kuvasz.models.monitor.normalizedCategory
 import com.kuvaszuptime.kuvasz.util.nullIfBlank
 import jakarta.validation.constraints.Min
@@ -53,5 +54,6 @@ interface PushMonitorCreator : MonitorCreator<PushMonitorRecord> {
             .setFailureCountThreshold(failureCountThreshold)
             .setCategory(normalizedCategory)
             .setIgnoreConnectivityCheck(ignoreConnectivityCheck)
+            .setMetaValues(metaValues.orEmpty().toJsonNode())
             .setHeartbeatHistoryEnabled(heartbeatHistoryEnabled)
 }

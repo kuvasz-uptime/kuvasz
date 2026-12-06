@@ -5,6 +5,7 @@ import com.kuvaszuptime.kuvasz.models.dto.MonitorValidationMessages
 import com.kuvaszuptime.kuvasz.models.dto.Validation
 import com.kuvaszuptime.kuvasz.models.handlers.IntegrationID
 import com.kuvaszuptime.kuvasz.models.monitor.MonitorCreator
+import com.kuvaszuptime.kuvasz.models.monitor.http.toJsonNode
 import com.kuvaszuptime.kuvasz.models.monitor.normalizedCategory
 import com.kuvaszuptime.kuvasz.util.nullIfBlank
 import jakarta.validation.constraints.Max
@@ -57,4 +58,5 @@ interface DockerMonitorCreator : MonitorCreator<DockerMonitorRecord> {
             .setRestartAlertEnabled(restartAlertEnabled)
             .setCategory(normalizedCategory)
             .setIgnoreConnectivityCheck(ignoreConnectivityCheck)
+            .setMetaValues(metaValues.orEmpty().toJsonNode())
 }

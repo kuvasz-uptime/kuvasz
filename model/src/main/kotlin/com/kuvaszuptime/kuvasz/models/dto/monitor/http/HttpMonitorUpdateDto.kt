@@ -4,12 +4,13 @@ import com.kuvaszuptime.kuvasz.jooq.enums.HttpMethod
 import com.kuvaszuptime.kuvasz.models.dto.MonitorValidationMessages
 import com.kuvaszuptime.kuvasz.models.dto.Validation
 import com.kuvaszuptime.kuvasz.models.dto.Validation.MIN_UPTIME_CHECK_INTERVAL
-import com.kuvaszuptime.kuvasz.models.dto.Validation.URI_REGEX
 import com.kuvaszuptime.kuvasz.models.dto.monitor.MonitorDocs
 import com.kuvaszuptime.kuvasz.models.handlers.IntegrationID
 import com.kuvaszuptime.kuvasz.models.monitor.WithCategory
 import com.kuvaszuptime.kuvasz.validation.SupportedStatusCodes
 import com.kuvaszuptime.kuvasz.validation.ValidHeaderNames
+import com.kuvaszuptime.kuvasz.validation.ValidMetaValues
+import com.kuvaszuptime.kuvasz.validation.ValidMonitorUrl
 import com.kuvaszuptime.kuvasz.validation.WellFormedJsonString
 import io.micronaut.core.annotation.Introspected
 import io.swagger.v3.oas.annotations.media.Schema
@@ -17,7 +18,6 @@ import jakarta.validation.constraints.Max
 import jakarta.validation.constraints.Min
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.NotNull
-import jakarta.validation.constraints.Pattern
 import jakarta.validation.constraints.Positive
 import jakarta.validation.constraints.PositiveOrZero
 import jakarta.validation.constraints.Size
@@ -32,7 +32,7 @@ data class HttpMonitorUpdateDto(
     val displayName: String?,
 
     @param:Schema(description = HttpMonitorDocs.URL, required = false, nullable = false)
-    @get:Pattern(regexp = URI_REGEX, message = MonitorValidationMessages.URL_PATTERN)
+    @get:ValidMonitorUrl
     @get:NotNull(message = MonitorValidationMessages.URL_NOT_NULL)
     val url: String?,
 
@@ -133,4 +133,9 @@ data class HttpMonitorUpdateDto(
     @get:NotNull
     @param:Schema(description = MonitorDocs.IGNORE_CONNECTIVITY_CHECK, required = false, nullable = false)
     val ignoreConnectivityCheck: Boolean?,
+
+    @get:NotNull
+    @get:ValidMetaValues
+    @param:Schema(description = MonitorDocs.META_VALUES, required = false, nullable = false)
+    val metaValues: Map<String, String>?,
 ) : WithCategory

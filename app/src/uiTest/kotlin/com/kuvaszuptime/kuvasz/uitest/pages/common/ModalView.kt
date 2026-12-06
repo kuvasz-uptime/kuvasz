@@ -85,6 +85,58 @@ abstract class ModalView(protected val page: Page) {
         page.waitForFunction("select => !select.tomselect.refreshTimeout", select)
     }
 
+    // The hint of the indicator that marks a field as a template over the meta values, or null if it isn't one. A
+    // TomSelect points the label of its select to its own input.
+    fun templateHint(inputId: String): String? =
+        tooltipOf(
+            modal.locator("label[for='$inputId'], label[for='$inputId-ts-control']")
+                .locator("[data-testid='template-indicator']")
+        )
+
+    // The same, for the values of an editable map, e.g. the request headers, whose value column has the indicator
+    fun keyValueTemplateHint(xModelName: String): String? =
+        tooltipOf(modal.locator("[data-testid='key-value-table-$xModelName'] th [data-testid='template-indicator']"))
+
+    // Bootstrap moves the title of an element to another attribute once its tooltip is set up
+    private fun tooltipOf(locator: Locator): String? =
+        if (locator.count() == 0) {
+            null
+        } else {
+            locator.evaluate("el => el.getAttribute('data-bs-original-title') ?? el.getAttribute('title')") as String?
+        }
+
+    // The accordion of the meta values every monitor form has, whose id is prefixed with the type of the monitor
+    private val metaValuesAccordionToggle: Locator
+        get() = modal.locator("[data-testid^='accordion-toggle-'][data-testid$='-monitor-meta-values']")
+
+    fun openMetaValues() {
+        val toggleTestId = checkNotNull(metaValuesAccordionToggle.getAttribute("data-testid"))
+        openAccordion(toggleTestId.removePrefix("accordion-toggle-"))
+    }
+
+    val newMetaValueKeyInput: Locator get() = modal.locator("[id$='-newMetaValueKey-input']")
+    val newMetaValueValueInput: Locator get() = modal.locator("[id$='-newMetaValueValue-input']")
+    val addMetaValueButton: Locator get() = modal.getByTestId("add-key-value-button-metaValues")
+    val metaValueRows: Locator get() = modal.getByTestId("key-value-row-metaValues")
+
+    fun setNewMetaValue(key: String, value: String) {
+        openMetaValues()
+        newMetaValueKeyInput.fill(key)
+        newMetaValueValueInput.fill(value)
+    }
+
+    fun addMetaValue(key: String, value: String) {
+        setNewMetaValue(key, value)
+        addMetaValueButton.click()
+    }
+
+    fun metaValueRow(key: String): Locator = metaValueRows.filter(Locator.FilterOptions().setHasText(key))
+
+    fun removeMetaValue(key: String) {
+        openMetaValues()
+        metaValueRow(key).getByTestId("remove-key-value-button-metaValues").click()
+    }
+
     // The checkboxes of the integrations accordion, which stays collapsed (but rendered) until it is opened.
     val integrationCheckboxes: Locator get() = modal.getByTestId("integration-checkbox")
 

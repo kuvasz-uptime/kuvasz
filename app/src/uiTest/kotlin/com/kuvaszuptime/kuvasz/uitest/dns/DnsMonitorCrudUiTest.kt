@@ -4,12 +4,14 @@ import com.kuvaszuptime.kuvasz.i18n.Messages
 import com.kuvaszuptime.kuvasz.mocks.createDnsMonitor
 import com.kuvaszuptime.kuvasz.models.monitor.dns.DnsRecordMatcher
 import com.kuvaszuptime.kuvasz.models.monitor.dns.DnsRecordType
+import com.kuvaszuptime.kuvasz.models.monitor.metaValuesAsMap
 import com.kuvaszuptime.kuvasz.repositories.DnsMonitorRepository
 import com.kuvaszuptime.kuvasz.uitest.PlaywrightSupport
 import com.kuvaszuptime.kuvasz.uitest.UiTestSpec
 import com.kuvaszuptime.kuvasz.uitest.pages.dns.DnsMonitorDetailsPage
 import com.kuvaszuptime.kuvasz.uitest.pages.dns.DnsMonitorListPage
 import com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat
+import io.kotest.matchers.maps.shouldContainExactly
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -19,6 +21,24 @@ import io.micronaut.test.extensions.kotest5.annotation.MicronautTest
 @MicronautTest(environments = [PlaywrightSupport.UI_TEST_ENV])
 class DnsMonitorCrudUiTest(private val dnsMonitorRepository: DnsMonitorRepository) : UiTestSpec() {
     init {
+        "the host of a DNS monitor can use its meta values" {
+            val page = newPage()
+            val list = DnsMonitorListPage(page)
+            list.navigate()
+
+            val name = "E2E DNS Meta Values"
+            val modal = list.openCreateModal().setName(name).setHost("{{ metaValues.env }}.example.com")
+            modal.templateHint("dns-host-input") shouldBe Messages.targetTemplateHint()
+            modal.addMetaValue("env", "staging")
+            modal.save()
+            page.waitForURL("**/dns-monitors/*")
+            assertThat(DnsMonitorDetailsPage(page).headingElements).containsText("staging.example.com")
+            with(dnsMonitorRepository.findByName(name).shouldNotBeNull()) {
+                host shouldBe "{{ metaValues.env }}.example.com"
+                metaValuesAsMap() shouldContainExactly mapOf("env" to "staging")
+            }
+        }
+
         "a DNS monitor can be created, edited and deleted entirely through the UI" {
             val page = newPage()
             val list = DnsMonitorListPage(page)

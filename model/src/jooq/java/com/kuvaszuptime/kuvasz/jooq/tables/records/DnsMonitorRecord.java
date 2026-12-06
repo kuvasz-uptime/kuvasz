@@ -358,6 +358,21 @@ public class DnsMonitorRecord extends UpdatableRecordImpl<DnsMonitorRecord> impl
         return (String) get(21);
     }
 
+    /**
+     * Setter for <code>kuvasz.dns_monitor.meta_values</code>.
+     */
+    public DnsMonitorRecord setMetaValues(JsonNode value) {
+        set(22, value);
+        return this;
+    }
+
+    /**
+     * Getter for <code>kuvasz.dns_monitor.meta_values</code>.
+     */
+    public JsonNode getMetaValues() {
+        return (JsonNode) get(22);
+    }
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -381,7 +396,7 @@ public class DnsMonitorRecord extends UpdatableRecordImpl<DnsMonitorRecord> impl
     /**
      * Create a detached, initialised DnsMonitorRecord
      */
-    public DnsMonitorRecord(Long id, String name, String host, String resolverHost, Integer resolverPort, DnsTransport transport, JsonNode recordMatchers, DnsResponseCode expectedResponseCode, Boolean driftDetectionEnabled, DnsRecordType[] driftRecordTypes, Integer uptimeCheckInterval, Integer timeoutMs, Integer latencyThresholdMs, Long failureCountThreshold, Boolean enabled, Boolean metricsHistoryEnabled, IntegrationID[] integrations, OffsetDateTime createdAt, OffsetDateTime updatedAt, String category, Boolean ignoreConnectivityCheck, String displayName) {
+    public DnsMonitorRecord(Long id, String name, String host, String resolverHost, Integer resolverPort, DnsTransport transport, JsonNode recordMatchers, DnsResponseCode expectedResponseCode, Boolean driftDetectionEnabled, DnsRecordType[] driftRecordTypes, Integer uptimeCheckInterval, Integer timeoutMs, Integer latencyThresholdMs, Long failureCountThreshold, Boolean enabled, Boolean metricsHistoryEnabled, IntegrationID[] integrations, OffsetDateTime createdAt, OffsetDateTime updatedAt, String category, Boolean ignoreConnectivityCheck, String displayName, JsonNode metaValues) {
         super(DnsMonitor.DNS_MONITOR);
 
         setId(id);
@@ -406,6 +421,7 @@ public class DnsMonitorRecord extends UpdatableRecordImpl<DnsMonitorRecord> impl
         setCategory(category);
         setIgnoreConnectivityCheck(ignoreConnectivityCheck);
         setDisplayName(displayName);
+        setMetaValues(metaValues);
         resetTouchedOnNotNull();
     }
 
@@ -438,6 +454,7 @@ public class DnsMonitorRecord extends UpdatableRecordImpl<DnsMonitorRecord> impl
             setCategory(value.getCategory());
             setIgnoreConnectivityCheck(value.getIgnoreConnectivityCheck());
             setDisplayName(value.getDisplayName());
+            setMetaValues(value.getMetaValues());
             resetTouchedOnNotNull();
         }
     }

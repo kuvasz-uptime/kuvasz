@@ -19,7 +19,8 @@ internal fun FlowContent.dockerMonitorDetailsHeading(
 ) =
     monitorDetailsHeading(MonitorTypeUiConfig.DOCKER, monitor) {
         monitorTargetBadge(
-            text = "${monitor.dockerHost}/${monitor.container.abbreviate(MONITOR_TARGET_MAX_LENGTH)}",
+            text = "${monitor.dockerHost}/" +
+                (monitor.resolvedContainer ?: monitor.container).abbreviate(MONITOR_TARGET_MAX_LENGTH),
             icon = Icon.BOX,
         )
         monitor.image?.let { image ->

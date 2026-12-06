@@ -1,5 +1,6 @@
 package com.kuvaszuptime.kuvasz.repositories
 
+import com.kuvaszuptime.kuvasz.jooq.JsonNodeToMapConverter
 import com.kuvaszuptime.kuvasz.jooq.Keys.UNIQUE_TCP_MONITOR_NAME
 import com.kuvaszuptime.kuvasz.jooq.enums.UptimeStatus
 import com.kuvaszuptime.kuvasz.jooq.tables.TcpMonitor.TCP_MONITOR
@@ -14,6 +15,7 @@ import com.kuvaszuptime.kuvasz.models.handlers.IntegrationID
 import com.kuvaszuptime.kuvasz.models.monitor.CategoryFilter
 import com.kuvaszuptime.kuvasz.models.monitor.MonitorIDWithName
 import com.kuvaszuptime.kuvasz.models.monitor.normalizedCategory
+import com.kuvaszuptime.kuvasz.models.monitor.normalizedMetaValues
 import com.kuvaszuptime.kuvasz.models.monitor.tcp.idWithName
 import com.kuvaszuptime.kuvasz.models.pagination.PageRequest
 import com.kuvaszuptime.kuvasz.models.pagination.Sorting
@@ -40,6 +42,8 @@ import org.jooq.impl.DSL
 class TcpMonitorRepository(
     private val dslContext: DSLContext,
 ) : MonitorRepository<TcpMonitorRecord, TcpMonitorDetailsDto> {
+
+    private val jsonToMapConverter = JsonNodeToMapConverter()
 
     override fun fetchAllWithDetails(
         enabled: Boolean?,
@@ -218,6 +222,7 @@ class TcpMonitorRepository(
                 .set(TCP_MONITOR.METRICS_HISTORY_ENABLED, updatedMonitor.metricsHistoryEnabled)
                 .set(TCP_MONITOR.CATEGORY, updatedMonitor.normalizedCategory)
                 .set(TCP_MONITOR.IGNORE_CONNECTIVITY_CHECK, updatedMonitor.ignoreConnectivityCheck)
+                .set(TCP_MONITOR.META_VALUES, updatedMonitor.normalizedMetaValues())
                 .set(TCP_MONITOR.PROXY, updatedMonitor.proxy.nullIfBlank())
                 .set(TCP_MONITOR.UPDATED_AT, getCurrentTimestamp())
                 .where(TCP_MONITOR.ID.eq(updatedMonitor.id))
@@ -270,6 +275,7 @@ class TcpMonitorRepository(
             TCP_MONITOR.CATEGORY.`as`(TcpMonitorDetailsDto::category.name),
             TCP_MONITOR.IGNORE_CONNECTIVITY_CHECK
                 .`as`(TcpMonitorDetailsDto::ignoreConnectivityCheck.name),
+            TCP_MONITOR.META_VALUES.`as`(TcpMonitorDetailsDto::metaValues.name).convert(jsonToMapConverter),
             TCP_MONITOR.HOST.`as`(TcpMonitorDetailsDto::host.name),
             TCP_MONITOR.PORT.`as`(TcpMonitorDetailsDto::port.name),
             TCP_MONITOR.UPTIME_CHECK_INTERVAL.`as`(TcpMonitorDetailsDto::uptimeCheckInterval.name),

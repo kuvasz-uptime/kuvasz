@@ -19,19 +19,22 @@ internal fun FlowContent.httpMonitorDetailsHeading(monitor: HttpMonitorDetailsDt
             classes(LIST_INLINE_ITEM, ALIGN_MIDDLE, TEXT_WRAP, TEXT_BREAK)
             sslStatusOfMonitor(monitor, withTooltip = false)
         }
-        li {
-            classes(LIST_INLINE_ITEM, ALIGN_MIDDLE)
-            monitor.url.toString().let { monitorUrl ->
-                a(href = monitorUrl) {
+        val resolvedUrl = monitor.resolvedUrl
+        if (resolvedUrl != null) {
+            li {
+                classes(LIST_INLINE_ITEM, ALIGN_MIDDLE)
+                a(href = resolvedUrl) {
                     targetBlank()
                     classes(LINK_SECONDARY)
                     inlineStatusBadge(
-                        text = monitorUrl.abbreviate(MONITOR_TARGET_MAX_LENGTH),
+                        text = resolvedUrl.abbreviate(MONITOR_TARGET_MAX_LENGTH),
                         icon = Icon.EXTERNAL_LINK,
                         color = Color.DEFAULT,
                     )
                 }
             }
+        } else {
+            monitorTargetBadge(monitor.url.abbreviate(MONITOR_TARGET_MAX_LENGTH), Icon.EXTERNAL_LINK)
         }
         monitor.proxy?.let { proxy -> listItemProxyBadge(proxy, configuredProxies) }
     }

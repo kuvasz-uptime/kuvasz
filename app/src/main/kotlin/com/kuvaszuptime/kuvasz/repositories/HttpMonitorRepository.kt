@@ -18,6 +18,7 @@ import com.kuvaszuptime.kuvasz.models.monitor.CategoryFilter
 import com.kuvaszuptime.kuvasz.models.monitor.MonitorIDWithName
 import com.kuvaszuptime.kuvasz.models.monitor.http.idWithName
 import com.kuvaszuptime.kuvasz.models.monitor.normalizedCategory
+import com.kuvaszuptime.kuvasz.models.monitor.normalizedMetaValues
 import com.kuvaszuptime.kuvasz.models.pagination.PageRequest
 import com.kuvaszuptime.kuvasz.models.pagination.Sorting
 import com.kuvaszuptime.kuvasz.util.fetchOneOrThrow
@@ -202,6 +203,7 @@ class HttpMonitorRepository(
                 .set(HTTP_MONITOR.REQUEST_BODY, updatedMonitor.requestBody)
                 .set(HTTP_MONITOR.CATEGORY, updatedMonitor.normalizedCategory)
                 .set(HTTP_MONITOR.IGNORE_CONNECTIVITY_CHECK, updatedMonitor.ignoreConnectivityCheck)
+                .set(HTTP_MONITOR.META_VALUES, updatedMonitor.normalizedMetaValues())
                 .where(HTTP_MONITOR.ID.eq(updatedMonitor.id))
                 .returning(HTTP_MONITOR.asterisk())
                 .fetchOneOrThrow<HttpMonitorRecord>()
@@ -344,6 +346,7 @@ class HttpMonitorRepository(
             HTTP_MONITOR.CATEGORY.`as`(HttpMonitorDetailsDto::category.name),
             HTTP_MONITOR.IGNORE_CONNECTIVITY_CHECK
                 .`as`(HttpMonitorDetailsDto::ignoreConnectivityCheck.name),
+            HTTP_MONITOR.META_VALUES.`as`(HttpMonitorDetailsDto::metaValues.name).convert(jsonToMapConverter),
             DSL.coalesce(statusPagesSubselect.field("slugs"), DSL.array(arrayOf<String>()))
                 .`as`(HttpMonitorDetailsDto::statusPages.name),
             // Placeholders for fields populated by the actions layer, not by SQL

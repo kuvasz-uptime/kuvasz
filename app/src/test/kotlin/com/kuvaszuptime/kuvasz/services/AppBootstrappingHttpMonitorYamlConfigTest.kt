@@ -13,6 +13,9 @@ import com.kuvaszuptime.kuvasz.models.handlers.IntegrationID
 import com.kuvaszuptime.kuvasz.models.handlers.IntegrationType
 import com.kuvaszuptime.kuvasz.models.monitor.http.expectedHeadersAsMap
 import com.kuvaszuptime.kuvasz.models.monitor.http.requestHeadersAsMap
+import com.kuvaszuptime.kuvasz.models.monitor.http.resolvedRequestHeaders
+import com.kuvaszuptime.kuvasz.models.monitor.http.resolvedUrl
+import com.kuvaszuptime.kuvasz.models.monitor.metaValuesAsMap
 import com.kuvaszuptime.kuvasz.repositories.HttpMonitorRepository
 import com.kuvaszuptime.kuvasz.resetDatabase
 import com.kuvaszuptime.kuvasz.services.check.http.HttpCheckScheduler
@@ -27,6 +30,7 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.date.shouldBeAfter
+import io.kotest.matchers.maps.shouldBeEmpty
 import io.kotest.matchers.maps.shouldContainExactly
 import io.kotest.matchers.maps.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
@@ -98,6 +102,7 @@ class AppBootstrappingHttpMonitorYamlConfigTest : StringSpec({
         monitorsInDb.forOne { firstMonitor ->
             firstMonitor.name shouldBe "test1"
             firstMonitor.displayName shouldBe "First label"
+            firstMonitor.metaValuesAsMap() shouldContainExactly mapOf("env" to "production", "customerId" to "acme")
             firstMonitor.url shouldBe "http://example.com"
             firstMonitor.sensitiveUrl shouldBe HttpMonitorDefaults.SENSITIVE_URL
             firstMonitor.uptimeCheckInterval shouldBe 120
@@ -117,6 +122,7 @@ class AppBootstrappingHttpMonitorYamlConfigTest : StringSpec({
 
         monitorsInDb.forOne { secondMonitor ->
             secondMonitor.name shouldBe "test2"
+            secondMonitor.metaValuesAsMap() shouldContainExactly mapOf("env" to "production")
             secondMonitor.ignoreConnectivityCheck shouldBe MonitorDefaults.IGNORE_CONNECTIVITY_CHECK
             secondMonitor.url shouldBe "http://example.org"
             secondMonitor.uptimeCheckInterval shouldBe 60
@@ -193,6 +199,7 @@ class AppBootstrappingHttpMonitorYamlConfigTest : StringSpec({
             firstMonitor.name shouldBe "test1"
             // Only the display name changed, not the name, so it is still the same monitor
             firstMonitor.displayName shouldBe "Renamed label"
+            firstMonitor.metaValuesAsMap() shouldContainExactly mapOf("env" to "staging")
             firstMonitor.url shouldBe "http://example.com"
             firstMonitor.uptimeCheckInterval shouldBe 120
             firstMonitor.enabled shouldBe true
@@ -229,6 +236,7 @@ class AppBootstrappingHttpMonitorYamlConfigTest : StringSpec({
 
         monitorsInDb.forOne { secondMonitor ->
             secondMonitor.name shouldBe "test2"
+            secondMonitor.metaValuesAsMap().shouldBeEmpty()
             secondMonitor.url shouldBe "http://example.org"
             secondMonitor.uptimeCheckInterval shouldBe 60
             secondMonitor.enabled shouldBe HttpMonitorDefaults.MONITOR_ENABLED
@@ -410,5 +418,32 @@ class AppBootstrappingHttpMonitorYamlConfigTest : StringSpec({
         }
 
         ex.message shouldContain "Non-existing proxy found: corporate-egress."
+    }
+
+    "11. step: the app is started with monitors whose URLs are templates over their meta values, shared by an anchor" {
+        appContext = testAppContext("yaml-monitors-templated")
+        val monitorsInDb = getMonitorRepository().fetchAll()
+
+        monitorsInDb.map { it.name } shouldContainExactlyInAnyOrder listOf("templated-prod", "templated-staging")
+        monitorsInDb.forOne { prod ->
+            prod.name shouldBe "templated-prod"
+            prod.url shouldBe "https://{{ metaValues.host }}/health"
+            prod.resolvedUrl() shouldBe "https://prod.example.com/health"
+            prod.resolvedRequestHeaders() shouldContainExactly mapOf("X-Environment" to "production")
+        }
+        monitorsInDb.forOne { staging ->
+            staging.name shouldBe "templated-staging"
+            staging.resolvedUrl() shouldBe "https://staging.example.com/health"
+            staging.resolvedRequestHeaders() shouldContainExactly mapOf("X-Environment" to "production")
+        }
+    }
+
+    "12. step: the app is restarted with a URL template that references a missing meta value" {
+        val ex = shouldThrow<BeanInstantiationException> {
+            testAppContext("yaml-monitors-invalid-template")
+        }
+
+        ex.message shouldContain "The url of the monitor [broken-template] is invalid: it references `host`"
+        ex.message shouldNotContain "s3cr3t"
     }
 })

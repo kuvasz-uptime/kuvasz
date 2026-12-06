@@ -24,6 +24,7 @@ import io.micronaut.test.extensions.kotest5.MicronautKotest5Extension.getMock
 import io.micronaut.test.extensions.kotest5.annotation.MicronautTest
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import io.reactivex.rxjava3.subscribers.TestSubscriber
 
 @MicronautTest(startApplication = false)
@@ -43,10 +44,11 @@ class DnsUptimeCheckerTest(
     private fun DnsResolveExecutor.stub(
         monitor: DnsMonitorRecord,
         result: DnsCheckResult,
+        host: String = monitor.host,
     ) {
         every {
             execute(
-                host = monitor.host,
+                host = host,
                 recordTypes = any(),
                 resolverHost = monitor.resolverHost,
                 resolverPort = monitor.resolverPort,
@@ -324,6 +326,72 @@ class DnsUptimeCheckerTest(
 
                 then("no DOWN event should be dispatched on first occurrence") {
                     downSubscriber.values().shouldHaveSize(0)
+                }
+            }
+
+            `when`("the host is a template over the meta values") {
+                val monitor = createDnsMonitor(
+                    monitorRepository,
+                    host = "{{ metaValues.env }}.example.com",
+                    metaValues = mapOf("env" to "staging"),
+                )
+                getMock(resolveExecutor).stub(
+                    monitor,
+                    DnsCheckResult(
+                        records = mapOf(DnsRecordType.A to listOf("1.2.3.4")),
+                        responseCode = DnsResponseCode.NOERROR,
+                        latencyMs = 12,
+                        error = null,
+                    ),
+                    host = "staging.example.com",
+                )
+
+                val upSubscriber = TestSubscriber<DnsMonitorUpEvent>()
+                eventDispatcher.subscribeToDnsMonitorUpEvents { it.forwardToSubscriber(upSubscriber) }
+
+                uptimeChecker.check(monitor)
+
+                then("the resolved host should be queried") {
+                    upSubscriber.awaitCount(1)
+                    upSubscriber.values().single().monitor.id shouldBe monitor.id
+                }
+            }
+
+            `when`("the host template can't be resolved anymore") {
+                val monitor = createDnsMonitor(monitorRepository, host = "{{ metaValues.missing }}")
+
+                val downSubscriber = TestSubscriber<DnsMonitorDownEvent>()
+                eventDispatcher.subscribeToDnsMonitorDownEvents { it.forwardToSubscriber(downSubscriber) }
+
+                uptimeChecker.check(monitor)
+
+                then("a DOWN event should be dispatched with the reason, without querying anything") {
+                    downSubscriber.awaitCount(1)
+                    downSubscriber.values().single().error shouldBe
+                        "The host of the monitor [${monitor.name}] is invalid: it references `missing`, " +
+                        "which is not one of its meta values"
+                    verify(exactly = 0) {
+                        getMock(resolveExecutor).execute(any(), any(), any(), any(), any(), any(), any())
+                    }
+                }
+            }
+
+            `when`("a host that could be taken as an option was stored before it was forbidden") {
+                val monitor = createDnsMonitor(monitorRepository, host = "-example.com")
+
+                val downSubscriber = TestSubscriber<DnsMonitorDownEvent>()
+                eventDispatcher.subscribeToDnsMonitorDownEvents { it.forwardToSubscriber(downSubscriber) }
+
+                uptimeChecker.check(monitor)
+
+                then("a DOWN event should be dispatched, without querying anything") {
+                    downSubscriber.awaitCount(1)
+                    downSubscriber.values().single().error shouldBe
+                        "The host of the monitor [${monitor.name}] is invalid: it must not be empty, " +
+                        "start with a hyphen, or contain whitespace or control characters"
+                    verify(exactly = 0) {
+                        getMock(resolveExecutor).execute(any(), any(), any(), any(), any(), any(), any())
+                    }
                 }
             }
 

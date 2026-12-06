@@ -5,6 +5,9 @@ import com.kuvaszuptime.kuvasz.i18n.Messages
 import com.kuvaszuptime.kuvasz.jooq.tables.records.IcmpMonitorRecord
 import com.kuvaszuptime.kuvasz.models.events.IcmpMonitorDownEvent
 import com.kuvaszuptime.kuvasz.models.events.IcmpMonitorUpEvent
+import com.kuvaszuptime.kuvasz.models.monitor.InvalidMonitorTargetException
+import com.kuvaszuptime.kuvasz.models.monitor.displayTarget
+import com.kuvaszuptime.kuvasz.models.monitor.icmp.resolvedHost
 import com.kuvaszuptime.kuvasz.repositories.IcmpMetricsLogRepository
 import com.kuvaszuptime.kuvasz.repositories.IcmpMonitorRepository
 import com.kuvaszuptime.kuvasz.repositories.IcmpUptimeEventRepository
@@ -28,21 +31,21 @@ class IcmpUptimeChecker(
         monitor: IcmpMonitorRecord,
         doAfter: ((monitor: IcmpMonitorRecord) -> Unit)? = null,
     ) {
-        logger.debug("Starting ICMP check for monitor [${monitor.name}] on host: ${monitor.host}")
+        if (logger.isDebugEnabled) {
+            logger.debug(
+                "Starting ICMP check for monitor [${monitor.name}] on host: ${monitor.displayTarget(monitor.host)}"
+            )
+        }
 
         @Suppress("TooGenericExceptionCaught")
         val pingResult = try {
-            pingExecutor.execute(monitor.host, monitor.packetCount, monitor.timeoutSeconds)
+            pingExecutor.execute(monitor.resolvedHost(), monitor.packetCount, monitor.timeoutSeconds)
+        } catch (ex: InvalidMonitorTargetException) {
+            // Its message is the reason of the DOWN event, there is nothing else to log
+            monitor.failedPingResult(ex.message.orEmpty())
         } catch (ex: Exception) {
             logger.error("Failed to execute ping for monitor [${monitor.name}]: ${ex.message}", ex)
-            PingResult(
-                packetsSent = monitor.packetCount,
-                packetsReceived = 0,
-                packetLossPercentage = 100,
-                avgLatencyMs = null,
-                rawOutput = ex.message ?: ex.javaClass.simpleName,
-                isOutputRecognized = false,
-            )
+            monitor.failedPingResult(ex.message ?: ex.javaClass.simpleName)
         }
 
         if (monitor.metricsHistoryEnabled) {
@@ -63,6 +66,16 @@ class IcmpUptimeChecker(
             }
         }
     }
+
+    private fun IcmpMonitorRecord.failedPingResult(reason: String) =
+        PingResult(
+            packetsSent = packetCount,
+            packetsReceived = 0,
+            packetLossPercentage = 100,
+            avgLatencyMs = null,
+            rawOutput = reason,
+            isOutputRecognized = false,
+        )
 
     private fun PingResult.evaluate(monitor: IcmpMonitorRecord) {
         val previousEvent = uptimeEventRepository.getPreviousEventByMonitorId(monitor.id)

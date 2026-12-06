@@ -70,7 +70,7 @@ class HttpMonitorFormModal(page: Page) : ModalView(page) {
     // Custom request-headers component
     val newRequestHeaderKeyInput: Locator get() = modal.locator("#http-newRequestHeaderKey-input")
     val newRequestHeaderValueInput: Locator get() = modal.locator("#http-newRequestHeaderValue-input")
-    val addRequestHeaderButton: Locator get() = modal.getByTestId("add-header-button-requestHeaders")
+    val addRequestHeaderButton: Locator get() = modal.getByTestId("add-key-value-button-requestHeaders")
 
     fun setNewRequestHeaderKey(value: String): HttpMonitorFormModal {
         newRequestHeaderKeyInput.fill(value)
@@ -88,9 +88,20 @@ class HttpMonitorFormModal(page: Page) : ModalView(page) {
     }
 
     fun requestHeaderRow(key: String): Locator =
-        modal.getByTestId("header-row-requestHeaders").filter(Locator.FilterOptions().setHasText(key))
+        modal.getByTestId("key-value-row-requestHeaders").filter(Locator.FilterOptions().setHasText(key))
 
     fun removeRequestHeader(key: String) {
-        requestHeaderRow(key).getByTestId("remove-header-button-requestHeaders").click()
+        requestHeaderRow(key).getByTestId("remove-key-value-button-requestHeaders").click()
     }
+
+    val requestHeaderRows: Locator get() = modal.getByTestId("key-value-row-requestHeaders")
+
+    // Custom expected-headers component
+    fun addExpectedHeader(key: String, value: String) {
+        modal.locator("#http-newExpectedHeaderKey-input").fill(key)
+        modal.locator("#http-newExpectedHeaderValue-input").fill(value)
+        modal.getByTestId("add-key-value-button-expectedHeaders").click()
+    }
+
+    val expectedHeaderRows: Locator get() = modal.getByTestId("key-value-row-expectedHeaders")
 }

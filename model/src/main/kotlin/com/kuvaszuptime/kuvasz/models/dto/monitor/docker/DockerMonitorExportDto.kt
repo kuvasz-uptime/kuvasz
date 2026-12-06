@@ -2,6 +2,7 @@ package com.kuvaszuptime.kuvasz.models.dto.monitor.docker
 
 import com.kuvaszuptime.kuvasz.jooq.tables.records.DockerMonitorRecord
 import com.kuvaszuptime.kuvasz.models.handlers.IntegrationID
+import com.kuvaszuptime.kuvasz.models.monitor.metaValuesAsMap
 import io.micronaut.core.annotation.Introspected
 
 @Introspected
@@ -19,6 +20,7 @@ data class DockerMonitorExportDto(
     val restartAlertEnabled: Boolean = DockerMonitorDefaults.RESTART_ALERT_ENABLED,
     val category: String? = null,
     val ignoreConnectivityCheck: Boolean = DockerMonitorDefaults.IGNORE_CONNECTIVITY_CHECK,
+    val metaValues: Map<String, String> = emptyMap(),
 ) {
     companion object {
         fun fromMonitorRecord(record: DockerMonitorRecord): DockerMonitorExportDto {
@@ -36,6 +38,7 @@ data class DockerMonitorExportDto(
                 restartAlertEnabled = record.restartAlertEnabled,
                 category = record.category,
                 ignoreConnectivityCheck = record.ignoreConnectivityCheck,
+                metaValues = record.metaValuesAsMap(),
             )
         }
     }

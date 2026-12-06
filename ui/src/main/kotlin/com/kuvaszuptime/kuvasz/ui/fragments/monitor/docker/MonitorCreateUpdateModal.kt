@@ -206,6 +206,7 @@ private fun FlowContent.containerSelector(
         label = Messages.dockerContainerLabel(),
         inputName = selectId,
         description = Messages.dockerContainerDescription(),
+        isTemplatable = true,
         required = true,
     )
     select {

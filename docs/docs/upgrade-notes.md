@@ -1,3 +1,26 @@
+## Upgrade to v4.10.0
+
+!!!tip
+
+    You don't need to change your configuration to upgrade to version 4.10.0. The notes below are only about values that were already unusual before. See the [**changelog**](changelog.md#4.10.0) for every change.
+
+### Request headers of the HTTP monitors <!-- md:config management/http-monitors.md#templates-in-the-values -->
+
+The values of the request headers can use the [**meta values**](management/managing-monitors/index.md#meta-values) of the monitor now, so a value that contains `{{`, `{%` or `{#` is **read as a template**. Other braces are kept as they are, so e.g. a JSON value like `{"tenant": "acme"}` isn't affected.
+
+If one of your headers contains these character pairs as they are, wrap its value in a `{% verbatim %}` tag, so it's sent without any change:
+
+```yaml
+request-headers:
+  X-Filter: "{% verbatim %}{{ not-a-template }}{% endverbatim %}"
+```
+
+Until you do it, nothing breaks when you upgrade: _Kuvasz_ starts with your _YAML_ file, and you can change the other settings of the monitor, because a header is only checked again when you change it, or the meta values of the monitor. However, if the header isn't a valid template, the checks of the monitor fail, and tell you which header is wrong.
+
+### Hosts and containers
+
+The host of an ICMP, TCP or DNS monitor, and the container of a Docker monitor **can't be empty, start with a hyphen (`-`), or contain spaces or control characters** now. Such a value can't be a valid host or container, so it's very unlikely that you have one. If you do, nothing breaks when you upgrade, the same way as with the headers above, but the checks of the monitor report the problem until you fix the value.
+
 ## Upgrade to v4.6.0
 
 !!!tip

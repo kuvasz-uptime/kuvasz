@@ -1,6 +1,9 @@
 docker-monitors:
   - name: test1
     display-name: "  First label  "
+    meta-values:
+      env: production
+      customerId: acme
     docker-host: local
     container: my-app
     uptime-check-interval: 120
@@ -8,6 +11,8 @@ docker-monitors:
     timeout-ms: 10000
     failure-count-threshold: 3
   - name: test2
+    meta-values:
+      env: production
     docker-host: local
     container: 8dfafdbc3a40
     uptime-check-interval: 60

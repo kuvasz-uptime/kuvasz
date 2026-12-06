@@ -1,6 +1,9 @@
 http-monitors:
   - name: test1
     display-name: "  First label  "
+    meta-values:
+      env: production
+      customerId: acme
     url: http://example.com
     uptime-check-interval: 120
     enabled: false
@@ -13,6 +16,8 @@ http-monitors:
     ssl-expiry-threshold: 0
     failure-count-threshold: 3
   - name: test2
+    meta-values:
+      env: production
     url: http://example.org
     sensitive-url: true
     uptime-check-interval: 60

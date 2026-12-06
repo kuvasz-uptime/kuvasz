@@ -1,5 +1,9 @@
 package com.kuvaszuptime.kuvasz.services.check.icmp
 
+import ch.qos.logback.classic.Level
+import ch.qos.logback.classic.Logger
+import ch.qos.logback.classic.spi.ILoggingEvent
+import ch.qos.logback.core.read.ListAppender
 import com.kuvaszuptime.kuvasz.DatabaseBehaviorSpec
 import com.kuvaszuptime.kuvasz.jooq.enums.UptimeStatus
 import com.kuvaszuptime.kuvasz.jooq.tables.MaintenanceWindow.MAINTENANCE_WINDOW
@@ -25,6 +29,7 @@ import io.mockk.mockk
 import io.mockk.verify
 import io.reactivex.rxjava3.subscribers.TestSubscriber
 import kotlinx.coroutines.delay
+import org.slf4j.LoggerFactory
 import kotlin.time.Duration.Companion.milliseconds
 
 @MicronautTest(startApplication = false)
@@ -292,6 +297,84 @@ class IcmpUptimeCheckerTest(
 
                 then("no UP event should be dispatched") {
                     upSubscriber.values().shouldHaveSize(0)
+                }
+            }
+
+            `when`("the host is a template over the meta values") {
+                val monitor = createIcmpMonitor(
+                    monitorRepository,
+                    host = "{{ metaValues.host }}",
+                    metaValues = mapOf("host" to "10.0.0.1"),
+                )
+                val pingExecutorMock = getMock(pingExecutor)
+                every { pingExecutorMock.execute("10.0.0.1", monitor.packetCount, monitor.timeoutSeconds) } returns
+                    PingResult(
+                        packetsSent = monitor.packetCount,
+                        packetsReceived = monitor.packetCount,
+                        packetLossPercentage = 0,
+                        avgLatencyMs = 10,
+                        rawOutput = "",
+                        isOutputRecognized = true,
+                    )
+
+                val upSubscriber = TestSubscriber<IcmpMonitorUpEvent>()
+                eventDispatcher.subscribeToIcmpMonitorUpEvents { it.forwardToSubscriber(upSubscriber) }
+
+                uptimeChecker.check(monitor)
+
+                then("the resolved host should be pinged") {
+                    upSubscriber.awaitCount(1)
+                    upSubscriber.values().single().monitor.id shouldBe monitor.id
+                    verify(exactly = 1) {
+                        pingExecutorMock.execute("10.0.0.1", monitor.packetCount, monitor.timeoutSeconds)
+                    }
+                }
+            }
+
+            `when`("the host template can't be resolved anymore") {
+                val monitor = createIcmpMonitor(monitorRepository, host = "{{ metaValues.missing }}")
+                val pingExecutorMock = getMock(pingExecutor)
+
+                val downSubscriber = TestSubscriber<IcmpMonitorDownEvent>()
+                eventDispatcher.subscribeToIcmpMonitorDownEvents { it.forwardToSubscriber(downSubscriber) }
+
+                val logs = ListAppender<ILoggingEvent>().apply { start() }
+                val checkerLogger = LoggerFactory.getLogger(IcmpUptimeChecker::class.java) as Logger
+                checkerLogger.addAppender(logs)
+                try {
+                    uptimeChecker.check(monitor)
+                } finally {
+                    checkerLogger.detachAppender(logs)
+                }
+
+                then("a DOWN event should be dispatched with the reason, without pinging anything") {
+                    downSubscriber.awaitCount(1)
+                    downSubscriber.values().single().error shouldBe
+                        "The host of the monitor [${monitor.name}] is invalid: it references `missing`, " +
+                        "which is not one of its meta values"
+                    verify(exactly = 0) { pingExecutorMock.execute(any(), any(), any()) }
+                }
+
+                then("it should not be logged as an error, as it's reported by the event") {
+                    logs.list.filter { it.level == Level.ERROR }.shouldBeEmpty()
+                }
+            }
+
+            `when`("a host that could be taken as an option was stored before it was forbidden") {
+                val monitor = createIcmpMonitor(monitorRepository, host = "-f")
+                val pingExecutorMock = getMock(pingExecutor)
+
+                val downSubscriber = TestSubscriber<IcmpMonitorDownEvent>()
+                eventDispatcher.subscribeToIcmpMonitorDownEvents { it.forwardToSubscriber(downSubscriber) }
+
+                uptimeChecker.check(monitor)
+
+                then("a DOWN event should be dispatched, without running ping") {
+                    downSubscriber.awaitCount(1)
+                    downSubscriber.values().single().error shouldBe
+                        "The host of the monitor [${monitor.name}] is invalid: it must not be empty, " +
+                        "start with a hyphen, or contain whitespace or control characters"
+                    verify(exactly = 0) { pingExecutorMock.execute(any(), any(), any()) }
                 }
             }
 

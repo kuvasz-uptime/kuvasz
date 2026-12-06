@@ -16,6 +16,9 @@ class HttpMonitorDetailsPage(private val page: Page) {
     // The heading refreshes itself in place, so its id must stay unique on the page
     val headingElements: Locator get() = page.locator("#http-monitor-detail-heading")
 
+    // The link to the monitored URL, which is only there if the URL could be resolved into a valid one
+    val targetLink: Locator get() = headingElements.locator("a[target='_blank']")
+
     // Swapped out-of-band by every heading refresh
     val uptimeSummary: Locator get() = page.locator("#http-monitor-details-uptime-summary")
 

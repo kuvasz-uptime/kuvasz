@@ -6,6 +6,7 @@ import com.kuvaszuptime.kuvasz.models.dto.Validation.MIN_HEARTBEAT_INTERVAL
 import com.kuvaszuptime.kuvasz.models.dto.monitor.MonitorDocs
 import com.kuvaszuptime.kuvasz.models.handlers.IntegrationID
 import com.kuvaszuptime.kuvasz.models.monitor.WithCategory
+import com.kuvaszuptime.kuvasz.validation.ValidMetaValues
 import io.micronaut.core.annotation.Introspected
 import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.constraints.Min
@@ -59,6 +60,11 @@ data class PushMonitorUpdateDto(
     @get:NotNull
     @param:Schema(description = MonitorDocs.IGNORE_CONNECTIVITY_CHECK, required = false, nullable = false)
     val ignoreConnectivityCheck: Boolean?,
+
+    @get:NotNull
+    @get:ValidMetaValues
+    @param:Schema(description = MonitorDocs.META_VALUES, required = false, nullable = false)
+    val metaValues: Map<String, String>?,
 
     @get:NotNull
     @param:Schema(description = PushMonitorDocs.HEARTBEAT_HISTORY_ENABLED, required = false, nullable = false)

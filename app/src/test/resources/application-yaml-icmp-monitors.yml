@@ -8,7 +8,15 @@ icmp-monitors:
     timeout-seconds: 10
     packet-loss-threshold: 50
     failure-count-threshold: 3
+    meta-values: &base-meta
+      env: production
+      customerId: acme
+      internal_id: "42"
+      empty: ""
+      dropped:
   - name: test2
+    meta-values:
+      env: production
     host: 192.168.1.1
     uptime-check-interval: 60
     integrations:
@@ -18,3 +26,6 @@ icmp-monitors:
     uptime-check-interval: 120
     enabled: true
     ignore-connectivity-check: true
+    meta-values:
+      <<: *base-meta
+      env: staging

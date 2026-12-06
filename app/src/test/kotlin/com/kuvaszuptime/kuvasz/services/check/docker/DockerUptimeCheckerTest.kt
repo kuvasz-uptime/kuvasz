@@ -338,6 +338,89 @@ class DockerUptimeCheckerTest(
                 }
             }
 
+            `when`("the container is a template over the meta values") {
+                val monitor = createDockerMonitor(
+                    monitorRepository,
+                    dockerHost = "local",
+                    container = "app-{{ metaValues.env }}",
+                    metaValues = mapOf("env" to "prod"),
+                )
+                val mock = getMock(apiClient)
+                every {
+                    mock.inspectContainer(any(), "app-prod", monitor.timeoutMs)
+                } returns inspected(DockerContainerStatus.RUNNING)
+                every { mock.containerStats(any(), "app-prod", any()) } returns DockerStatsResult.Measured(SAMPLE)
+
+                val upSubscriber = TestSubscriber<DockerMonitorUpEvent>()
+                eventDispatcher.subscribeToDockerMonitorUpEvents { it.forwardToSubscriber(upSubscriber) }
+
+                uptimeChecker.check(monitor)
+
+                then("the resolved container should be inspected and sampled") {
+                    upSubscriber.awaitCount(1)
+                    upSubscriber.values().single().monitor.id shouldBe monitor.id
+                    verify(exactly = 1) { mock.inspectContainer(any(), "app-prod", monitor.timeoutMs) }
+                    verify(exactly = 1) { mock.containerStats(any(), "app-prod", any()) }
+                }
+            }
+
+            `when`("the container template can't be resolved anymore") {
+                val monitor = createDockerMonitor(
+                    monitorRepository,
+                    dockerHost = "local",
+                    container = "{{ metaValues.missing }}",
+                )
+
+                val downSubscriber = TestSubscriber<DockerMonitorDownEvent>()
+                eventDispatcher.subscribeToDockerMonitorDownEvents { it.forwardToSubscriber(downSubscriber) }
+
+                uptimeChecker.check(monitor)
+
+                then("a DOWN event should be dispatched with the reason, without calling the daemon") {
+                    downSubscriber.awaitCount(1)
+                    downSubscriber.values().single().error shouldBe
+                        "The container of the monitor [${monitor.name}] is invalid: it references `missing`, " +
+                        "which is not one of its meta values"
+                    verify(exactly = 0) { getMock(apiClient).inspectContainer(any(), any(), any()) }
+                }
+            }
+
+            `when`("a container that could be taken as an option was stored before it was forbidden") {
+                val monitor = createDockerMonitor(monitorRepository, dockerHost = "local", container = "-x")
+
+                val downSubscriber = TestSubscriber<DockerMonitorDownEvent>()
+                eventDispatcher.subscribeToDockerMonitorDownEvents { it.forwardToSubscriber(downSubscriber) }
+
+                uptimeChecker.check(monitor)
+
+                then("a DOWN event should be dispatched, without calling the daemon") {
+                    downSubscriber.awaitCount(1)
+                    downSubscriber.values().single().error shouldBe
+                        "The container of the monitor [${monitor.name}] is invalid: it must not be empty, start with " +
+                        "a hyphen, or contain whitespace or control characters"
+                    verify(exactly = 0) { getMock(apiClient).inspectContainer(any(), any(), any()) }
+                }
+            }
+
+            `when`("neither the Docker host nor the container template can be resolved") {
+                val monitor = createDockerMonitor(
+                    monitorRepository,
+                    dockerHost = "gone",
+                    container = "{{ metaValues.missing }}",
+                )
+
+                val downSubscriber = TestSubscriber<DockerMonitorDownEvent>()
+                eventDispatcher.subscribeToDockerMonitorDownEvents { it.forwardToSubscriber(downSubscriber) }
+
+                uptimeChecker.check(monitor)
+
+                then("a single DOWN event should be dispatched about the host") {
+                    downSubscriber.awaitCount(1)
+                    downSubscriber.values().shouldHaveSize(1).first().error shouldBe
+                        """The Docker host "gone" is not configured"""
+                }
+            }
+
             `when`("the monitor keeps no metrics history") {
                 val monitor = createDockerMonitor(
                     monitorRepository,

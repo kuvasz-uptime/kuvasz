@@ -8,6 +8,8 @@ icmp-monitors:
     timeout-seconds: 5
     packet-loss-threshold: 80
     failure-count-threshold: 2
+    meta-values:
+      env: staging
   - name: test2
     host: 192.168.1.1
     uptime-check-interval: 60

@@ -4,6 +4,7 @@ import com.kuvaszuptime.kuvasz.jooq.MonitorRecord
 import com.kuvaszuptime.kuvasz.models.dto.MonitorValidationMessages
 import com.kuvaszuptime.kuvasz.models.dto.Validation
 import com.kuvaszuptime.kuvasz.models.handlers.IntegrationID
+import com.kuvaszuptime.kuvasz.validation.ValidMetaValues
 import jakarta.validation.constraints.Size
 
 interface MonitorCreator<R : MonitorRecord> : WithCategory {
@@ -19,6 +20,9 @@ interface MonitorCreator<R : MonitorRecord> : WithCategory {
     val displayName: String?
 
     val ignoreConnectivityCheck: Boolean
+
+    @get:ValidMetaValues
+    val metaValues: Map<String, String>?
 
     fun toMonitorRecord(validatedIntegrations: Set<IntegrationID>): R
 }

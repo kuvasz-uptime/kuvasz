@@ -17,6 +17,7 @@ import com.kuvaszuptime.kuvasz.mocks.createStatusPage
 import com.kuvaszuptime.kuvasz.mocks.createTcpMetricsLogRecord
 import com.kuvaszuptime.kuvasz.mocks.createTcpMonitor
 import com.kuvaszuptime.kuvasz.models.MonitorType
+import com.kuvaszuptime.kuvasz.models.dto.ValidationMessages
 import com.kuvaszuptime.kuvasz.models.dto.monitor.MonitorDefaults
 import com.kuvaszuptime.kuvasz.models.monitor.MonitorID
 import com.kuvaszuptime.kuvasz.repositories.TcpMonitorRepository
@@ -25,6 +26,7 @@ import com.kuvaszuptime.kuvasz.testutils.shouldHaveError
 import com.kuvaszuptime.kuvasz.testutils.shouldHaveInputValidationError
 import io.kotest.inspectors.forOne
 import io.kotest.matchers.collections.shouldNotBeEmpty
+import io.kotest.matchers.maps.shouldBeEmpty
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -84,8 +86,13 @@ class TcpMonitorToolsTest(
         given("the get-tcp-monitor-details tool") {
 
             `when`("get-tcp-monitor-details is called with a valid ID") {
-                val monitor =
-                    createTcpMonitor(tcpMonitorRepository, displayName = "Details label", proxy = "corporate-egress")
+                val monitor = createTcpMonitor(
+                    tcpMonitorRepository,
+                    displayName = "Details label",
+                    metaValues = mapOf("env" to "mcp"),
+                    host = "{{ metaValues.env }}.example.com",
+                    proxy = "corporate-egress",
+                )
                 val response = callToolWithMcpClient(GET_TCP_MONITOR_DETAILS, mapOf("monitorId" to monitor.id))
 
                 then("it should return the details in both structured and text content") {
@@ -95,6 +102,8 @@ class TcpMonitorToolsTest(
                     details.id shouldBe monitor.id
                     details.name shouldBe monitor.name
                     details.displayName shouldBe "Details label"
+                    details.metaValues shouldBe mapOf("env" to "mcp")
+                    details.resolvedHost shouldBe "mcp.example.com"
                     details.ignoreConnectivityCheck shouldBe monitor.ignoreConnectivityCheck
                     details.port shouldBe monitor.port
                     details.proxy shouldBe "corporate-egress"
@@ -146,6 +155,7 @@ class TcpMonitorToolsTest(
                         "port" to 5432,
                         "uptimeCheckInterval" to 60,
                         "displayName" to "  MCP label  ",
+                        "metaValues" to mapOf("env" to "mcp"),
                     )
                 )
 
@@ -153,6 +163,8 @@ class TcpMonitorToolsTest(
                     response.isError shouldBe false
 
                     response.structuredContentAs<TcpMonitorSchema>().shouldNotBeNull().displayName shouldBe "MCP label"
+                    response.structuredContentAs<TcpMonitorSchema>().shouldNotBeNull()
+                        .metaValues shouldBe mapOf("env" to "mcp")
                 }
             }
 
@@ -178,9 +190,45 @@ class TcpMonitorToolsTest(
                         enabled shouldBe true
                         ignoreConnectivityCheck shouldBe MonitorDefaults.IGNORE_CONNECTIVITY_CHECK
                         proxy.shouldBeNull()
+                        metaValues.shouldBeEmpty()
 
                         response.contentAs<TcpMonitorSchema>() shouldBe this
                     }
+                }
+            }
+
+            `when`("create-tcp-monitor is called with a host template that references a missing meta value") {
+                val response = callTool(
+                    CREATE_TCP_MONITOR,
+                    mapOf(
+                        "name" to "mcp-created-tcp-monitor-with-broken-template",
+                        "port" to 5432,
+                        "host" to "{{ metaValues.missing }}",
+                        "uptimeCheckInterval" to 60,
+                    )
+                )
+
+                then("it should return an invalid-params protocol error and not create the monitor") {
+                    response.shouldHaveError(McpSchema.ErrorCodes.INVALID_PARAMS, "it references `missing`")
+                    tcpMonitorRepository.findByName("mcp-created-tcp-monitor-with-broken-template").shouldBeNull()
+                }
+            }
+
+            `when`("create-tcp-monitor is called with an invalid meta value key") {
+                val response = callTool(
+                    CREATE_TCP_MONITOR,
+                    mapOf(
+                        "name" to "mcp-created-tcp-monitor-with-invalid-meta-values",
+                        "host" to "10.0.0.1",
+                        "port" to 5432,
+                        "uptimeCheckInterval" to 60,
+                        "metaValues" to mapOf("not-an-identifier" to "value"),
+                    )
+                )
+
+                then("it should return an invalid-params protocol error and not create the monitor") {
+                    response.shouldHaveError(McpSchema.ErrorCodes.INVALID_PARAMS, ValidationMessages.VALID_META_VALUES)
+                    tcpMonitorRepository.findByName("mcp-created-tcp-monitor-with-invalid-meta-values").shouldBeNull()
                 }
             }
 

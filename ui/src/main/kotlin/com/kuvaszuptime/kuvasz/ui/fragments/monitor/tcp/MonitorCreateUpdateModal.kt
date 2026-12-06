@@ -99,7 +99,7 @@ internal fun FlowContent.tcpMonitorCreateUpdateModal(
                     propName = "host",
                     label = Messages.hostLabel(),
                     placeholder = Messages.hostPlaceholder(),
-                    description = null,
+                    isTemplatable = true,
                     required = true,
                     onInput = "validateHost()",
                     disabledIf = "$isReadOnlyMode",

@@ -59,7 +59,7 @@ class BusyboxPingExecutor : PingExecutor {
     override val rttPattern = Regex("""round-trip min/avg/max = [\d.]+/([\d.]+)/""")
 
     override fun prepareCommand(host: String, count: Int, timeoutSeconds: Int): List<String> =
-        listOf("ping", "-c", count.toString(), "-W", timeoutSeconds.toString(), host)
+        listOf("ping", "-c", count.toString(), "-W", timeoutSeconds.toString(), "--", host)
 }
 
 /**
@@ -78,5 +78,5 @@ class MacOsPingExecutor : PingExecutor {
 
     @Suppress("MagicNumber")
     override fun prepareCommand(host: String, count: Int, timeoutSeconds: Int): List<String> =
-        listOf("ping", "-c", count.toString(), "-W", (timeoutSeconds * 1000).toString(), host)
+        listOf("ping", "-c", count.toString(), "-W", (timeoutSeconds * 1000).toString(), "--", host)
 }

@@ -39,6 +39,7 @@ class DnsMonitorUpdateDtoTest(validator: DefaultValidator) : BehaviorSpec({
         metricsHistoryEnabled = true,
         category = null,
         ignoreConnectivityCheck = false,
+        metaValues = emptyMap(),
     )
 
     given("the validation setup of a DnsMonitorUpdateDto") {

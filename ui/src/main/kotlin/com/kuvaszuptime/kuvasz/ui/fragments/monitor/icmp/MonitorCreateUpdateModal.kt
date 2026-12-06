@@ -107,7 +107,7 @@ internal fun FlowContent.icmpMonitorCreateUpdateModal(
                 propName = "host",
                 label = Messages.hostLabel(),
                 placeholder = Messages.hostPlaceholder(),
-                description = null,
+                isTemplatable = true,
                 required = true,
                 onInput = "validateHost()",
                 disabledIf = "$isReadOnlyMode",

@@ -15,6 +15,8 @@
     - name: "My TCP Monitor" # (1)!
       display-name: "Shown name" # (14)!
       category: "Core services" # (11)!
+      meta-values: # (15)!
+        environment: "production"
       host: "example.com" # (2)!
       port: 5432 # (3)!
       uptime-check-interval: 60 # (4)!
@@ -44,6 +46,7 @@
       12. **Ignore connectivity check**: Whether the monitor should keep being checked even while _Kuvasz_ considers its own outbound connectivity lost. Defaults to false.
       13. **Proxy**: The name of a [proxy](proxies.md) defined in the `proxies` section of your YAML file, that the checks of the monitor are routed through. Defaults to `null`, which means a direct connection.
       14. **Display name**: An optional name that is shown instead of the name, e.g. on the status pages and in the notifications. It doesn't have to be unique, and you can change it without losing the history of the monitor.
+      15. **Meta values**: Your own values for the monitor (e.g. its customer or environment), which its host can use, e.g. `{{ metaValues.environment }}`, and so can the templates of your webhooks. Keys can only contain letters, digits and underscores. Defaults to empty.
 
 === "API (expert)"
 
@@ -94,6 +97,17 @@ A category is more than a label: a [**status page**](status-pages.md#categories)
 
 On the _Web UI_ the field offers the categories that are already in use, so you can pick an existing one instead of re-typing it. Typing a category that doesn't exist yet creates it right there.
 
+### Meta values
+
+<!-- md:version 4.10.0 -->
+<!-- md:default empty -->
+<!-- md:type map -->
+<!-- md:yaml_prop `meta-values` -->
+
+Your own values for the monitor, e.g. its customer, its environment, or the host it checks. Its host can use them in a template, e.g. `host: "db.{{ metaValues.environment }}.example.com"`, and so can the [templates of your webhooks](integrations.md#meta-values-of-the-monitor). The default is empty.
+
+A key must start with a letter or an underscore, and can only contain letters, digits and underscores, while a value can't contain line breaks. They aren't handled as secrets, so everyone who can read the monitor can see them. Check the [**common documentation**](managing-monitors/index.md#meta-values) for the details.
+
 ### Host
 
 <!-- md:version 4.2.0 -->
@@ -102,6 +116,8 @@ On the _Web UI_ the field offers the categories that are already in use, so you 
 <!-- md:yaml_prop `host` -->
 
 The **hostname or IP address** to connect to. Can be a domain name (e.g. `example.com`) or an IPv4/IPv6 address.
+
+Since [4.10.0](../changelog.md#4.10.0), the host **can't be empty, start with a hyphen (`-`), or contain spaces or control characters**, as such a value could never be a valid host. It can also be a template that uses the [**meta values**](#meta-values) of the monitor, e.g. `db.{{ metaValues.environment }}.example.com`, and the same rules apply to its result. See [when a template is checked](managing-monitors/index.md#when-a-template-is-checked).
 
 ### Port
 

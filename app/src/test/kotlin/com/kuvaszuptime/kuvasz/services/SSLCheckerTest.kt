@@ -195,6 +195,35 @@ class SSLCheckerTest(
                 proxyRegistry = proxyRegistry,
             )
 
+            `when`("its URL is a template over its meta values") {
+                val dbEventHandler = mockk<DatabaseEventHandler>(relaxed = true)
+                val monitor = createHttpMonitor(
+                    monitorRepository,
+                    url = "https://{{ metaValues.host }}/health",
+                    metaValues = mapOf("host" to "example.com"),
+                )
+                mockValidationResult(SslStatus.VALID)
+
+                sslCheckerWith(dbEventHandler).check(monitor)
+
+                then("the certificate of the resolved URL should be validated") {
+                    verify { sslValidator.validateHttps("https://example.com/health".toUri(), null) }
+                    verify(exactly = 1) { dbEventHandler.handleSSLMonitorEvent(any()) }
+                }
+            }
+
+            `when`("its URL template can't be resolved anymore") {
+                val dbEventHandler = mockk<DatabaseEventHandler>(relaxed = true)
+                val monitor = createHttpMonitor(monitorRepository, url = "https://{{ metaValues.missing }}")
+
+                sslCheckerWith(dbEventHandler).check(monitor)
+
+                then("the check should be skipped, instead of blaming the certificate") {
+                    verify(exactly = 0) { sslValidator.validateHttps(any(), any()) }
+                    verify(exactly = 0) { dbEventHandler.handleSSLMonitorEvent(any()) }
+                }
+            }
+
             `when`("its proxy is configured") {
                 val dbEventHandler = mockk<DatabaseEventHandler>(relaxed = true)
                 val monitor = createHttpMonitor(monitorRepository, proxy = configuredProxy.name)

@@ -4,7 +4,7 @@ import com.kuvaszuptime.kuvasz.i18n.Messages
 import com.kuvaszuptime.kuvasz.models.handlers.IntegrationConfig
 import com.kuvaszuptime.kuvasz.models.handlers.IntegrationType
 import com.kuvaszuptime.kuvasz.models.handlers.id
-import com.kuvaszuptime.kuvasz.ui.CSSClass
+import com.kuvaszuptime.kuvasz.ui.*
 import com.kuvaszuptime.kuvasz.ui.CSSClass.*
 import com.kuvaszuptime.kuvasz.ui.icons.*
 import com.kuvaszuptime.kuvasz.ui.utils.*
@@ -16,6 +16,7 @@ internal fun FlowContent.formLabel(
     inputName: String? = null,
     description: String? = null,
     descriptionShownIf: String? = null,
+    isTemplatable: Boolean = false,
 ) {
     label {
         val labelClasses = mutableSetOf(FORM_LABEL).addIf(required, REQUIRED)
@@ -34,6 +35,19 @@ internal fun FlowContent.formLabel(
                 icon(Icon.INFO_CIRCLE)
             }
         }
+        if (isTemplatable) templateIndicator()
+    }
+}
+
+internal fun FlowOrPhrasingContent.templateIndicator() {
+    span {
+        classes(BADGE, BADGE_ICONONLY, BADGE_OUTLINE, MS_2)
+        testId("template-indicator")
+        tooltip(
+            title = Messages.targetTemplateHint(),
+            location = TooltipLocation.RIGHT
+        )
+        icon(Icon.BRACES)
     }
 }
 
@@ -69,6 +83,7 @@ internal fun FlowContent.validatedInput(
     dataListItems: Set<String> = emptySet(),
     smallControl: Boolean = false,
     descriptionShownIf: String? = null,
+    isTemplatable: Boolean = false,
 ) {
     val inputName = fieldId(propName, "input")
     val dataListId = fieldId(propName, "datalist")
@@ -79,6 +94,7 @@ internal fun FlowContent.validatedInput(
             inputName = inputName,
             description = description,
             descriptionShownIf = descriptionShownIf,
+            isTemplatable = isTemplatable,
         )
     }
     val renderInput: FlowContent.() -> Unit = {
@@ -118,6 +134,122 @@ internal fun FlowContent.validatedInput(
         div {
             classes(INVALID_FEEDBACK)
             xText("errors.$propName")
+        }
+    }
+}
+
+/**
+ * An editable map, e.g. the request headers of a monitor: a row per entry with a remove button, and a last row with
+ * the inputs of a new entry. The form component owns the map ([xModelName]) and the validation of the new entry.
+ */
+internal fun FlowContent.keyValueTable(
+    label: String,
+    description: String,
+    keyLabel: String,
+    valueLabel: String,
+    errorProp: String,
+    isReadOnly: Boolean,
+    xModelName: String,
+    xNewKeyModelName: String,
+    xNewValueModelName: String,
+    onInput: String,
+    onRemove: String,
+    onAdd: String,
+    isAddable: String,
+    keySuggestions: Set<String> = emptySet(),
+    areValuesTemplatable: Boolean = false,
+) {
+    formLabel(
+        label = label,
+        description = description,
+        required = false,
+    )
+    table {
+        classes(TABLE, TABLE_SM, TABLE_VCENTER)
+        testId("key-value-table-$xModelName")
+        xBindErrorClass(errorProp)
+        thead {
+            tr {
+                th { +keyLabel }
+                th {
+                    +valueLabel
+                    if (areValuesTemplatable) templateIndicator()
+                }
+                th {}
+            }
+        }
+        tbody {
+            templateTag {
+                xFor("[key, value] in Object.entries($xModelName)")
+                tr {
+                    testId("key-value-row-$xModelName")
+                    td {
+                        classes(TEXT_WRAP)
+                        xText("key")
+                    }
+                    td {
+                        classes(TEXT_WRAP, TEXT_BREAK)
+                        xText("value")
+                    }
+                    td {
+                        classes(TEXT_CENTER, PX_3)
+                        div {
+                            classes(FLEX_NOWRAP)
+                            compactIconButton(
+                                Icon.TRASH,
+                                classes = setOf(TEXT_RED, BTN_SM),
+                            ) {
+                                testId("remove-key-value-button-$xModelName")
+                                xBindDisabled("isRequestLoading || $isReadOnly")
+                                xOnClick(onRemove)
+                            }
+                        }
+                    }
+                }
+            }
+            tr {
+                td {
+                    validatedInput(
+                        propName = xNewKeyModelName,
+                        label = null,
+                        placeholder = keyLabel,
+                        required = false,
+                        disabledIf = "isRequestLoading || $isReadOnly",
+                        dataListItems = keySuggestions,
+                        onInput = onInput,
+                        smallControl = true,
+                    )
+                }
+                td {
+                    validatedInput(
+                        propName = xNewValueModelName,
+                        label = null,
+                        placeholder = valueLabel,
+                        required = false,
+                        disabledIf = "isRequestLoading || $isReadOnly",
+                        onInput = onInput,
+                        smallControl = true,
+                    )
+                }
+                td {
+                    classes(PX_3, TEXT_CENTER)
+                    compactIconButton(
+                        classes = setOf(BTN, BTN_SM, TEXT_GREEN),
+                        icon = Icon.PLUS,
+                    ) {
+                        testId("add-key-value-button-$xModelName")
+                        xOnClick(onAdd)
+                        xBindDisabled("!$isAddable || isRequestLoading || $isReadOnly")
+                    }
+                }
+            }
+        }
+    }
+    templateTag {
+        xIf("errors.$errorProp")
+        div {
+            classes(INVALID_FEEDBACK)
+            xText("errors.$errorProp")
         }
     }
 }

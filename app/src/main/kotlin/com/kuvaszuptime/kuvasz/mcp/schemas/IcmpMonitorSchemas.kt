@@ -35,6 +35,7 @@ data class IcmpMonitorSchema(
     val updatedAt: OffsetDateTime,
     val category: String?,
     val ignoreConnectivityCheck: Boolean,
+    val metaValues: Map<String, String>,
 ) {
     companion object {
         fun fromDto(dto: IcmpMonitorDto) = IcmpMonitorSchema(
@@ -54,6 +55,7 @@ data class IcmpMonitorSchema(
             updatedAt = dto.updatedAt,
             category = dto.category,
             ignoreConnectivityCheck = dto.ignoreConnectivityCheck,
+            metaValues = dto.metaValues,
         )
     }
 }
@@ -77,6 +79,8 @@ data class IcmpMonitorDetailsSchema(
     val updatedAt: OffsetDateTime,
     val category: String?,
     val ignoreConnectivityCheck: Boolean,
+    val metaValues: Map<String, String>,
+    val resolvedHost: String?,
     val uptimeStatus: UptimeStatus?,
     val uptimeStatusStartedAt: OffsetDateTime?,
     val lastUptimeCheck: OffsetDateTime?,
@@ -104,6 +108,8 @@ data class IcmpMonitorDetailsSchema(
             updatedAt = dto.updatedAt,
             category = dto.category,
             ignoreConnectivityCheck = dto.ignoreConnectivityCheck,
+            metaValues = dto.metaValues,
+            resolvedHost = dto.resolvedHost,
             uptimeStatus = dto.uptimeStatus,
             uptimeStatusStartedAt = dto.uptimeStatusStartedAt,
             lastUptimeCheck = dto.lastUptimeCheck,
@@ -202,6 +208,7 @@ data class IcmpMonitorCreatorSchema(
     val failureCountThreshold: Long?,
     val category: String? = null,
     val ignoreConnectivityCheck: Boolean?,
+    val metaValues: Map<String, String>?,
     val enabled: Boolean?,
     val integrations: List<String>?,
     val metricsHistoryEnabled: Boolean?,
@@ -217,6 +224,7 @@ data class IcmpMonitorCreatorSchema(
         failureCountThreshold = failureCountThreshold ?: IcmpMonitorDefaults.FAILURE_COUNT_THRESHOLD,
         category = category,
         ignoreConnectivityCheck = ignoreConnectivityCheck ?: MonitorDefaults.IGNORE_CONNECTIVITY_CHECK,
+        metaValues = metaValues.orEmpty(),
         enabled = enabled ?: IcmpMonitorDefaults.MONITOR_ENABLED,
         integrations = integrations.orEmpty(),
         metricsHistoryEnabled = metricsHistoryEnabled ?: IcmpMonitorDefaults.METRICS_HISTORY_ENABLED

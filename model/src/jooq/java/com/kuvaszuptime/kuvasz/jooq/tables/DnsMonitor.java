@@ -183,6 +183,11 @@ public class DnsMonitor extends TableImpl<DnsMonitorRecord> {
      */
     public final TableField<DnsMonitorRecord, String> DISPLAY_NAME = createField(DSL.name("display_name"), SQLDataType.CLOB, this, "");
 
+    /**
+     * The column <code>kuvasz.dns_monitor.meta_values</code>.
+     */
+    public final TableField<DnsMonitorRecord, JsonNode> META_VALUES = createField(DSL.name("meta_values"), SQLDataType.JSONB.nullable(false).defaultValue(DSL.field(DSL.raw("'{}'::jsonb"), SQLDataType.JSONB)), this, "", new JSONBtoJacksonConverter<JsonNode>(JsonNode.class));
+
     private DnsMonitor(Name alias, Table<DnsMonitorRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
     }

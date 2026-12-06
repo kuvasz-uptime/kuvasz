@@ -4423,7 +4423,8 @@ components:
         host:
           minLength: 1
           type: string
-          description: The name to query (e.g. example.com)
+          description: "The name to query (e.g. example.com), it can use the meta\
+            \ values of the monitor, e.g. `{{ metaValues.host }}`"
           x-size-message: Host must not be blank
         uptimeCheckInterval:
           minimum: 5
@@ -4553,6 +4554,16 @@ components:
             \ believes that it has no outbound connectivity. Useful for monitors that\
             \ target the local network, since those don't depend on it at all."
           default: false
+        metaValues:
+          type: object
+          additionalProperties:
+            type: string
+          description: "Arbitrary key-value pairs of the monitor, e.g. an environment\
+            \ or a customer identifier. They can be used in the target of the monitor\
+            \ (e.g. `https://{{ metaValues.host }}/health`) and in the templates of\
+            \ the webhook integrations. Keys must start with a letter or an underscore\
+            \ and contain only letters, digits and underscores. They aren't handled\
+            \ as secrets, so they are visible to everyone who can read the monitor"
     DnsMonitorDetailsDto:
       required:
       - category
@@ -4572,10 +4583,12 @@ components:
       - lastUptimeCheck
       - latencyThresholdMs
       - maintenanceWindows
+      - metaValues
       - metricsHistoryEnabled
       - name
       - nextUptimeCheck
       - recordMatchers
+      - resolvedHost
       - resolverHost
       - resolverPort
       - statusPages
@@ -4604,7 +4617,8 @@ components:
           nullable: true
         host:
           type: string
-          description: The name to query (e.g. example.com)
+          description: "The name to query (e.g. example.com), it can use the meta\
+            \ values of the monitor, e.g. `{{ metaValues.host }}`"
         resolverHost:
           type: string
           description: "Optional custom nameserver host to query. If not set, the\
@@ -4755,6 +4769,21 @@ components:
           description: "Whether the monitor should keep being checked even when Kuvasz\
             \ believes that it has no outbound connectivity. Useful for monitors that\
             \ target the local network, since those don't depend on it at all."
+        metaValues:
+          type: object
+          additionalProperties:
+            type: string
+          description: "Arbitrary key-value pairs of the monitor, e.g. an environment\
+            \ or a customer identifier. They can be used in the target of the monitor\
+            \ (e.g. `https://{{ metaValues.host }}/health`) and in the templates of\
+            \ the webhook integrations. Keys must start with a letter or an underscore\
+            \ and contain only letters, digits and underscores. They aren't handled\
+            \ as secrets, so they are visible to everyone who can read the monitor"
+        resolvedHost:
+          type: string
+          description: "The host with the meta values of the monitor filled in, or\
+            \ null if it can't be rendered"
+          nullable: true
     DnsMonitorDto:
       required:
       - category
@@ -4770,6 +4799,7 @@ components:
       - ignoreConnectivityCheck
       - integrations
       - latencyThresholdMs
+      - metaValues
       - metricsHistoryEnabled
       - name
       - recordMatchers
@@ -4797,7 +4827,8 @@ components:
           nullable: true
         host:
           type: string
-          description: The name to query (e.g. example.com)
+          description: "The name to query (e.g. example.com), it can use the meta\
+            \ values of the monitor, e.g. `{{ metaValues.host }}`"
         resolverHost:
           type: string
           description: "Optional custom nameserver host to query. If not set, the\
@@ -4901,6 +4932,16 @@ components:
           description: "Whether the monitor should keep being checked even when Kuvasz\
             \ believes that it has no outbound connectivity. Useful for monitors that\
             \ target the local network, since those don't depend on it at all."
+        metaValues:
+          type: object
+          additionalProperties:
+            type: string
+          description: "Arbitrary key-value pairs of the monitor, e.g. an environment\
+            \ or a customer identifier. They can be used in the target of the monitor\
+            \ (e.g. `https://{{ metaValues.host }}/health`) and in the templates of\
+            \ the webhook integrations. Keys must start with a letter or an underscore\
+            \ and contain only letters, digits and underscores. They aren't handled\
+            \ as secrets, so they are visible to everyone who can read the monitor"
     DnsMonitorSortField:
       type: string
       enum:
@@ -4964,7 +5005,8 @@ components:
         host:
           minLength: 1
           type: string
-          description: The name to query (e.g. example.com)
+          description: "The name to query (e.g. example.com), it can use the meta\
+            \ values of the monitor, e.g. `{{ metaValues.host }}`"
           nullable: false
           x-size-message: Host must not be blank
         resolverHost:
@@ -5094,6 +5136,17 @@ components:
           description: "Whether the monitor should keep being checked even when Kuvasz\
             \ believes that it has no outbound connectivity. Useful for monitors that\
             \ target the local network, since those don't depend on it at all."
+          nullable: false
+        metaValues:
+          type: object
+          additionalProperties:
+            type: string
+          description: "Arbitrary key-value pairs of the monitor, e.g. an environment\
+            \ or a customer identifier. They can be used in the target of the monitor\
+            \ (e.g. `https://{{ metaValues.host }}/health`) and in the templates of\
+            \ the webhook integrations. Keys must start with a letter or an underscore\
+            \ and contain only letters, digits and underscores. They aren't handled\
+            \ as secrets, so they are visible to everyone who can read the monitor"
           nullable: false
     DnsMonitoringStatsDto:
       required:
@@ -5323,7 +5376,8 @@ components:
         container:
           minLength: 1
           type: string
-          description: The name or ID of the container to inspect
+          description: "The name or ID of the container to inspect, it can use the\
+            \ meta values of the monitor, e.g. `app-{{ metaValues.env }}`"
           x-size-message: Container must not be blank
         uptimeCheckInterval:
           minimum: 5
@@ -5389,6 +5443,16 @@ components:
             \ believes that it has no outbound connectivity. Useful for monitors that\
             \ target the local network, since those don't depend on it at all."
           default: true
+        metaValues:
+          type: object
+          additionalProperties:
+            type: string
+          description: "Arbitrary key-value pairs of the monitor, e.g. an environment\
+            \ or a customer identifier. They can be used in the target of the monitor\
+            \ (e.g. `https://{{ metaValues.host }}/health`) and in the templates of\
+            \ the webhook integrations. Keys must start with a letter or an underscore\
+            \ and contain only letters, digits and underscores. They aren't handled\
+            \ as secrets, so they are visible to everyone who can read the monitor"
     DockerMonitorDetailsDto:
       required:
       - category
@@ -5407,9 +5471,11 @@ components:
       - integrations
       - lastUptimeCheck
       - maintenanceWindows
+      - metaValues
       - metricsHistoryEnabled
       - name
       - nextUptimeCheck
+      - resolvedContainer
       - restartAlertEnabled
       - restartCount
       - statusPages
@@ -5440,7 +5506,8 @@ components:
           description: The name of the configured Docker host the container runs on
         container:
           type: string
-          description: The name or ID of the container to inspect
+          description: "The name or ID of the container to inspect, it can use the\
+            \ meta values of the monitor, e.g. `app-{{ metaValues.env }}`"
         image:
           type: string
           description: "The image the container was created from, as the latest check\
@@ -5560,6 +5627,21 @@ components:
           description: "Whether the monitor should keep being checked even when Kuvasz\
             \ believes that it has no outbound connectivity. Useful for monitors that\
             \ target the local network, since those don't depend on it at all."
+        metaValues:
+          type: object
+          additionalProperties:
+            type: string
+          description: "Arbitrary key-value pairs of the monitor, e.g. an environment\
+            \ or a customer identifier. They can be used in the target of the monitor\
+            \ (e.g. `https://{{ metaValues.host }}/health`) and in the templates of\
+            \ the webhook integrations. Keys must start with a letter or an underscore\
+            \ and contain only letters, digits and underscores. They aren't handled\
+            \ as secrets, so they are visible to everyone who can read the monitor"
+        resolvedContainer:
+          type: string
+          description: "The container with the meta values of the monitor filled in,\
+            \ or null if it can't be rendered"
+          nullable: true
     DockerMonitorDto:
       required:
       - category
@@ -5572,6 +5654,7 @@ components:
       - id
       - ignoreConnectivityCheck
       - integrations
+      - metaValues
       - metricsHistoryEnabled
       - name
       - restartAlertEnabled
@@ -5599,7 +5682,8 @@ components:
           description: The name of the configured Docker host the container runs on
         container:
           type: string
-          description: The name or ID of the container to inspect
+          description: "The name or ID of the container to inspect, it can use the\
+            \ meta values of the monitor, e.g. `app-{{ metaValues.env }}`"
         uptimeCheckInterval:
           type: integer
           description: The interval in seconds at which the monitor will be checked
@@ -5653,6 +5737,16 @@ components:
           description: "Whether the monitor should keep being checked even when Kuvasz\
             \ believes that it has no outbound connectivity. Useful for monitors that\
             \ target the local network, since those don't depend on it at all."
+        metaValues:
+          type: object
+          additionalProperties:
+            type: string
+          description: "Arbitrary key-value pairs of the monitor, e.g. an environment\
+            \ or a customer identifier. They can be used in the target of the monitor\
+            \ (e.g. `https://{{ metaValues.host }}/health`) and in the templates of\
+            \ the webhook integrations. Keys must start with a letter or an underscore\
+            \ and contain only letters, digits and underscores. They aren't handled\
+            \ as secrets, so they are visible to everyone who can read the monitor"
     DockerMonitorSortField:
       type: string
       enum:
@@ -5732,7 +5826,8 @@ components:
         container:
           minLength: 1
           type: string
-          description: The name or ID of the container to inspect
+          description: "The name or ID of the container to inspect, it can use the\
+            \ meta values of the monitor, e.g. `app-{{ metaValues.env }}`"
           nullable: false
           x-size-message: Container must not be blank
         uptimeCheckInterval:
@@ -5800,6 +5895,17 @@ components:
           description: "Whether the monitor should keep being checked even when Kuvasz\
             \ believes that it has no outbound connectivity. Useful for monitors that\
             \ target the local network, since those don't depend on it at all."
+          nullable: false
+        metaValues:
+          type: object
+          additionalProperties:
+            type: string
+          description: "Arbitrary key-value pairs of the monitor, e.g. an environment\
+            \ or a customer identifier. They can be used in the target of the monitor\
+            \ (e.g. `https://{{ metaValues.host }}/health`) and in the templates of\
+            \ the webhook integrations. Keys must start with a letter or an underscore\
+            \ and contain only letters, digits and underscores. They aren't handled\
+            \ as secrets, so they are visible to everyone who can read the monitor"
           nullable: false
     DockerMonitoringStatsDto:
       required:
@@ -6056,11 +6162,10 @@ components:
             \ losing anything, even if the monitor is managed through the YAML config"
           nullable: true
         url:
-          pattern: "^(https?)://[-a-zA-Z0-9+&@#/%?=~_|!:,.;]*[-a-zA-Z0-9+&@#/%=~_|]"
           type: string
           description: "The URL that is monitored, must include the protocol (http(s)://)\
-            \ as well."
-          x-pattern-message: URL must be a valid HTTP(S) URI
+            \ as well. It can use the meta values of the monitor, e.g. `https://{{\
+            \ metaValues.host }}/health`."
           x-not-null-message: URL must not be null
         sensitiveUrl:
           type: boolean
@@ -6211,6 +6316,16 @@ components:
             \ believes that it has no outbound connectivity. Useful for monitors that\
             \ target the local network, since those don't depend on it at all."
           default: false
+        metaValues:
+          type: object
+          additionalProperties:
+            type: string
+          description: "Arbitrary key-value pairs of the monitor, e.g. an environment\
+            \ or a customer identifier. They can be used in the target of the monitor\
+            \ (e.g. `https://{{ metaValues.host }}/health`) and in the templates of\
+            \ the webhook integrations. Keys must start with a letter or an underscore\
+            \ and contain only letters, digits and underscores. They aren't handled\
+            \ as secrets, so they are visible to everyone who can read the monitor"
     HttpMonitorDetailsDto:
       required:
       - category
@@ -6235,6 +6350,7 @@ components:
       - lastUptimeCheck
       - latencyHistoryEnabled
       - maintenanceWindows
+      - metaValues
       - name
       - nextSSLCheck
       - nextUptimeCheck
@@ -6242,6 +6358,7 @@ components:
       - requestBody
       - requestHeaders
       - requestMethod
+      - resolvedUrl
       - responseTimeThresholdMillis
       - sensitiveUrl
       - sslCheckEnabled
@@ -6276,8 +6393,8 @@ components:
         url:
           type: string
           description: "The URL that is monitored, must include the protocol (http(s)://)\
-            \ as well."
-          format: uri
+            \ as well. It can use the meta values of the monitor, e.g. `https://{{\
+            \ metaValues.host }}/health`."
         sensitiveUrl:
           type: boolean
           description: "Whether the URL is sensitive (e.g. contains a secret token).\
@@ -6481,6 +6598,21 @@ components:
           description: "Whether the monitor should keep being checked even when Kuvasz\
             \ believes that it has no outbound connectivity. Useful for monitors that\
             \ target the local network, since those don't depend on it at all."
+        metaValues:
+          type: object
+          additionalProperties:
+            type: string
+          description: "Arbitrary key-value pairs of the monitor, e.g. an environment\
+            \ or a customer identifier. They can be used in the target of the monitor\
+            \ (e.g. `https://{{ metaValues.host }}/health`) and in the templates of\
+            \ the webhook integrations. Keys must start with a letter or an underscore\
+            \ and contain only letters, digits and underscores. They aren't handled\
+            \ as secrets, so they are visible to everyone who can read the monitor"
+        resolvedUrl:
+          type: string
+          description: "The URL with the meta values of the monitor filled in, or\
+            \ null if it can't be rendered into a valid URL"
+          nullable: true
     HttpMonitorDto:
       required:
       - category
@@ -6500,6 +6632,7 @@ components:
       - ignoreConnectivityCheck
       - integrations
       - latencyHistoryEnabled
+      - metaValues
       - name
       - proxy
       - requestBody
@@ -6531,7 +6664,8 @@ components:
         url:
           type: string
           description: "The URL that is monitored, must include the protocol (http(s)://)\
-            \ as well."
+            \ as well. It can use the meta values of the monitor, e.g. `https://{{\
+            \ metaValues.host }}/health`."
         sensitiveUrl:
           type: boolean
           description: "Whether the URL is sensitive (e.g. contains a secret token).\
@@ -6658,6 +6792,16 @@ components:
           description: "Whether the monitor should keep being checked even when Kuvasz\
             \ believes that it has no outbound connectivity. Useful for monitors that\
             \ target the local network, since those don't depend on it at all."
+        metaValues:
+          type: object
+          additionalProperties:
+            type: string
+          description: "Arbitrary key-value pairs of the monitor, e.g. an environment\
+            \ or a customer identifier. They can be used in the target of the monitor\
+            \ (e.g. `https://{{ metaValues.host }}/health`) and in the templates of\
+            \ the webhook integrations. Keys must start with a letter or an underscore\
+            \ and contain only letters, digits and underscores. They aren't handled\
+            \ as secrets, so they are visible to everyone who can read the monitor"
     HttpMonitorSortField:
       type: string
       enum:
@@ -6721,12 +6865,11 @@ components:
             \ losing anything, even if the monitor is managed through the YAML config"
           nullable: true
         url:
-          pattern: "^(https?)://[-a-zA-Z0-9+&@#/%?=~_|!:,.;]*[-a-zA-Z0-9+&@#/%=~_|]"
           type: string
           description: "The URL that is monitored, must include the protocol (http(s)://)\
-            \ as well."
+            \ as well. It can use the meta values of the monitor, e.g. `https://{{\
+            \ metaValues.host }}/health`."
           nullable: false
-          x-pattern-message: URL must be a valid HTTP(S) URI
           x-not-null-message: URL must not be null
         sensitiveUrl:
           type: boolean
@@ -6879,6 +7022,17 @@ components:
             \ believes that it has no outbound connectivity. Useful for monitors that\
             \ target the local network, since those don't depend on it at all."
           nullable: false
+        metaValues:
+          type: object
+          additionalProperties:
+            type: string
+          description: "Arbitrary key-value pairs of the monitor, e.g. an environment\
+            \ or a customer identifier. They can be used in the target of the monitor\
+            \ (e.g. `https://{{ metaValues.host }}/health`) and in the templates of\
+            \ the webhook integrations. Keys must start with a letter or an underscore\
+            \ and contain only letters, digits and underscores. They aren't handled\
+            \ as secrets, so they are visible to everyone who can read the monitor"
+          nullable: false
     HttpMonitoringStatsDto:
       required:
       - actual
@@ -7029,7 +7183,8 @@ components:
         host:
           minLength: 1
           type: string
-          description: The hostname or IP address to ping
+          description: "The hostname or IP address to ping, it can use the meta values\
+            \ of the monitor, e.g. `{{ metaValues.host }}`"
           x-size-message: Host must not be blank
         uptimeCheckInterval:
           minimum: 5
@@ -7109,6 +7264,16 @@ components:
             \ believes that it has no outbound connectivity. Useful for monitors that\
             \ target the local network, since those don't depend on it at all."
           default: false
+        metaValues:
+          type: object
+          additionalProperties:
+            type: string
+          description: "Arbitrary key-value pairs of the monitor, e.g. an environment\
+            \ or a customer identifier. They can be used in the target of the monitor\
+            \ (e.g. `https://{{ metaValues.host }}/health`) and in the templates of\
+            \ the webhook integrations. Keys must start with a letter or an underscore\
+            \ and contain only letters, digits and underscores. They aren't handled\
+            \ as secrets, so they are visible to everyone who can read the monitor"
     IcmpMonitorDetailsDto:
       required:
       - category
@@ -7124,11 +7289,13 @@ components:
       - integrations
       - lastUptimeCheck
       - maintenanceWindows
+      - metaValues
       - metricsHistoryEnabled
       - name
       - nextUptimeCheck
       - packetCount
       - packetLossThreshold
+      - resolvedHost
       - statusPages
       - timeoutSeconds
       - updatedAt
@@ -7154,7 +7321,8 @@ components:
           nullable: true
         host:
           type: string
-          description: The hostname or IP address to ping
+          description: "The hostname or IP address to ping, it can use the meta values\
+            \ of the monitor, e.g. `{{ metaValues.host }}`"
         uptimeCheckInterval:
           type: integer
           description: The interval in seconds at which the monitor will be checked
@@ -7258,6 +7426,21 @@ components:
           description: "Whether the monitor should keep being checked even when Kuvasz\
             \ believes that it has no outbound connectivity. Useful for monitors that\
             \ target the local network, since those don't depend on it at all."
+        metaValues:
+          type: object
+          additionalProperties:
+            type: string
+          description: "Arbitrary key-value pairs of the monitor, e.g. an environment\
+            \ or a customer identifier. They can be used in the target of the monitor\
+            \ (e.g. `https://{{ metaValues.host }}/health`) and in the templates of\
+            \ the webhook integrations. Keys must start with a letter or an underscore\
+            \ and contain only letters, digits and underscores. They aren't handled\
+            \ as secrets, so they are visible to everyone who can read the monitor"
+        resolvedHost:
+          type: string
+          description: "The host with the meta values of the monitor filled in, or\
+            \ null if it can't be rendered"
+          nullable: true
     IcmpMonitorDto:
       required:
       - category
@@ -7269,6 +7452,7 @@ components:
       - id
       - ignoreConnectivityCheck
       - integrations
+      - metaValues
       - metricsHistoryEnabled
       - name
       - packetCount
@@ -7294,7 +7478,8 @@ components:
           nullable: true
         host:
           type: string
-          description: The hostname or IP address to ping
+          description: "The hostname or IP address to ping, it can use the meta values\
+            \ of the monitor, e.g. `{{ metaValues.host }}`"
         uptimeCheckInterval:
           type: integer
           description: The interval in seconds at which the monitor will be checked
@@ -7351,6 +7536,16 @@ components:
           description: "Whether the monitor should keep being checked even when Kuvasz\
             \ believes that it has no outbound connectivity. Useful for monitors that\
             \ target the local network, since those don't depend on it at all."
+        metaValues:
+          type: object
+          additionalProperties:
+            type: string
+          description: "Arbitrary key-value pairs of the monitor, e.g. an environment\
+            \ or a customer identifier. They can be used in the target of the monitor\
+            \ (e.g. `https://{{ metaValues.host }}/health`) and in the templates of\
+            \ the webhook integrations. Keys must start with a letter or an underscore\
+            \ and contain only letters, digits and underscores. They aren't handled\
+            \ as secrets, so they are visible to everyone who can read the monitor"
     IcmpMonitorSortField:
       type: string
       enum:
@@ -7421,7 +7616,8 @@ components:
         host:
           minLength: 1
           type: string
-          description: The hostname or IP address to ping
+          description: "The hostname or IP address to ping, it can use the meta values\
+            \ of the monitor, e.g. `{{ metaValues.host }}`"
           nullable: false
           x-size-message: Host must not be blank
         uptimeCheckInterval:
@@ -7503,6 +7699,17 @@ components:
           description: "Whether the monitor should keep being checked even when Kuvasz\
             \ believes that it has no outbound connectivity. Useful for monitors that\
             \ target the local network, since those don't depend on it at all."
+          nullable: false
+        metaValues:
+          type: object
+          additionalProperties:
+            type: string
+          description: "Arbitrary key-value pairs of the monitor, e.g. an environment\
+            \ or a customer identifier. They can be used in the target of the monitor\
+            \ (e.g. `https://{{ metaValues.host }}/health`) and in the templates of\
+            \ the webhook integrations. Keys must start with a letter or an underscore\
+            \ and contain only letters, digits and underscores. They aren't handled\
+            \ as secrets, so they are visible to everyone who can read the monitor"
           nullable: false
     IcmpMonitoringStatsDto:
       required:
@@ -9149,6 +9356,16 @@ components:
             \ believes that it has no outbound connectivity. Useful for monitors that\
             \ target the local network, since those don't depend on it at all."
           default: false
+        metaValues:
+          type: object
+          additionalProperties:
+            type: string
+          description: "Arbitrary key-value pairs of the monitor, e.g. an environment\
+            \ or a customer identifier. They can be used in the target of the monitor\
+            \ (e.g. `https://{{ metaValues.host }}/health`) and in the templates of\
+            \ the webhook integrations. Keys must start with a letter or an underscore\
+            \ and contain only letters, digits and underscores. They aren't handled\
+            \ as secrets, so they are visible to everyone who can read the monitor"
         heartbeatHistoryEnabled:
           type: boolean
           description: "Whether every received heartbeat and failure signal, and every\
@@ -9173,6 +9390,7 @@ components:
       - lastHeartbeat
       - lastUptimeCheck
       - maintenanceWindows
+      - metaValues
       - name
       - nextExpectedHeartbeat
       - statusPages
@@ -9297,6 +9515,16 @@ components:
           description: "Whether the monitor should keep being checked even when Kuvasz\
             \ believes that it has no outbound connectivity. Useful for monitors that\
             \ target the local network, since those don't depend on it at all."
+        metaValues:
+          type: object
+          additionalProperties:
+            type: string
+          description: "Arbitrary key-value pairs of the monitor, e.g. an environment\
+            \ or a customer identifier. They can be used in the target of the monitor\
+            \ (e.g. `https://{{ metaValues.host }}/health`) and in the templates of\
+            \ the webhook integrations. Keys must start with a letter or an underscore\
+            \ and contain only letters, digits and underscores. They aren't handled\
+            \ as secrets, so they are visible to everyone who can read the monitor"
         heartbeatHistoryEnabled:
           type: boolean
           description: "Whether every received heartbeat and failure signal, and every\
@@ -9316,6 +9544,7 @@ components:
       - ignoreConnectivityCheck
       - integrations
       - lastHeartbeat
+      - metaValues
       - name
       - updatedAt
       type: object
@@ -9388,6 +9617,16 @@ components:
           description: "Whether the monitor should keep being checked even when Kuvasz\
             \ believes that it has no outbound connectivity. Useful for monitors that\
             \ target the local network, since those don't depend on it at all."
+        metaValues:
+          type: object
+          additionalProperties:
+            type: string
+          description: "Arbitrary key-value pairs of the monitor, e.g. an environment\
+            \ or a customer identifier. They can be used in the target of the monitor\
+            \ (e.g. `https://{{ metaValues.host }}/health`) and in the templates of\
+            \ the webhook integrations. Keys must start with a letter or an underscore\
+            \ and contain only letters, digits and underscores. They aren't handled\
+            \ as secrets, so they are visible to everyone who can read the monitor"
         heartbeatHistoryEnabled:
           type: boolean
           description: "Whether every received heartbeat and failure signal, and every\
@@ -9503,6 +9742,17 @@ components:
           description: "Whether the monitor should keep being checked even when Kuvasz\
             \ believes that it has no outbound connectivity. Useful for monitors that\
             \ target the local network, since those don't depend on it at all."
+          nullable: false
+        metaValues:
+          type: object
+          additionalProperties:
+            type: string
+          description: "Arbitrary key-value pairs of the monitor, e.g. an environment\
+            \ or a customer identifier. They can be used in the target of the monitor\
+            \ (e.g. `https://{{ metaValues.host }}/health`) and in the templates of\
+            \ the webhook integrations. Keys must start with a letter or an underscore\
+            \ and contain only letters, digits and underscores. They aren't handled\
+            \ as secrets, so they are visible to everyone who can read the monitor"
           nullable: false
         heartbeatHistoryEnabled:
           type: boolean
@@ -10902,7 +11152,8 @@ components:
         host:
           minLength: 1
           type: string
-          description: The hostname or IP address to connect to
+          description: "The hostname or IP address to connect to, it can use the meta\
+            \ values of the monitor, e.g. `{{ metaValues.host }}`"
           x-size-message: Host must not be blank
         port:
           maximum: 65535
@@ -10978,6 +11229,16 @@ components:
             \ believes that it has no outbound connectivity. Useful for monitors that\
             \ target the local network, since those don't depend on it at all."
           default: false
+        metaValues:
+          type: object
+          additionalProperties:
+            type: string
+          description: "Arbitrary key-value pairs of the monitor, e.g. an environment\
+            \ or a customer identifier. They can be used in the target of the monitor\
+            \ (e.g. `https://{{ metaValues.host }}/health`) and in the templates of\
+            \ the webhook integrations. Keys must start with a letter or an underscore\
+            \ and contain only letters, digits and underscores. They aren't handled\
+            \ as secrets, so they are visible to everyone who can read the monitor"
         proxy:
           type: string
           description: "The name of a proxy defined in the configuration, that the\
@@ -11002,11 +11263,13 @@ components:
       - lastUptimeCheck
       - latencyThresholdMs
       - maintenanceWindows
+      - metaValues
       - metricsHistoryEnabled
       - name
       - nextUptimeCheck
       - port
       - proxy
+      - resolvedHost
       - statusPages
       - timeoutMs
       - updatedAt
@@ -11032,7 +11295,8 @@ components:
           nullable: true
         host:
           type: string
-          description: The hostname or IP address to connect to
+          description: "The hostname or IP address to connect to, it can use the meta\
+            \ values of the monitor, e.g. `{{ metaValues.host }}`"
         port:
           type: integer
           description: The TCP port to connect to (1-65535)
@@ -11137,6 +11401,16 @@ components:
           description: "Whether the monitor should keep being checked even when Kuvasz\
             \ believes that it has no outbound connectivity. Useful for monitors that\
             \ target the local network, since those don't depend on it at all."
+        metaValues:
+          type: object
+          additionalProperties:
+            type: string
+          description: "Arbitrary key-value pairs of the monitor, e.g. an environment\
+            \ or a customer identifier. They can be used in the target of the monitor\
+            \ (e.g. `https://{{ metaValues.host }}/health`) and in the templates of\
+            \ the webhook integrations. Keys must start with a letter or an underscore\
+            \ and contain only letters, digits and underscores. They aren't handled\
+            \ as secrets, so they are visible to everyone who can read the monitor"
         proxy:
           type: string
           description: "The name of a proxy defined in the configuration, that the\
@@ -11144,6 +11418,11 @@ components:
             \ the host, and the latency covers the connection to the proxy and the\
             \ establishment of the tunnel. If null, the monitor is checked over a\
             \ direct connection."
+          nullable: true
+        resolvedHost:
+          type: string
+          description: "The host with the meta values of the monitor filled in, or\
+            \ null if it can't be rendered"
           nullable: true
     TcpMonitorDto:
       required:
@@ -11157,6 +11436,7 @@ components:
       - ignoreConnectivityCheck
       - integrations
       - latencyThresholdMs
+      - metaValues
       - metricsHistoryEnabled
       - name
       - port
@@ -11182,7 +11462,8 @@ components:
           nullable: true
         host:
           type: string
-          description: The hostname or IP address to connect to
+          description: "The hostname or IP address to connect to, it can use the meta\
+            \ values of the monitor, e.g. `{{ metaValues.host }}`"
         port:
           type: integer
           description: The TCP port to connect to (1-65535)
@@ -11240,6 +11521,16 @@ components:
           description: "Whether the monitor should keep being checked even when Kuvasz\
             \ believes that it has no outbound connectivity. Useful for monitors that\
             \ target the local network, since those don't depend on it at all."
+        metaValues:
+          type: object
+          additionalProperties:
+            type: string
+          description: "Arbitrary key-value pairs of the monitor, e.g. an environment\
+            \ or a customer identifier. They can be used in the target of the monitor\
+            \ (e.g. `https://{{ metaValues.host }}/health`) and in the templates of\
+            \ the webhook integrations. Keys must start with a letter or an underscore\
+            \ and contain only letters, digits and underscores. They aren't handled\
+            \ as secrets, so they are visible to everyone who can read the monitor"
         proxy:
           type: string
           description: "The name of a proxy defined in the configuration, that the\
@@ -11312,7 +11603,8 @@ components:
         host:
           minLength: 1
           type: string
-          description: The hostname or IP address to connect to
+          description: "The hostname or IP address to connect to, it can use the meta\
+            \ values of the monitor, e.g. `{{ metaValues.host }}`"
           nullable: false
           x-size-message: Host must not be blank
         port:
@@ -11391,6 +11683,17 @@ components:
           description: "Whether the monitor should keep being checked even when Kuvasz\
             \ believes that it has no outbound connectivity. Useful for monitors that\
             \ target the local network, since those don't depend on it at all."
+          nullable: false
+        metaValues:
+          type: object
+          additionalProperties:
+            type: string
+          description: "Arbitrary key-value pairs of the monitor, e.g. an environment\
+            \ or a customer identifier. They can be used in the target of the monitor\
+            \ (e.g. `https://{{ metaValues.host }}/health`) and in the templates of\
+            \ the webhook integrations. Keys must start with a letter or an underscore\
+            \ and contain only letters, digits and underscores. They aren't handled\
+            \ as secrets, so they are visible to everyone who can read the monitor"
           nullable: false
         proxy:
           type: string

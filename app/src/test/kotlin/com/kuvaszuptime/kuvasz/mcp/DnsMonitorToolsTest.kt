@@ -18,6 +18,7 @@ import com.kuvaszuptime.kuvasz.mocks.createDnsMonitor
 import com.kuvaszuptime.kuvasz.mocks.createMaintenanceWindow
 import com.kuvaszuptime.kuvasz.mocks.createStatusPage
 import com.kuvaszuptime.kuvasz.models.MonitorType
+import com.kuvaszuptime.kuvasz.models.dto.ValidationMessages
 import com.kuvaszuptime.kuvasz.models.dto.monitor.MonitorDefaults
 import com.kuvaszuptime.kuvasz.models.monitor.MonitorID
 import com.kuvaszuptime.kuvasz.models.monitor.dns.DnsMatchType
@@ -28,6 +29,8 @@ import com.kuvaszuptime.kuvasz.testutils.shouldHaveError
 import com.kuvaszuptime.kuvasz.testutils.shouldHaveInputValidationError
 import io.kotest.inspectors.forOne
 import io.kotest.matchers.collections.shouldNotBeEmpty
+import io.kotest.matchers.maps.shouldBeEmpty
+import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.micronaut.http.client.HttpClient
@@ -89,7 +92,8 @@ class DnsMonitorToolsTest(
                 val monitor = createDnsMonitor(
                     dnsMonitorRepository,
                     displayName = "Details label",
-                    host = "example.com",
+                    metaValues = mapOf("env" to "mcp"),
+                    host = "{{ metaValues.env }}.example.com",
                     transport = DnsTransport.TCP,
                     recordMatchers = listOf(DnsRecordMatcher(DnsRecordType.A, DnsMatchType.EXACT, "1.2.3.4")),
                 )
@@ -102,8 +106,10 @@ class DnsMonitorToolsTest(
                     details.id shouldBe monitor.id
                     details.name shouldBe monitor.name
                     details.displayName shouldBe "Details label"
+                    details.metaValues shouldBe mapOf("env" to "mcp")
                     details.ignoreConnectivityCheck shouldBe monitor.ignoreConnectivityCheck
-                    details.host shouldBe "example.com"
+                    details.host shouldBe "{{ metaValues.env }}.example.com"
+                    details.resolvedHost shouldBe "mcp.example.com"
                     details.transport shouldBe DnsTransport.TCP
                     details.recordMatchers.forOne { it.value shouldBe "1.2.3.4" }
 
@@ -153,6 +159,7 @@ class DnsMonitorToolsTest(
                         "host" to "example.com",
                         "uptimeCheckInterval" to 60,
                         "displayName" to "  MCP label  ",
+                        "metaValues" to mapOf("env" to "mcp"),
                     )
                 )
 
@@ -160,6 +167,8 @@ class DnsMonitorToolsTest(
                     response.isError shouldBe false
 
                     response.structuredContentAs<DnsMonitorSchema>().shouldNotBeNull().displayName shouldBe "MCP label"
+                    response.structuredContentAs<DnsMonitorSchema>().shouldNotBeNull()
+                        .metaValues shouldBe mapOf("env" to "mcp")
                 }
             }
 
@@ -184,9 +193,43 @@ class DnsMonitorToolsTest(
                         enabled shouldBe true
 
                         ignoreConnectivityCheck shouldBe MonitorDefaults.IGNORE_CONNECTIVITY_CHECK
+                        metaValues.shouldBeEmpty()
 
                         response.contentAs<DnsMonitorSchema>() shouldBe this
                     }
+                }
+            }
+
+            `when`("create-dns-monitor is called with a host template that references a missing meta value") {
+                val response = callTool(
+                    CREATE_DNS_MONITOR,
+                    mapOf(
+                        "name" to "mcp-created-dns-monitor-with-broken-template",
+                        "host" to "{{ metaValues.missing }}",
+                        "uptimeCheckInterval" to 60,
+                    )
+                )
+
+                then("it should return an invalid-params protocol error and not create the monitor") {
+                    response.shouldHaveError(McpSchema.ErrorCodes.INVALID_PARAMS, "it references `missing`")
+                    dnsMonitorRepository.findByName("mcp-created-dns-monitor-with-broken-template").shouldBeNull()
+                }
+            }
+
+            `when`("create-dns-monitor is called with an invalid meta value key") {
+                val response = callTool(
+                    CREATE_DNS_MONITOR,
+                    mapOf(
+                        "name" to "mcp-created-dns-monitor-with-invalid-meta-values",
+                        "host" to "example.com",
+                        "uptimeCheckInterval" to 60,
+                        "metaValues" to mapOf("not-an-identifier" to "value"),
+                    )
+                )
+
+                then("it should return an invalid-params protocol error and not create the monitor") {
+                    response.shouldHaveError(McpSchema.ErrorCodes.INVALID_PARAMS, ValidationMessages.VALID_META_VALUES)
+                    dnsMonitorRepository.findByName("mcp-created-dns-monitor-with-invalid-meta-values").shouldBeNull()
                 }
             }
 

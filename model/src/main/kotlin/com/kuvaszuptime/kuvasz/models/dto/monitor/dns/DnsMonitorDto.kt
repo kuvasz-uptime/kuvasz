@@ -8,6 +8,7 @@ import com.kuvaszuptime.kuvasz.models.handlers.IntegrationID
 import com.kuvaszuptime.kuvasz.models.monitor.dns.DnsRecordMatcher
 import com.kuvaszuptime.kuvasz.models.monitor.dns.DnsRecordType
 import com.kuvaszuptime.kuvasz.models.monitor.dns.recordMatchersAsList
+import com.kuvaszuptime.kuvasz.models.monitor.metaValuesAsMap
 import io.micronaut.core.annotation.Introspected
 import io.swagger.v3.oas.annotations.media.Schema
 import java.time.OffsetDateTime
@@ -58,6 +59,8 @@ data class DnsMonitorDto(
     val category: String? = null,
     @param:Schema(description = MonitorDocs.IGNORE_CONNECTIVITY_CHECK, required = true)
     val ignoreConnectivityCheck: Boolean,
+    @param:Schema(description = MonitorDocs.META_VALUES, required = true)
+    val metaValues: Map<String, String>,
 ) {
     companion object {
         fun fromMonitorRecord(record: DnsMonitorRecord) = DnsMonitorDto(
@@ -83,6 +86,7 @@ data class DnsMonitorDto(
             updatedAt = record.updatedAt,
             category = record.category,
             ignoreConnectivityCheck = record.ignoreConnectivityCheck,
+            metaValues = record.metaValuesAsMap(),
         )
     }
 }

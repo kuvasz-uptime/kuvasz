@@ -10,6 +10,7 @@ import com.kuvaszuptime.kuvasz.models.dto.monitor.tcp.TcpMonitorCreateDto
 import com.kuvaszuptime.kuvasz.models.dto.monitor.tcp.TcpMonitorDefaults
 import com.kuvaszuptime.kuvasz.models.handlers.IntegrationID
 import com.kuvaszuptime.kuvasz.models.handlers.IntegrationType
+import com.kuvaszuptime.kuvasz.models.monitor.metaValuesAsMap
 import com.kuvaszuptime.kuvasz.repositories.TcpMonitorRepository
 import com.kuvaszuptime.kuvasz.resetDatabase
 import com.kuvaszuptime.kuvasz.services.check.tcp.TcpCheckScheduler
@@ -24,6 +25,8 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.date.shouldBeAfter
+import io.kotest.matchers.maps.shouldBeEmpty
+import io.kotest.matchers.maps.shouldContainExactly
 import io.kotest.matchers.maps.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
@@ -92,6 +95,7 @@ class AppBootstrappingTcpMonitorYamlConfigTest : StringSpec({
         monitorsInDb.forOne { firstMonitor ->
             firstMonitor.name shouldBe "test1"
             firstMonitor.displayName shouldBe "First label"
+            firstMonitor.metaValuesAsMap() shouldContainExactly mapOf("env" to "production", "customerId" to "acme")
             firstMonitor.host shouldBe "127.0.0.1"
             firstMonitor.port shouldBe 5432
             firstMonitor.uptimeCheckInterval shouldBe 120
@@ -106,6 +110,7 @@ class AppBootstrappingTcpMonitorYamlConfigTest : StringSpec({
 
         monitorsInDb.forOne { secondMonitor ->
             secondMonitor.name shouldBe "test2"
+            secondMonitor.metaValuesAsMap() shouldContainExactly mapOf("env" to "production")
             secondMonitor.ignoreConnectivityCheck shouldBe MonitorDefaults.IGNORE_CONNECTIVITY_CHECK
             secondMonitor.host shouldBe "192.168.1.1"
             secondMonitor.port shouldBe 6379
@@ -173,6 +178,7 @@ class AppBootstrappingTcpMonitorYamlConfigTest : StringSpec({
             firstMonitor.name shouldBe "test1"
             // Only the display name changed, not the name, so it is still the same monitor
             firstMonitor.displayName shouldBe "Renamed label"
+            firstMonitor.metaValuesAsMap() shouldContainExactly mapOf("env" to "staging")
             firstMonitor.host shouldBe "127.0.0.1"
             firstMonitor.port shouldBe 5433
             firstMonitor.uptimeCheckInterval shouldBe 180
@@ -190,6 +196,7 @@ class AppBootstrappingTcpMonitorYamlConfigTest : StringSpec({
 
         monitorsInDb.forOne { secondMonitor ->
             secondMonitor.name shouldBe "test2"
+            secondMonitor.metaValuesAsMap().shouldBeEmpty()
             secondMonitor.host shouldBe "192.168.1.1"
             secondMonitor.port shouldBe 6379
             secondMonitor.uptimeCheckInterval shouldBe 60

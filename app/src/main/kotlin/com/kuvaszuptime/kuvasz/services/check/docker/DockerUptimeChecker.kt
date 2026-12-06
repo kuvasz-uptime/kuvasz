@@ -6,6 +6,9 @@ import com.kuvaszuptime.kuvasz.jooq.tables.records.DockerMonitorRecord
 import com.kuvaszuptime.kuvasz.models.events.DockerContainerRestartedEvent
 import com.kuvaszuptime.kuvasz.models.events.DockerMonitorDownEvent
 import com.kuvaszuptime.kuvasz.models.events.DockerMonitorUpEvent
+import com.kuvaszuptime.kuvasz.models.monitor.InvalidMonitorTargetException
+import com.kuvaszuptime.kuvasz.models.monitor.displayTarget
+import com.kuvaszuptime.kuvasz.models.monitor.docker.resolvedContainer
 import com.kuvaszuptime.kuvasz.repositories.DockerMetricsLogRepository
 import com.kuvaszuptime.kuvasz.repositories.DockerMonitorRepository
 import com.kuvaszuptime.kuvasz.repositories.DockerUptimeEventRepository
@@ -37,37 +40,21 @@ class DockerUptimeChecker(
         monitor: DockerMonitorRecord,
         doAfter: ((monitor: DockerMonitorRecord) -> Unit)? = null,
     ) {
-        logger.debug(
-            "Starting Docker check for monitor [${monitor.name}] on ${monitor.dockerHost}/${monitor.container}"
-        )
+        if (logger.isDebugEnabled) {
+            logger.debug(
+                "Starting Docker check for monitor [${monitor.name}] on " +
+                    "${monitor.dockerHost}/${monitor.displayTarget(monitor.container)}"
+            )
+        }
 
         // Both beans are absent altogether when no docker-hosts are configured at all, which is the same failure
         // for a monitor as naming a host that was since removed from the config
         val host = hostRegistry?.get(monitor.dockerHost)
         if (host == null || apiClient == null) {
-            val error = Messages.dockerHostNotConfigured(monitor.dockerHost)
-            reportDown(
-                monitor = monitor,
-                outcome = DockerCheckOutcome.Down(
-                    error,
-                    latencyMs = null,
-                    image = null,
-                    restartCount = null,
-                    containerCreatedAt = null,
-                )
-            )
+            reportUnreached(monitor, Messages.dockerHostNotConfigured(monitor.dockerHost))
         } else {
-            val outcome = apiClient
-                .inspectContainer(host, monitor.container, monitor.timeoutMs)
-                .toCheckOutcome(monitor.dockerHost, monitor.container)
-
-            // Sampled once and used twice: the metrics log keeps the history, the up event feeds the exporters
-            val stats = sampleStats(apiClient, monitor, host, outcome)
-            recordMetrics(monitor, outcome, stats)
-
-            when (outcome) {
-                is DockerCheckOutcome.Up -> reportUp(monitor, outcome, stats)
-                is DockerCheckOutcome.Down -> reportDown(monitor, outcome)
+            monitor.resolvedContainerOrReport()?.let { container ->
+                checkContainer(apiClient, host, monitor, container)
             }
         }
 
@@ -79,6 +66,46 @@ class DockerUptimeChecker(
             }
         }
     }
+
+    private fun checkContainer(
+        apiClient: DockerApiClient,
+        host: DockerHost,
+        monitor: DockerMonitorRecord,
+        container: String,
+    ) {
+        val outcome = apiClient
+            .inspectContainer(host, container, monitor.timeoutMs)
+            .toCheckOutcome(monitor.dockerHost, container)
+
+        // Sampled once and used twice: the metrics log keeps the history, the up event feeds the exporters
+        val stats = sampleStats(apiClient, monitor, host, container, outcome)
+        recordMetrics(monitor, outcome, stats)
+
+        when (outcome) {
+            is DockerCheckOutcome.Up -> reportUp(monitor, outcome, stats)
+            is DockerCheckOutcome.Down -> reportDown(monitor, outcome)
+        }
+    }
+
+    private fun DockerMonitorRecord.resolvedContainerOrReport(): String? =
+        try {
+            resolvedContainer()
+        } catch (ex: InvalidMonitorTargetException) {
+            reportUnreached(this, ex.message.orEmpty())
+            null
+        }
+
+    private fun reportUnreached(monitor: DockerMonitorRecord, error: String) =
+        reportDown(
+            monitor = monitor,
+            outcome = DockerCheckOutcome.Down(
+                error,
+                latencyMs = null,
+                image = null,
+                restartCount = null,
+                containerCreatedAt = null,
+            )
+        )
 
     /**
      * A daemon that could not be reached produced no round-trip to time, so there is nothing to record: the row
@@ -109,11 +136,12 @@ class DockerUptimeChecker(
         client: DockerApiClient,
         monitor: DockerMonitorRecord,
         host: DockerHost,
+        container: String,
         outcome: DockerCheckOutcome,
     ): DockerContainerStats? {
         if (!monitor.metricsHistoryEnabled || outcome !is DockerCheckOutcome.Up) return null
 
-        return when (val result = client.containerStats(host, monitor.container, monitor.timeoutMs)) {
+        return when (val result = client.containerStats(host, container, monitor.timeoutMs)) {
             is DockerStatsResult.Measured -> result.stats
             is DockerStatsResult.Unavailable -> {
                 logger.debug(

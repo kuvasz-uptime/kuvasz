@@ -46,6 +46,10 @@ dependencies {
     implementation(mn.micronaut.http.client)
     implementation(mn.micronaut.jackson.databind)
 
+    // Templating
+    implementation(libs.pebble)
+    implementation(mn.caffeine)
+
     // OpenAPI & JsonSchema
     kapt(mn.micronaut.openapi)
     implementation(mn.swagger.annotations)
@@ -218,7 +222,8 @@ jooq {
                                 jsonConverterImplementation = JSONConverterImplementation.JACKSON_3
                                 includeExpression =
                                     "HTTP_MONITOR.REQUEST_HEADERS|HTTP_MONITOR.EXPECTED_HEADERS|" +
-                                    "DNS_MONITOR.RECORD_MATCHERS|DNS_RESOLUTION_SNAPSHOT.RECORDS"
+                                    "DNS_MONITOR.RECORD_MATCHERS|DNS_RESOLUTION_SNAPSHOT.RECORDS|" +
+                                    "(HTTP|PUSH|ICMP|TCP|DNS|DOCKER)_MONITOR.META_VALUES"
                             }
                         }
                     }

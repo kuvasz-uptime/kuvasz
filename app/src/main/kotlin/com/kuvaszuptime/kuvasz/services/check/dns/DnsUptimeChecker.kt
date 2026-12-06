@@ -8,10 +8,13 @@ import com.kuvaszuptime.kuvasz.models.dto.monitor.dns.DnsSnapshotRecords
 import com.kuvaszuptime.kuvasz.models.events.DnsMonitorDownEvent
 import com.kuvaszuptime.kuvasz.models.events.DnsMonitorUpEvent
 import com.kuvaszuptime.kuvasz.models.events.DnsRecordsChangedEvent
+import com.kuvaszuptime.kuvasz.models.monitor.InvalidMonitorTargetException
+import com.kuvaszuptime.kuvasz.models.monitor.displayTarget
 import com.kuvaszuptime.kuvasz.models.monitor.dns.DnsRecordMatcher
 import com.kuvaszuptime.kuvasz.models.monitor.dns.assertionRecordTypes
 import com.kuvaszuptime.kuvasz.models.monitor.dns.driftWatchTypes
 import com.kuvaszuptime.kuvasz.models.monitor.dns.recordMatchersAsList
+import com.kuvaszuptime.kuvasz.models.monitor.dns.resolvedHost
 import com.kuvaszuptime.kuvasz.repositories.DnsMetricsLogRepository
 import com.kuvaszuptime.kuvasz.repositories.DnsMonitorRepository
 import com.kuvaszuptime.kuvasz.repositories.DnsResolutionSnapshotRepository
@@ -37,20 +40,32 @@ class DnsUptimeChecker(
         monitor: DnsMonitorRecord,
         doAfter: ((monitor: DnsMonitorRecord) -> Unit)? = null,
     ) {
-        logger.debug("Starting DNS check for monitor [${monitor.name}] on ${monitor.host}")
+        if (logger.isDebugEnabled) {
+            logger.debug("Starting DNS check for monitor [${monitor.name}] on ${monitor.displayTarget(monitor.host)}")
+        }
 
         val matchers = monitor.recordMatchersAsList()
         val assertionTypes = matchers.assertionRecordTypes()
         val driftWatchTypes = monitor.driftWatchTypes(default = assertionTypes)
-        val checkResult = resolveExecutor.execute(
-            host = monitor.host,
-            recordTypes = assertionTypes,
-            resolverHost = monitor.resolverHost,
-            resolverPort = monitor.resolverPort,
-            transport = monitor.transport,
-            timeoutMs = monitor.timeoutMs,
-            driftRecordTypes = driftWatchTypes,
-        )
+        val checkResult = try {
+            resolveExecutor.execute(
+                host = monitor.resolvedHost(),
+                recordTypes = assertionTypes,
+                resolverHost = monitor.resolverHost,
+                resolverPort = monitor.resolverPort,
+                transport = monitor.transport,
+                timeoutMs = monitor.timeoutMs,
+                driftRecordTypes = driftWatchTypes,
+            )
+        } catch (ex: InvalidMonitorTargetException) {
+            DnsCheckResult(
+                records = emptyMap(),
+                responseCode = null,
+                latencyMs = null,
+                error = ex.message,
+                driftRecordsComplete = false,
+            )
+        }
 
         if (monitor.metricsHistoryEnabled) {
             metricsLogRepository.insertLog(

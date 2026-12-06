@@ -17,6 +17,7 @@ import com.kuvaszuptime.kuvasz.mocks.createIcmpMonitor
 import com.kuvaszuptime.kuvasz.mocks.createMaintenanceWindow
 import com.kuvaszuptime.kuvasz.mocks.createStatusPage
 import com.kuvaszuptime.kuvasz.models.MonitorType
+import com.kuvaszuptime.kuvasz.models.dto.ValidationMessages
 import com.kuvaszuptime.kuvasz.models.dto.monitor.MonitorDefaults
 import com.kuvaszuptime.kuvasz.models.monitor.MonitorID
 import com.kuvaszuptime.kuvasz.repositories.IcmpMonitorRepository
@@ -24,6 +25,8 @@ import com.kuvaszuptime.kuvasz.testutils.shouldHaveError
 import com.kuvaszuptime.kuvasz.testutils.shouldHaveInputValidationError
 import io.kotest.inspectors.forOne
 import io.kotest.matchers.collections.shouldNotBeEmpty
+import io.kotest.matchers.maps.shouldBeEmpty
+import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.micronaut.http.client.HttpClient
@@ -82,7 +85,12 @@ class IcmpMonitorToolsTest(
         given("the get-icmp-monitor-details tool") {
 
             `when`("get-icmp-monitor-details is called with a valid ID") {
-                val monitor = createIcmpMonitor(icmpMonitorRepository, displayName = "Details label")
+                val monitor = createIcmpMonitor(
+                    icmpMonitorRepository,
+                    displayName = "Details label",
+                    metaValues = mapOf("env" to "mcp"),
+                    host = "{{ metaValues.env }}.example.com",
+                )
                 val response = callToolWithMcpClient(GET_ICMP_MONITOR_DETAILS, mapOf("monitorId" to monitor.id))
 
                 then("it should return the details in both structured and text content") {
@@ -92,6 +100,8 @@ class IcmpMonitorToolsTest(
                     details.id shouldBe monitor.id
                     details.name shouldBe monitor.name
                     details.displayName shouldBe "Details label"
+                    details.metaValues shouldBe mapOf("env" to "mcp")
+                    details.resolvedHost shouldBe "mcp.example.com"
                     details.ignoreConnectivityCheck shouldBe monitor.ignoreConnectivityCheck
 
                     response.contentAs<IcmpMonitorDetailsSchema>() shouldBe details
@@ -140,6 +150,7 @@ class IcmpMonitorToolsTest(
                         "host" to "10.0.0.1",
                         "uptimeCheckInterval" to 60,
                         "displayName" to "  MCP label  ",
+                        "metaValues" to mapOf("env" to "mcp"),
                     )
                 )
 
@@ -147,6 +158,8 @@ class IcmpMonitorToolsTest(
                     response.isError shouldBe false
 
                     response.structuredContentAs<IcmpMonitorSchema>().shouldNotBeNull().displayName shouldBe "MCP label"
+                    response.structuredContentAs<IcmpMonitorSchema>().shouldNotBeNull()
+                        .metaValues shouldBe mapOf("env" to "mcp")
                 }
             }
 
@@ -170,9 +183,43 @@ class IcmpMonitorToolsTest(
                         enabled shouldBe true
 
                         ignoreConnectivityCheck shouldBe MonitorDefaults.IGNORE_CONNECTIVITY_CHECK
+                        metaValues.shouldBeEmpty()
 
                         response.contentAs<IcmpMonitorSchema>() shouldBe this
                     }
+                }
+            }
+
+            `when`("create-icmp-monitor is called with a host template that references a missing meta value") {
+                val response = callTool(
+                    CREATE_ICMP_MONITOR,
+                    mapOf(
+                        "name" to "mcp-created-icmp-monitor-with-broken-template",
+                        "host" to "{{ metaValues.missing }}",
+                        "uptimeCheckInterval" to 60,
+                    )
+                )
+
+                then("it should return an invalid-params protocol error and not create the monitor") {
+                    response.shouldHaveError(McpSchema.ErrorCodes.INVALID_PARAMS, "it references `missing`")
+                    icmpMonitorRepository.findByName("mcp-created-icmp-monitor-with-broken-template").shouldBeNull()
+                }
+            }
+
+            `when`("create-icmp-monitor is called with an invalid meta value key") {
+                val response = callTool(
+                    CREATE_ICMP_MONITOR,
+                    mapOf(
+                        "name" to "mcp-created-icmp-monitor-with-invalid-meta-values",
+                        "host" to "10.0.0.1",
+                        "uptimeCheckInterval" to 60,
+                        "metaValues" to mapOf("not-an-identifier" to "value"),
+                    )
+                )
+
+                then("it should return an invalid-params protocol error and not create the monitor") {
+                    response.shouldHaveError(McpSchema.ErrorCodes.INVALID_PARAMS, ValidationMessages.VALID_META_VALUES)
+                    icmpMonitorRepository.findByName("mcp-created-icmp-monitor-with-invalid-meta-values").shouldBeNull()
                 }
             }
 

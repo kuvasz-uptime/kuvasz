@@ -2,6 +2,7 @@ package com.kuvaszuptime.kuvasz.uitest.docker
 
 import com.kuvaszuptime.kuvasz.i18n.Messages
 import com.kuvaszuptime.kuvasz.mocks.createDockerMonitor
+import com.kuvaszuptime.kuvasz.models.monitor.metaValuesAsMap
 import com.kuvaszuptime.kuvasz.repositories.DockerMonitorRepository
 import com.kuvaszuptime.kuvasz.uitest.PlaywrightSupport
 import com.kuvaszuptime.kuvasz.uitest.UiTestSpec
@@ -13,6 +14,7 @@ import com.microsoft.playwright.Page
 import com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat
 import com.microsoft.playwright.options.LoadState
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.maps.shouldContainExactly
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.micronaut.test.extensions.kotest5.annotation.MicronautTest
@@ -20,6 +22,38 @@ import io.micronaut.test.extensions.kotest5.annotation.MicronautTest
 @MicronautTest(environments = [PlaywrightSupport.UI_TEST_ENV])
 class DockerMonitorCrudUiTest(private val dockerMonitorRepository: DockerMonitorRepository) : UiTestSpec() {
     init {
+        "the container of a Docker monitor can use its meta values" {
+            val page = newPage()
+            val list = DockerMonitorListPage(page)
+            list.navigate()
+
+            val name = "E2E Docker Meta Values"
+            // The container field takes a typed-in template too, as it does any name the daemon didn't list
+            val modal = list.openCreateModal()
+                .setName(name)
+                .setDockerHost("local")
+                .setContainer("app-{{ metaValues.env }}")
+            modal.templateHint("docker-monitor-container-select") shouldBe Messages.targetTemplateHint()
+            modal.addMetaValue("env", "prod")
+            modal.save()
+            page.waitForURL("**/docker-monitors/*")
+            val details = DockerMonitorDetailsPage(page)
+            assertThat(details.headingElements).containsText("app-prod")
+            with(dockerMonitorRepository.findByName(name).shouldNotBeNull()) {
+                container shouldBe "app-{{ metaValues.env }}"
+                metaValuesAsMap() shouldContainExactly mapOf("env" to "prod")
+            }
+
+            // The template stays in the field, so saving the monitor again keeps it
+            val configureModal = details.openConfigureModal()
+            assertThat(configureModal.selectedContainer).hasText("app-{{ metaValues.env }}")
+            configureModal.setName("$name Renamed").save()
+            assertThat(details.heading("$name Renamed")).isVisible()
+            assertThat(details.headingElements).containsText("app-prod")
+            dockerMonitorRepository.findByName("$name Renamed").shouldNotBeNull().container shouldBe
+                "app-{{ metaValues.env }}"
+        }
+
         /*
          Docker is the one type whose ignoreConnectivityCheck defaults to on, and the create form has to start
          from that default rather than from the value every other type uses.

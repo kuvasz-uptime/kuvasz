@@ -17,6 +17,8 @@
     - name: "My Push Monitor" # (1)!
       display-name: "Shown name" # (10)!
       category: "Core services" # (8)!
+      meta-values: # (12)!
+        environment: "production"
       heartbeat-interval: 10 # (2)!
       grace-period: 2 # (3)!
       failure-count-threshold: 3 # (7)!
@@ -40,6 +42,7 @@
       9. **Ignore connectivity check**: Whether the monitor should keep being checked even while _Kuvasz_ considers its own outbound connectivity lost. Defaults to false.
       10. **Display name**: An optional name that is shown instead of the name, e.g. on the status pages and in the notifications. It doesn't have to be unique, and you can change it without losing the history of the monitor.
       11. **Heartbeat history**: Whether every received heartbeat and failure, and every missed heartbeat is stored, so you can see them on the monitor's page. Defaults to false.
+      12. **Meta values**: Your own values for the monitor (e.g. its customer or environment), which the templates of your webhooks can use, e.g. `{{ ctx.metaValues.environment }}`. Keys can only contain letters, digits and underscores. Defaults to empty.
 
 === "API (expert)"
 
@@ -90,6 +93,17 @@ An optional, free-form category (up to 100 characters), e.g. the name of a produ
 A category is more than a label: a [**status page**](status-pages.md#categories) and a [**maintenance window**](maintenance-windows.md#categories) can select their monitors by it, so tagging a monitor is enough to put it on the right page and into the right maintenance window.
 
 On the _Web UI_ the field offers the categories that are already in use, so you can pick an existing one instead of re-typing it. Typing a category that doesn't exist yet creates it right there.
+
+### Meta values
+
+<!-- md:version 4.10.0 -->
+<!-- md:default empty -->
+<!-- md:type map -->
+<!-- md:yaml_prop `meta-values` -->
+
+Your own values for the monitor, e.g. its customer or its environment. A push monitor doesn't have a target, so they can only be used in the [templates of your webhooks](integrations.md#meta-values-of-the-monitor), e.g. to send the customer of the monitor along with its notifications. The default is empty.
+
+A key must start with a letter or an underscore, and can only contain letters, digits and underscores, while a value can't contain line breaks. They aren't handled as secrets, so everyone who can read the monitor can see them. Check the [**common documentation**](managing-monitors/index.md#meta-values) for the details.
 
 ### Enabled
 

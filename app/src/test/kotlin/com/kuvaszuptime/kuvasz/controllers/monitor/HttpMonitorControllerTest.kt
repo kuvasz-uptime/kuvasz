@@ -18,6 +18,7 @@ import com.kuvaszuptime.kuvasz.models.dto.MonitorValidationMessages
 import com.kuvaszuptime.kuvasz.models.dto.ValidationMessages
 import com.kuvaszuptime.kuvasz.models.dto.monitor.IntegrationDetailsDto
 import com.kuvaszuptime.kuvasz.models.dto.monitor.http.HttpMonitorCreateDto
+import com.kuvaszuptime.kuvasz.models.dto.monitor.http.HttpMonitorDto
 import com.kuvaszuptime.kuvasz.models.dto.monitor.http.HttpMonitorUpdateDto
 import com.kuvaszuptime.kuvasz.models.dto.monitor.http.HttpMonitoringStatsDto
 import com.kuvaszuptime.kuvasz.models.dto.monitor.stats.ActualUptimeStats
@@ -30,6 +31,8 @@ import com.kuvaszuptime.kuvasz.models.monitor.MonitorID
 import com.kuvaszuptime.kuvasz.models.monitor.NumericMonitorID
 import com.kuvaszuptime.kuvasz.models.monitor.http.expectedHeadersAsMap
 import com.kuvaszuptime.kuvasz.models.monitor.http.requestHeadersAsMap
+import com.kuvaszuptime.kuvasz.models.monitor.http.toJsonNode
+import com.kuvaszuptime.kuvasz.models.monitor.metaValuesAsMap
 import com.kuvaszuptime.kuvasz.repositories.HttpLatencyLogRepository
 import com.kuvaszuptime.kuvasz.repositories.HttpMonitorRepository
 import com.kuvaszuptime.kuvasz.repositories.StatusPageRepository
@@ -64,6 +67,7 @@ import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 import io.micronaut.http.HttpRequest
 import io.micronaut.http.HttpStatus
 import io.micronaut.http.client.HttpClient
@@ -79,6 +83,7 @@ import io.reactivex.rxjava3.subscribers.TestSubscriber
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.reactive.awaitFirst
 import tools.jackson.databind.node.JsonNodeFactory
+import tools.jackson.databind.node.ObjectNode
 import tools.jackson.module.kotlin.jacksonObjectMapper
 import java.time.Duration
 import java.util.concurrent.atomic.AtomicReference
@@ -151,7 +156,7 @@ class HttpMonitorControllerTest(
                     val responseItem = response.first()
                     responseItem.id shouldBe monitor.id
                     responseItem.name shouldBe monitor.name
-                    responseItem.url.toString() shouldBe monitor.url
+                    responseItem.url shouldBe monitor.url
                     responseItem.sensitiveUrl shouldBe false
                     responseItem.enabled shouldBe monitor.enabled
                     responseItem.sslCheckEnabled shouldBe monitor.sslCheckEnabled
@@ -321,7 +326,7 @@ class HttpMonitorControllerTest(
                     val responseItem = response.first()
                     responseItem.id shouldBe enabledMonitor.id
                     responseItem.name shouldBe enabledMonitor.name
-                    responseItem.url.toString() shouldBe enabledMonitor.url
+                    responseItem.url shouldBe enabledMonitor.url
                     responseItem.sensitiveUrl shouldBe enabledMonitor.sensitiveUrl
                     responseItem.enabled shouldBe enabledMonitor.enabled
                     responseItem.sslCheckEnabled shouldBe enabledMonitor.sslCheckEnabled
@@ -357,7 +362,7 @@ class HttpMonitorControllerTest(
                     val responseItem = response.first()
                     responseItem.id shouldBe disabledMonitor.id
                     responseItem.name shouldBe disabledMonitor.name
-                    responseItem.url.toString() shouldBe disabledMonitor.url
+                    responseItem.url shouldBe disabledMonitor.url
                     responseItem.sensitiveUrl shouldBe disabledMonitor.sensitiveUrl
                     responseItem.enabled shouldBe disabledMonitor.enabled
                     responseItem.sslCheckEnabled shouldBe disabledMonitor.sslCheckEnabled
@@ -734,7 +739,7 @@ class HttpMonitorControllerTest(
                     val response = monitorClient.getMonitorDetails(monitorId = monitor.id)
                     response.id shouldBe monitor.id
                     response.name shouldBe monitor.name
-                    response.url.toString() shouldBe monitor.url
+                    response.url shouldBe monitor.url
                     response.enabled shouldBe monitor.enabled
                     response.sslCheckEnabled shouldBe monitor.sslCheckEnabled
                     response.sensitiveUrl shouldBe monitor.sensitiveUrl
@@ -1318,6 +1323,26 @@ class HttpMonitorControllerTest(
                 then("it should return a 400") {
                     response.status shouldBe HttpStatus.BAD_REQUEST
                     response.message shouldContain MonitorValidationMessages.URL_PATTERN
+                }
+            }
+
+            `when`("it is called with a URL that matches the pattern, but can't be parsed") {
+                val monitorToCreate = HttpMonitorCreateDto(
+                    name = "test_monitor",
+                    url = "https://valid-url.com/?q=50%off",
+                    uptimeCheckInterval = 6000,
+                    enabled = true
+                )
+                val request = HttpRequest.POST("/api/v2/http-monitors", monitorToCreate)
+                val response = shouldThrow<HttpClientResponseException> {
+                    client.exchange(request).awaitFirst()
+                }
+
+                then("it should return a 400") {
+                    response.status shouldBe HttpStatus.BAD_REQUEST
+                    response.message shouldContain
+                        "The url of the monitor [test_monitor] is invalid: it isn't a valid HTTP(S) URL"
+                    monitorRepository.findByName(monitorToCreate.name).shouldBeNull()
                 }
             }
 
@@ -2932,6 +2957,369 @@ class HttpMonitorControllerTest(
 
                 then("it should be kept") {
                     updated.displayName shouldBe "Kept label"
+                }
+            }
+        }
+
+        given("the meta values of a HTTP monitor") {
+            fun storedMetaValues(monitorId: Long) =
+                monitorRepository.findById(monitorId, null).shouldNotBeNull().metaValuesAsMap()
+
+            fun createDto(metaValues: Map<String, String>, monitorName: String = randomClientSecret()) =
+                HttpMonitorCreateDto(
+                    name = monitorName,
+                    url = "https://valid-url.com",
+                    uptimeCheckInterval = 6000,
+                    metaValues = metaValues,
+                )
+
+            `when`("they are set on creation") {
+                val metaValues = mapOf("env" to "production", "customerId" to "acme", "empty" to "")
+                val created = monitorClient.createMonitor(createDto(metaValues))
+
+                then("they should be returned and persisted as they are") {
+                    created.metaValues shouldContainExactly metaValues
+                    monitorClient.getMonitorDetails(created.id).metaValues shouldContainExactly metaValues
+                    storedMetaValues(created.id) shouldContainExactly metaValues
+                }
+            }
+
+            `when`("they are absent on creation") {
+                val body = mapper.valueToTree<ObjectNode>(createDto(emptyMap())).apply { remove("metaValues") }
+                val created = client.exchange(
+                    HttpRequest.POST("/api/v2/http-monitors", body),
+                    HttpMonitorDto::class.java
+                ).awaitFirst().body().shouldNotBeNull()
+
+                then("the monitor should be created without meta values") {
+                    created.metaValues.shouldBeEmpty()
+                }
+            }
+
+            `when`("a key is not a valid identifier on creation") {
+                val ex = shouldThrow<HttpClientResponseException> {
+                    monitorClient.createMonitor(createDto(mapOf("not-an-identifier" to "value")))
+                }
+
+                then("it should return a 400") {
+                    ex.status shouldBe HttpStatus.BAD_REQUEST
+                    ex.message shouldContain ValidationMessages.VALID_META_VALUES
+                }
+            }
+
+            `when`("a value is null on creation") {
+                val body = mapper.valueToTree<ObjectNode>(createDto(emptyMap())).apply {
+                    putObject("metaValues").putNull("env")
+                }
+                val ex = shouldThrow<HttpClientResponseException> {
+                    client.exchange(HttpRequest.POST("/api/v2/http-monitors", body)).awaitFirst()
+                }
+
+                then("it should be rejected already when the request body is read") {
+                    ex.status shouldBe HttpStatus.BAD_REQUEST
+                }
+            }
+
+            `when`("they are changed on update") {
+                val monitor = createHttpMonitor(monitorRepository, metaValues = mapOf("env" to "staging", "old" to "x"))
+                val updateNode = mapper.createObjectNode().apply { putObject("metaValues").put("env", "production") }
+                val updated = monitorClient.updateMonitor(monitor.id, updateNode)
+
+                then("the whole map should be replaced") {
+                    updated.metaValues shouldContainExactly mapOf("env" to "production")
+                    storedMetaValues(monitor.id) shouldContainExactly mapOf("env" to "production")
+                }
+            }
+
+            `when`("they are not part of the update") {
+                val monitor = createHttpMonitor(monitorRepository, metaValues = mapOf("env" to "staging"))
+                val updated = monitorClient.updateMonitor(monitor.id, mapper.createObjectNode().put("enabled", false))
+
+                then("they should be kept") {
+                    updated.metaValues shouldContainExactly mapOf("env" to "staging")
+                }
+            }
+
+            `when`("they are explicitly set to null on update") {
+                val monitor = createHttpMonitor(monitorRepository, metaValues = mapOf("env" to "staging"))
+                val ex = shouldThrow<HttpClientResponseException> {
+                    monitorClient.updateMonitor(monitor.id, mapper.createObjectNode().putNull("metaValues"))
+                }
+
+                then("it should return a 400, and they should be kept") {
+                    ex.status shouldBe HttpStatus.BAD_REQUEST
+                    storedMetaValues(monitor.id) shouldContainExactly mapOf("env" to "staging")
+                }
+            }
+
+            `when`("a value is null on update") {
+                val monitor = createHttpMonitor(monitorRepository, metaValues = mapOf("env" to "staging"))
+                val ex = shouldThrow<HttpClientResponseException> {
+                    monitorClient.updateMonitor(monitor.id, mapper.createObjectNode().apply {
+                        putObject("metaValues").putNull("env")
+                    })
+                }
+
+                then("it should return a 400, and they should be kept") {
+                    ex.status shouldBe HttpStatus.BAD_REQUEST
+                    storedMetaValues(monitor.id) shouldContainExactly mapOf("env" to "staging")
+                }
+            }
+
+            `when`("a value is a number or a boolean on update") {
+                val monitor = createHttpMonitor(monitorRepository)
+                val updateNode = mapper.createObjectNode().apply {
+                    putObject("metaValues").put("port", 8080).put("flag", true)
+                }
+                val updated = monitorClient.updateMonitor(monitor.id, updateNode)
+
+                then("they should be stored as strings, like on creation") {
+                    val expected = mapOf("port" to "8080", "flag" to "true")
+                    updated.metaValues shouldContainExactly expected
+                    monitorRepository.findById(monitor.id, null).shouldNotBeNull().metaValues shouldBe
+                        expected.toJsonNode()
+                }
+            }
+
+            `when`("a value contains a line break on update") {
+                val monitor = createHttpMonitor(monitorRepository)
+                val updateNode = mapper.createObjectNode().apply {
+                    putObject("metaValues").put("env", "production\r\nX-Injected: 1")
+                }
+                val ex = shouldThrow<HttpClientResponseException> {
+                    monitorClient.updateMonitor(monitor.id, updateNode)
+                }
+
+                then("it should return a 400") {
+                    ex.status shouldBe HttpStatus.BAD_REQUEST
+                    ex.message shouldContain ValidationMessages.VALID_META_VALUES
+                }
+            }
+        }
+
+        given("the templated URL of a HTTP monitor") {
+            fun createDto(
+                url: String,
+                metaValues: Map<String, String>,
+                sensitiveUrl: Boolean = false,
+                requestHeaders: Map<String, String> = emptyMap(),
+            ) = HttpMonitorCreateDto(
+                name = randomClientSecret(),
+                url = url,
+                sensitiveUrl = sensitiveUrl,
+                uptimeCheckInterval = 6000,
+                requestHeaders = requestHeaders,
+                metaValues = metaValues,
+            )
+
+
+            `when`("it is a template over the meta values") {
+                val created = monitorClient.createMonitor(
+                    createDto(
+                        url = "https://{{ metaValues.host }}/health?a=1&b=2",
+                        metaValues = mapOf("host" to "example.com"),
+                        requestHeaders = mapOf("X-Tenant" to "{{ metaValues.host }}"),
+                    )
+                )
+
+                then("the template should be kept as it is, and resolved in the details") {
+                    created.url shouldBe "https://{{ metaValues.host }}/health?a=1&b=2"
+                    with(monitorRepository.findById(created.id, null).shouldNotBeNull()) {
+                        url shouldBe "https://{{ metaValues.host }}/health?a=1&b=2"
+                        requestHeadersAsMap() shouldContainExactly mapOf("X-Tenant" to "{{ metaValues.host }}")
+                    }
+                    with(monitorClient.getMonitorDetails(created.id)) {
+                        url shouldBe "https://{{ metaValues.host }}/health?a=1&b=2"
+                        resolvedUrl shouldBe "https://example.com/health?a=1&b=2"
+                    }
+                }
+            }
+
+            `when`("it references a meta value that doesn't exist, while the URL is sensitive") {
+                val ex = shouldThrow<HttpClientResponseException> {
+                    monitorClient.createMonitor(
+                        createDto(
+                            url = "https://{{ metaValues.host }}/?token=s3cr3t-token",
+                            metaValues = mapOf("other" to "s3cr3t-value"),
+                            sensitiveUrl = true,
+                        )
+                    )
+                }
+
+                then("it should return a 400 naming the missing key, but neither the URL nor the values") {
+                    ex.status shouldBe HttpStatus.BAD_REQUEST
+                    ex.message shouldContain "The url of the monitor"
+                    ex.message shouldContain "is invalid: it references `host`, which is not one of its meta values"
+                    ex.message shouldNotContain "s3cr3t"
+                }
+            }
+
+            `when`("it doesn't resolve to an HTTP(S) URL") {
+                val ex = shouldThrow<HttpClientResponseException> {
+                    monitorClient.createMonitor(
+                        createDto(url = "{{ metaValues.scheme }}://example.com", metaValues = mapOf("scheme" to "ftp"))
+                    )
+                }
+
+                then("it should return a 400") {
+                    ex.status shouldBe HttpStatus.BAD_REQUEST
+                    ex.message shouldContain "it doesn't resolve to a valid HTTP(S) URL"
+                }
+            }
+
+            `when`("it uses tags, filters and methods") {
+                val monitor = monitorClient.createMonitor(
+                    createDto(
+                        url = "https://{% for part in metaValues.parts | split(',') %}{{ part | lower }}." +
+                            "{% endfor %}{{ metaValues.domain.substring(1) }}",
+                        metaValues = mapOf("parts" to "API,EU", "domain" to "xexample.com"),
+                    )
+                )
+
+                then("it should be resolved with them") {
+                    monitorClient.getMonitorDetails(monitor.id).resolvedUrl shouldBe "https://api.eu.example.com"
+                }
+            }
+
+            `when`("it calls a method that reaches into the JVM") {
+                val ex = shouldThrow<HttpClientResponseException> {
+                    monitorClient.createMonitor(
+                        createDto(url = "https://{{ metaValues.host.getClass() }}", metaValues = mapOf("host" to "a"))
+                    )
+                }
+
+                then("it should return a 400") {
+                    ex.status shouldBe HttpStatus.BAD_REQUEST
+                    ex.message shouldContain "The url of the monitor"
+                    ex.message shouldContain "its template could not be rendered"
+                }
+            }
+
+            `when`("a request header value references a meta value that doesn't exist") {
+                val ex = shouldThrow<HttpClientResponseException> {
+                    monitorClient.createMonitor(
+                        createDto(
+                            url = "https://example.com",
+                            metaValues = emptyMap(),
+                            requestHeaders = mapOf("X-Tenant" to "{{ metaValues.tenant }}"),
+                        )
+                    )
+                }
+
+                then("it should return a 400 naming the header") {
+                    ex.status shouldBe HttpStatus.BAD_REQUEST
+                    ex.message shouldContain "The request header [X-Tenant] of the monitor"
+                }
+            }
+
+            `when`("a stored template can't be resolved anymore") {
+                val monitor = createHttpMonitor(monitorRepository, url = "https://{{ metaValues.missing }}")
+
+                then("the resolved value should be null in the details, next to the template") {
+                    with(monitorClient.getMonitorDetails(monitor.id)) {
+                        url shouldBe "https://{{ metaValues.missing }}"
+                        resolvedUrl.shouldBeNull()
+                    }
+                }
+            }
+
+            `when`("only its meta values are changed, so that it can't be resolved anymore") {
+                val monitor = createHttpMonitor(
+                    monitorRepository,
+                    url = "https://{{ metaValues.host }}",
+                    metaValues = mapOf("host" to "example.com"),
+                )
+                val ex = shouldThrow<HttpClientResponseException> {
+                    monitorClient.updateMonitor(
+                        monitor.id,
+                        mapper.createObjectNode().apply { putObject("metaValues").put("other", "value") },
+                    )
+                }
+
+                then("it should return a 400, and keep the monitor as it was") {
+                    ex.status shouldBe HttpStatus.BAD_REQUEST
+                    ex.message shouldContain "references `host`"
+                    monitorRepository.findById(monitor.id, null).shouldNotBeNull()
+                        .metaValuesAsMap() shouldContainExactly mapOf("host" to "example.com")
+                }
+            }
+
+            `when`("only the URL is changed to a template over the existing meta values") {
+                val monitor = createHttpMonitor(monitorRepository, metaValues = mapOf("host" to "example.com"))
+                val updated = monitorClient.updateMonitor(
+                    monitor.id,
+                    mapper.createObjectNode().put("url", "https://{{ metaValues.host }}/new"),
+                )
+
+                then("it should be saved as a template, and resolved in the details") {
+                    updated.url shouldBe "https://{{ metaValues.host }}/new"
+                    monitorClient.getMonitorDetails(monitor.id).resolvedUrl shouldBe "https://example.com/new"
+                }
+            }
+
+            `when`("a request header value looked like a template before the meta values existed") {
+                val monitor = createHttpMonitor(
+                    monitorRepository,
+                    uptimeCheckInterval = 60,
+                    requestHeaders = mapOf("X-Filter" to "{{legacy}}"),
+                )
+                monitorClient.updateMonitor(monitor.id, mapper.createObjectNode().put("uptimeCheckInterval", 120))
+                monitorClient.updateMonitor(
+                    monitor.id,
+                    mapper.createObjectNode().apply {
+                        putObject("requestHeaders").put("X-Filter", "{{legacy}}").put("X-New", "plain")
+                    },
+                )
+                val changedHeaderEx = shouldThrow<HttpClientResponseException> {
+                    monitorClient.updateMonitor(
+                        monitor.id,
+                        mapper.createObjectNode().apply { putObject("requestHeaders").put("X-Filter", "{{other}}") },
+                    )
+                }
+                val changedMetaValuesEx = shouldThrow<HttpClientResponseException> {
+                    monitorClient.updateMonitor(
+                        monitor.id,
+                        mapper.createObjectNode().apply { putObject("metaValues").put("other", "value") },
+                    )
+                }
+
+                then("the unchanged value should not block an update, but a change that affects it should be checked") {
+                    with(monitorRepository.findById(monitor.id, null).shouldNotBeNull()) {
+                        uptimeCheckInterval shouldBe 120
+                        requestHeadersAsMap() shouldContainExactly mapOf("X-Filter" to "{{legacy}}", "X-New" to "plain")
+                        metaValuesAsMap().shouldBeEmpty()
+                    }
+                    listOf(changedHeaderEx, changedMetaValuesEx).forEach { ex ->
+                        ex.status shouldBe HttpStatus.BAD_REQUEST
+                        ex.message shouldContain "The request header [X-Filter] of the monitor"
+                    }
+                }
+            }
+        }
+
+        given("a HTTP monitor whose plain URL was saved before it had to be parsable") {
+            `when`("it is updated") {
+                val monitor = createHttpMonitor(
+                    monitorRepository,
+                    uptimeCheckInterval = 60,
+                    url = "https://valid-url.com/?q=50%off",
+                )
+                monitorClient.updateMonitor(monitor.id, mapper.createObjectNode().put("uptimeCheckInterval", 120))
+                val changedUrlEx = shouldThrow<HttpClientResponseException> {
+                    monitorClient.updateMonitor(
+                        monitor.id,
+                        mapper.createObjectNode().put("url", "https://valid-url.com/?q=60%off"),
+                    )
+                }
+
+                then("the unchanged URL should not block an update, but a changed one should be checked") {
+                    with(monitorRepository.findById(monitor.id, null).shouldNotBeNull()) {
+                        uptimeCheckInterval shouldBe 120
+                        url shouldBe "https://valid-url.com/?q=50%off"
+                    }
+                    changedUrlEx.status shouldBe HttpStatus.BAD_REQUEST
+                    changedUrlEx.message shouldContain
+                        "The url of the monitor [${monitor.name}] is invalid: it isn't a valid HTTP(S) URL"
                 }
             }
         }

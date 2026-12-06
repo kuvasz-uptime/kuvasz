@@ -12,5 +12,8 @@ fun renderIcmpMonitorDetailsHeading(monitor: IcmpMonitorDetailsDto): String =
 
 internal fun FlowContent.icmpMonitorDetailsHeading(monitor: IcmpMonitorDetailsDto) =
     monitorDetailsHeading(MonitorTypeUiConfig.ICMP, monitor) {
-        monitorTargetBadge(monitor.host.abbreviate(MONITOR_TARGET_MAX_LENGTH), Icon.VIEWFINDER)
+        monitorTargetBadge(
+            (monitor.resolvedHost ?: monitor.host).abbreviate(MONITOR_TARGET_MAX_LENGTH),
+            Icon.VIEWFINDER,
+        )
     }

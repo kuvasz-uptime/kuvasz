@@ -2,21 +2,67 @@ package com.kuvaszuptime.kuvasz.uitest.icmp
 
 import com.kuvaszuptime.kuvasz.i18n.Messages
 import com.kuvaszuptime.kuvasz.mocks.createIcmpMonitor
+import com.kuvaszuptime.kuvasz.models.monitor.metaValuesAsMap
 import com.kuvaszuptime.kuvasz.repositories.IcmpMonitorRepository
 import com.kuvaszuptime.kuvasz.uitest.PlaywrightSupport
 import com.kuvaszuptime.kuvasz.uitest.UiTestSpec
 import com.kuvaszuptime.kuvasz.uitest.pages.icmp.IcmpMonitorDetailsPage
 import com.kuvaszuptime.kuvasz.uitest.pages.icmp.IcmpMonitorListPage
 import com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat
+import io.kotest.matchers.maps.shouldContainExactly
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldEndWith
 import io.micronaut.test.extensions.kotest5.annotation.MicronautTest
 
 @MicronautTest(environments = [PlaywrightSupport.UI_TEST_ENV])
 class IcmpMonitorCrudUiTest(private val icmpMonitorRepository: IcmpMonitorRepository) : UiTestSpec() {
     init {
+        "the meta values of an ICMP monitor can be edited, its host can use them, and a clone keeps them" {
+            val page = newPage()
+            val list = IcmpMonitorListPage(page)
+            list.navigate()
+
+            val name = "E2E ICMP Meta Values"
+            val modal = list.openCreateModal().setName(name).setHost("{{ metaValues.host }}")
+            Messages.targetTemplateHint() shouldContain "{{ metaValues.host }}"
+            modal.templateHint("icmp-host-input") shouldBe Messages.targetTemplateHint()
+            modal.templateHint("icmp-name-input").shouldBeNull()
+            // A key has to work as a variable of the templates, so a wrong one can't be added
+            modal.setNewMetaValue("my-host", "127.0.0.1")
+            assertThat(modal.validationError(Messages.errorMetaValueKeyInvalid())).isVisible()
+            assertThat(modal.addMetaValueButton).isDisabled()
+            modal.addMetaValue("host", "127.0.0.1")
+            modal.addMetaValue("team", "core")
+            modal.save()
+            page.waitForURL("**/icmp-monitors/*")
+            val details = IcmpMonitorDetailsPage(page)
+            // The heading shows the host that is checked
+            assertThat(details.headingElements).containsText("127.0.0.1")
+
+            val configureModal = details.openConfigureModal()
+            assertThat(configureModal.hostInput).hasValue("{{ metaValues.host }}")
+            configureModal.openMetaValues()
+            assertThat(configureModal.metaValueRows).hasCount(2)
+            configureModal.removeMetaValue("team")
+            // Adding a key again replaces its value
+            configureModal.addMetaValue("host", "localhost")
+            configureModal.save()
+            assertThat(details.headingElements).containsText("localhost")
+            with(icmpMonitorRepository.findByName(name).shouldNotBeNull()) {
+                host shouldBe "{{ metaValues.host }}"
+                metaValuesAsMap() shouldContainExactly mapOf("host" to "localhost")
+            }
+
+            list.navigate()
+            val clone = list.cloneMonitor(name)
+            clone.openMetaValues()
+            assertThat(clone.metaValueRows).hasCount(1)
+            assertThat(clone.metaValueRow("host")).containsText("localhost")
+        }
+
         "an ICMP monitor can be created, edited and deleted entirely through the UI" {
             val page = newPage()
             val list = IcmpMonitorListPage(page)

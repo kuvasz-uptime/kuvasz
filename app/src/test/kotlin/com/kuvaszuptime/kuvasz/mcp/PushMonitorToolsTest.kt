@@ -20,6 +20,7 @@ import com.kuvaszuptime.kuvasz.mocks.createPushHeartbeatLogRecord
 import com.kuvaszuptime.kuvasz.mocks.createPushMonitor
 import com.kuvaszuptime.kuvasz.mocks.createStatusPage
 import com.kuvaszuptime.kuvasz.models.MonitorType
+import com.kuvaszuptime.kuvasz.models.dto.ValidationMessages
 import com.kuvaszuptime.kuvasz.models.dto.monitor.MonitorDefaults
 import com.kuvaszuptime.kuvasz.models.dto.monitor.push.PushMonitorDefaults
 import com.kuvaszuptime.kuvasz.models.monitor.MonitorID
@@ -28,6 +29,8 @@ import com.kuvaszuptime.kuvasz.testutils.shouldHaveError
 import com.kuvaszuptime.kuvasz.testutils.shouldHaveInputValidationError
 import com.kuvaszuptime.kuvasz.util.getCurrentTimestamp
 import io.kotest.inspectors.forOne
+import io.kotest.matchers.maps.shouldBeEmpty
+import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.micronaut.http.client.HttpClient
@@ -91,7 +94,11 @@ class PushMonitorToolsTest(
         given("the get-push-monitor-details tool") {
 
             `when`("get-push-monitor-details is called with a valid ID") {
-                val monitor = createPushMonitor(pushMonitorRepository, displayName = "Details label")
+                val monitor = createPushMonitor(
+                    pushMonitorRepository,
+                    displayName = "Details label",
+                    metaValues = mapOf("env" to "mcp"),
+                )
                 val response = callToolWithMcpClient(GET_PUSH_MONITOR_DETAILS, mapOf("monitorId" to monitor.id))
 
                 then("it should return the details in both structured and text content") {
@@ -101,6 +108,7 @@ class PushMonitorToolsTest(
                     details.id shouldBe monitor.id
                     details.name shouldBe monitor.name
                     details.displayName shouldBe "Details label"
+                    details.metaValues shouldBe mapOf("env" to "mcp")
                     details.ignoreConnectivityCheck shouldBe monitor.ignoreConnectivityCheck
                     details.heartbeatHistoryEnabled shouldBe monitor.heartbeatHistoryEnabled
 
@@ -150,6 +158,7 @@ class PushMonitorToolsTest(
                         "heartbeatInterval" to 300,
                         "clientSecret" to "test-secret-that-is-long-enough-abc123",
                         "displayName" to "  MCP label  ",
+                        "metaValues" to mapOf("env" to "mcp"),
                     )
                 )
 
@@ -157,6 +166,8 @@ class PushMonitorToolsTest(
                     response.isError shouldBe false
 
                     response.structuredContentAs<PushMonitorSchema>().shouldNotBeNull().displayName shouldBe "MCP label"
+                    response.structuredContentAs<PushMonitorSchema>().shouldNotBeNull()
+                        .metaValues shouldBe mapOf("env" to "mcp")
                 }
             }
 
@@ -181,9 +192,27 @@ class PushMonitorToolsTest(
 
                         ignoreConnectivityCheck shouldBe MonitorDefaults.IGNORE_CONNECTIVITY_CHECK
                         heartbeatHistoryEnabled shouldBe PushMonitorDefaults.HEARTBEAT_HISTORY_ENABLED
+                        metaValues.shouldBeEmpty()
 
                         response.contentAs<PushMonitorSchema>() shouldBe this
                     }
+                }
+            }
+
+            `when`("create-push-monitor is called with an invalid meta value key") {
+                val response = callTool(
+                    CREATE_PUSH_MONITOR,
+                    mapOf(
+                        "name" to "mcp-created-push-monitor-with-invalid-meta-values",
+                        "heartbeatInterval" to 300,
+                        "clientSecret" to "test-secret-that-is-long-enough-abc123",
+                        "metaValues" to mapOf("not-an-identifier" to "value"),
+                    )
+                )
+
+                then("it should return an invalid-params protocol error and not create the monitor") {
+                    response.shouldHaveError(McpSchema.ErrorCodes.INVALID_PARAMS, ValidationMessages.VALID_META_VALUES)
+                    pushMonitorRepository.findByName("mcp-created-push-monitor-with-invalid-meta-values").shouldBeNull()
                 }
             }
 

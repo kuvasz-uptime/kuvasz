@@ -2,7 +2,10 @@ package com.kuvaszuptime.kuvasz.models.dto.monitor.docker
 
 object DockerMonitorDocs {
     const val DOCKER_HOST = "The name of the configured Docker host the container runs on"
-    const val CONTAINER = "The name or ID of the container to inspect"
+    const val CONTAINER = "The name or ID of the container to inspect, it can use the meta values of the monitor, " +
+        "e.g. `app-{{ metaValues.env }}`"
+    const val RESOLVED_CONTAINER =
+        "The container with the meta values of the monitor filled in, or null if it can't be rendered"
     const val IMAGE = "The image the container was created from, as the latest check reported it. " +
         "Null if the container could not be inspected"
     const val EVENT_IMAGE = "The image the container was created from, as last reported during the event. " +

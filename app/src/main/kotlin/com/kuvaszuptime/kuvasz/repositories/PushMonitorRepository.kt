@@ -1,5 +1,6 @@
 package com.kuvaszuptime.kuvasz.repositories
 
+import com.kuvaszuptime.kuvasz.jooq.JsonNodeToMapConverter
 import com.kuvaszuptime.kuvasz.jooq.Keys.UNIQUE_PUSH_MONITOR_NAME
 import com.kuvaszuptime.kuvasz.jooq.enums.UptimeStatus
 import com.kuvaszuptime.kuvasz.jooq.tables.PendingFailure.PENDING_FAILURE
@@ -15,6 +16,7 @@ import com.kuvaszuptime.kuvasz.models.handlers.IntegrationID
 import com.kuvaszuptime.kuvasz.models.monitor.CategoryFilter
 import com.kuvaszuptime.kuvasz.models.monitor.MonitorIDWithName
 import com.kuvaszuptime.kuvasz.models.monitor.normalizedCategory
+import com.kuvaszuptime.kuvasz.models.monitor.normalizedMetaValues
 import com.kuvaszuptime.kuvasz.models.monitor.push.idWithName
 import com.kuvaszuptime.kuvasz.models.pagination.PageRequest
 import com.kuvaszuptime.kuvasz.models.pagination.Sorting
@@ -43,6 +45,8 @@ import java.time.OffsetDateTime
 class PushMonitorRepository(
     private val dslContext: DSLContext,
 ) : MonitorRepository<PushMonitorRecord, PushMonitorDetailsDto> {
+
+    private val jsonToMapConverter = JsonNodeToMapConverter()
 
     override fun fetchAllWithDetails(
         enabled: Boolean?,
@@ -222,6 +226,7 @@ class PushMonitorRepository(
                 .set(PUSH_MONITOR.FAILURE_COUNT_THRESHOLD, updatedMonitor.failureCountThreshold)
                 .set(PUSH_MONITOR.CATEGORY, updatedMonitor.normalizedCategory)
                 .set(PUSH_MONITOR.IGNORE_CONNECTIVITY_CHECK, updatedMonitor.ignoreConnectivityCheck)
+                .set(PUSH_MONITOR.META_VALUES, updatedMonitor.normalizedMetaValues())
                 .set(PUSH_MONITOR.HEARTBEAT_HISTORY_ENABLED, updatedMonitor.heartbeatHistoryEnabled)
                 .set(PUSH_MONITOR.UPDATED_AT, getCurrentTimestamp())
                 .where(PUSH_MONITOR.ID.eq(updatedMonitor.id))
@@ -274,6 +279,7 @@ class PushMonitorRepository(
             PUSH_MONITOR.CATEGORY.`as`(PushMonitorDetailsDto::category.name),
             PUSH_MONITOR.IGNORE_CONNECTIVITY_CHECK
                 .`as`(PushMonitorDetailsDto::ignoreConnectivityCheck.name),
+            PUSH_MONITOR.META_VALUES.`as`(PushMonitorDetailsDto::metaValues.name).convert(jsonToMapConverter),
             PUSH_MONITOR.HEARTBEAT_HISTORY_ENABLED
                 .`as`(PushMonitorDetailsDto::heartbeatHistoryEnabled.name),
             PUSH_MONITOR.HEARTBEAT_INTERVAL.`as`(PushMonitorDetailsDto::heartbeatInterval.name),

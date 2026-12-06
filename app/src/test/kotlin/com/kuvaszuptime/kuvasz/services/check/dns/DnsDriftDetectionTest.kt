@@ -9,6 +9,7 @@ import com.kuvaszuptime.kuvasz.models.events.DnsRecordsChangedEvent
 import com.kuvaszuptime.kuvasz.models.monitor.dns.DnsMatchType
 import com.kuvaszuptime.kuvasz.models.monitor.dns.DnsRecordMatcher
 import com.kuvaszuptime.kuvasz.models.monitor.dns.DnsRecordType
+import com.kuvaszuptime.kuvasz.models.monitor.http.toJsonNode
 import com.kuvaszuptime.kuvasz.repositories.DnsMonitorRepository
 import com.kuvaszuptime.kuvasz.repositories.DnsResolutionSnapshotRepository
 import com.kuvaszuptime.kuvasz.services.EventDispatcher
@@ -266,6 +267,24 @@ class DnsDriftDetectionTest(
                 }
             }
 
+            `when`("the meta values change, which the queried host can be templated from") {
+                val monitor = createDnsMonitor(
+                    monitorRepository,
+                    driftDetectionEnabled = true,
+                    metaValues = mapOf("zone" to "example.com"),
+                )
+                snapshotRepository.upsert(monitor.id, mapOf(DnsRecordType.A to listOf("1.2.3.4")))
+
+                monitorRepository.returningUpdate(
+                    monitorRepository.findById(monitor.id, null).shouldNotBeNull()
+                        .setMetaValues(mapOf("zone" to "example.org").toJsonNode())
+                )
+
+                then("the snapshot is dropped so it re-seeds on the next check") {
+                    snapshotRepository.getSnapshot(monitor.id).shouldBeNull()
+                }
+            }
+
             `when`("only a drift-irrelevant column changes") {
                 val monitor = createDnsMonitor(monitorRepository, driftDetectionEnabled = true)
                 val records = mapOf(DnsRecordType.A to listOf("1.2.3.4"))
@@ -282,11 +301,18 @@ class DnsDriftDetectionTest(
             }
 
             `when`("the row is rewritten with identical values (a no-op config reload)") {
-                val monitor = createDnsMonitor(monitorRepository, driftDetectionEnabled = true)
+                val monitor = createDnsMonitor(
+                    monitorRepository,
+                    driftDetectionEnabled = true,
+                    metaValues = mapOf("zone" to "example.com", "env" to "production"),
+                )
                 val records = mapOf(DnsRecordType.A to listOf("1.2.3.4"))
                 snapshotRepository.upsert(monitor.id, records)
 
-                monitorRepository.returningUpdate(monitorRepository.findById(monitor.id, null).shouldNotBeNull())
+                monitorRepository.returningUpdate(
+                    monitorRepository.findById(monitor.id, null).shouldNotBeNull()
+                        .setMetaValues(mapOf("env" to "production", "zone" to "example.com").toJsonNode())
+                )
 
                 then("the baseline survives") {
                     snapshotRepository.getSnapshot(monitor.id)?.records.shouldNotBeNull().shouldContainExactly(records)

@@ -172,7 +172,8 @@ class PushMonitorActions(
 
         // Not in one transaction with the rest: the uniqueness of the client secret is only checked on commit (it's a
         // deferred constraint), which the duplication check of the insert couldn't catch then
-        return monitorRepository.returningInsert(monitorCreateDto.toMonitorRecord(validatedIntegrations))
+        val toCreate = monitorCreateDto.toMonitorRecord(validatedIntegrations).also { validateCreation(it) }
+        return monitorRepository.returningInsert(toCreate)
             .also { created -> typeSupport.onUpserted(previous = null, upserted = created, txCtx = dslContext) }
             .also { announceCreation() }
     }

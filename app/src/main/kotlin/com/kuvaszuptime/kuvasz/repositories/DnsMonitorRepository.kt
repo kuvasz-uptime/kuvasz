@@ -1,5 +1,6 @@
 package com.kuvaszuptime.kuvasz.repositories
 
+import com.kuvaszuptime.kuvasz.jooq.JsonNodeToMapConverter
 import com.kuvaszuptime.kuvasz.jooq.JsonNodeToMatcherListConverter
 import com.kuvaszuptime.kuvasz.jooq.Keys.UNIQUE_DNS_MONITOR_NAME
 import com.kuvaszuptime.kuvasz.jooq.enums.UptimeStatus
@@ -16,6 +17,7 @@ import com.kuvaszuptime.kuvasz.models.monitor.CategoryFilter
 import com.kuvaszuptime.kuvasz.models.monitor.MonitorIDWithName
 import com.kuvaszuptime.kuvasz.models.monitor.dns.idWithName
 import com.kuvaszuptime.kuvasz.models.monitor.normalizedCategory
+import com.kuvaszuptime.kuvasz.models.monitor.normalizedMetaValues
 import com.kuvaszuptime.kuvasz.models.pagination.PageRequest
 import com.kuvaszuptime.kuvasz.models.pagination.Sorting
 import com.kuvaszuptime.kuvasz.util.fetchOneOrThrow
@@ -41,6 +43,8 @@ import org.jooq.impl.DSL
 class DnsMonitorRepository(
     private val dslContext: DSLContext,
 ) : MonitorRepository<DnsMonitorRecord, DnsMonitorDetailsDto> {
+
+    private val jsonToMapConverter = JsonNodeToMapConverter()
 
     private val matcherListConverter = JsonNodeToMatcherListConverter()
 
@@ -228,6 +232,7 @@ class DnsMonitorRepository(
                 .set(DNS_MONITOR.METRICS_HISTORY_ENABLED, updatedMonitor.metricsHistoryEnabled)
                 .set(DNS_MONITOR.CATEGORY, updatedMonitor.normalizedCategory)
                 .set(DNS_MONITOR.IGNORE_CONNECTIVITY_CHECK, updatedMonitor.ignoreConnectivityCheck)
+                .set(DNS_MONITOR.META_VALUES, updatedMonitor.normalizedMetaValues())
                 .set(DNS_MONITOR.UPDATED_AT, getCurrentTimestamp())
                 .where(DNS_MONITOR.ID.eq(updatedMonitor.id))
                 .returning(DNS_MONITOR.asterisk())
@@ -271,6 +276,7 @@ class DnsMonitorRepository(
             DNS_MONITOR.CATEGORY.`as`(DnsMonitorDetailsDto::category.name),
             DNS_MONITOR.IGNORE_CONNECTIVITY_CHECK
                 .`as`(DnsMonitorDetailsDto::ignoreConnectivityCheck.name),
+            DNS_MONITOR.META_VALUES.`as`(DnsMonitorDetailsDto::metaValues.name).convert(jsonToMapConverter),
             DNS_MONITOR.HOST.`as`(DnsMonitorDetailsDto::host.name),
             DNS_MONITOR.RESOLVER_HOST.`as`(DnsMonitorDetailsDto::resolverHost.name),
             DNS_MONITOR.RESOLVER_PORT.`as`(DnsMonitorDetailsDto::resolverPort.name),

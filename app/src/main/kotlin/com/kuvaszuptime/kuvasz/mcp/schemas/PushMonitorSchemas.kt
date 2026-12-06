@@ -37,6 +37,7 @@ data class PushMonitorSchema(
     val updatedAt: OffsetDateTime,
     val category: String?,
     val ignoreConnectivityCheck: Boolean,
+    val metaValues: Map<String, String>,
     val failureCountThreshold: Long,
     val heartbeatHistoryEnabled: Boolean,
 ) {
@@ -55,6 +56,7 @@ data class PushMonitorSchema(
             updatedAt = dto.updatedAt,
             category = dto.category,
             ignoreConnectivityCheck = dto.ignoreConnectivityCheck,
+            metaValues = dto.metaValues,
             failureCountThreshold = dto.failureCountThreshold,
             heartbeatHistoryEnabled = dto.heartbeatHistoryEnabled,
         )
@@ -76,6 +78,7 @@ data class PushMonitorDetailsSchema(
     val updatedAt: OffsetDateTime,
     val category: String?,
     val ignoreConnectivityCheck: Boolean,
+    val metaValues: Map<String, String>,
     val heartbeatHistoryEnabled: Boolean,
     val uptimeStatus: UptimeStatus?,
     val uptimeStatusStartedAt: OffsetDateTime?,
@@ -102,6 +105,7 @@ data class PushMonitorDetailsSchema(
             updatedAt = dto.updatedAt,
             category = dto.category,
             ignoreConnectivityCheck = dto.ignoreConnectivityCheck,
+            metaValues = dto.metaValues,
             heartbeatHistoryEnabled = dto.heartbeatHistoryEnabled,
             uptimeStatus = dto.uptimeStatus,
             uptimeStatusStartedAt = dto.uptimeStatusStartedAt,
@@ -213,6 +217,7 @@ data class PushMonitorCreatorSchema(
     val failureCountThreshold: Long?,
     val category: String? = null,
     val ignoreConnectivityCheck: Boolean?,
+    val metaValues: Map<String, String>?,
     val heartbeatHistoryEnabled: Boolean?,
 ) {
     fun toDto() = PushMonitorCreateDto(
@@ -226,6 +231,7 @@ data class PushMonitorCreatorSchema(
         failureCountThreshold = failureCountThreshold ?: PushMonitorDefaults.FAILURE_COUNT_THRESHOLD,
         category = category,
         ignoreConnectivityCheck = ignoreConnectivityCheck ?: MonitorDefaults.IGNORE_CONNECTIVITY_CHECK,
+        metaValues = metaValues.orEmpty(),
         heartbeatHistoryEnabled = heartbeatHistoryEnabled ?: PushMonitorDefaults.HEARTBEAT_HISTORY_ENABLED,
     )
 }

@@ -8,6 +8,7 @@ import com.kuvaszuptime.kuvasz.models.handlers.IntegrationID
 import com.kuvaszuptime.kuvasz.models.monitor.dns.DnsRecordMatcher
 import com.kuvaszuptime.kuvasz.models.monitor.dns.DnsRecordType
 import com.kuvaszuptime.kuvasz.models.monitor.dns.recordMatchersAsList
+import com.kuvaszuptime.kuvasz.models.monitor.metaValuesAsMap
 import io.micronaut.core.annotation.Introspected
 
 @Introspected
@@ -31,6 +32,7 @@ data class DnsMonitorExportDto(
     val metricsHistoryEnabled: Boolean,
     val category: String? = null,
     val ignoreConnectivityCheck: Boolean = MonitorDefaults.IGNORE_CONNECTIVITY_CHECK,
+    val metaValues: Map<String, String> = emptyMap(),
 ) {
     companion object {
         fun fromMonitorRecord(record: DnsMonitorRecord): DnsMonitorExportDto {
@@ -54,6 +56,7 @@ data class DnsMonitorExportDto(
                 metricsHistoryEnabled = record.metricsHistoryEnabled,
                 category = record.category,
                 ignoreConnectivityCheck = record.ignoreConnectivityCheck,
+                metaValues = record.metaValuesAsMap(),
             )
         }
     }

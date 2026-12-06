@@ -2,13 +2,16 @@ package com.kuvaszuptime.kuvasz.config
 
 import com.kuvaszuptime.kuvasz.DatabaseBehaviorSpec
 import com.kuvaszuptime.kuvasz.models.dto.MonitorValidationMessages
+import com.kuvaszuptime.kuvasz.models.dto.ValidationMessages
 import com.kuvaszuptime.kuvasz.models.dto.monitor.MonitorDefaults
 import com.kuvaszuptime.kuvasz.models.dto.monitor.icmp.IcmpMonitorDefaults
 import com.kuvaszuptime.kuvasz.testAppContext
 import com.kuvaszuptime.kuvasz.testutils.getBean
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.BehaviorSpec
+import io.kotest.matchers.maps.shouldBeEmpty
 import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.micronaut.context.ApplicationContext
@@ -96,6 +99,16 @@ class IcmpMonitorConfigValidationTest : BehaviorSpec({
                         .replace("{value}", "1")
             }
         }
+
+        `when`("a meta value key is not a valid identifier") {
+            val exception = shouldThrow<BeanInstantiationException> {
+                testAppContext("icmp-monitor-invalid-meta-value-key")
+            }
+            then("AppContext should throw a BeanInstantiationException") {
+                exception.message shouldContain
+                    "IcmpMonitorConfig.getMetaValues - ${ValidationMessages.VALID_META_VALUES}"
+            }
+        }
     }
 })
 
@@ -122,6 +135,7 @@ class IcmpMonitorConfigDefaultValuesTest(applicationContext: ApplicationContext)
                 monitorConfig.metricsHistoryEnabled shouldBe IcmpMonitorDefaults.METRICS_HISTORY_ENABLED
                 monitorConfig.integrations.shouldBeNull()
                 monitorConfig.ignoreConnectivityCheck shouldBe MonitorDefaults.IGNORE_CONNECTIVITY_CHECK
+                monitorConfig.metaValues.shouldNotBeNull().shouldBeEmpty()
             }
         }
     }

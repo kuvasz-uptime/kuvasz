@@ -15,6 +15,8 @@
     - name: "My DNS Monitor" # (1)!
       display-name: "Shown name" # (19)!
       category: "Core services" # (17)!
+      meta-values: # (20)!
+        environment: "production"
       host: "example.com" # (2)!
       uptime-check-interval: 60 # (3)!
       resolver-host: "1.1.1.1" # (4)!
@@ -62,6 +64,7 @@
       17. **Category**: An optional, free-form category to group the monitor on the status pages (e.g. a product or service name).
       18. **Ignore connectivity check**: Whether the monitor should keep being checked even while _Kuvasz_ considers its own outbound connectivity lost. Defaults to false.
       19. **Display name**: An optional name that is shown instead of the name, e.g. on the status pages and in the notifications. It doesn't have to be unique, and you can change it without losing the history of the monitor.
+      20. **Meta values**: Your own values for the monitor (e.g. its customer or environment), which its host can use, e.g. `{{ metaValues.environment }}`, and so can the templates of your webhooks. Keys can only contain letters, digits and underscores. Defaults to empty.
 
 === "API (expert)"
 
@@ -112,6 +115,17 @@ A category is more than a label: a [**status page**](status-pages.md#categories)
 
 On the _Web UI_ the field offers the categories that are already in use, so you can pick an existing one instead of re-typing it. Typing a category that doesn't exist yet creates it right there.
 
+### Meta values
+
+<!-- md:version 4.10.0 -->
+<!-- md:default empty -->
+<!-- md:type map -->
+<!-- md:yaml_prop `meta-values` -->
+
+Your own values for the monitor, e.g. its customer, its environment, or the host it checks. Its host can use them in a template, e.g. `host: "{{ metaValues.environment }}.example.com"`, and so can the [templates of your webhooks](integrations.md#meta-values-of-the-monitor). The default is empty.
+
+A key must start with a letter or an underscore, and can only contain letters, digits and underscores, while a value can't contain line breaks. They aren't handled as secrets, so everyone who can read the monitor can see them. Check the [**common documentation**](managing-monitors/index.md#meta-values) for the details.
+
 ### Host
 
 <!-- md:version 4.2.0 -->
@@ -120,6 +134,8 @@ On the _Web UI_ the field offers the categories that are already in use, so you 
 <!-- md:yaml_prop `host` -->
 
 The **domain name to query** (e.g. `example.com`). This is the name the queries are sent for, not the nameserver that answers them - see the [custom resolver](#custom-resolver) for that.
+
+Since [4.10.0](../changelog.md#4.10.0), the host **can't be empty, start with a hyphen (`-`), or contain spaces or control characters**, as such a value could never be a valid host. It can also be a template that uses the [**meta values**](#meta-values) of the monitor, e.g. `{{ metaValues.environment }}.example.com`, and the same rules apply to its result. See [when a template is checked](managing-monitors/index.md#when-a-template-is-checked).
 
 ### Uptime check interval
 
@@ -437,6 +453,7 @@ Some important properties of this mechanism:
 - Drift is evaluated **independently of the up/down status**. A monitor can be perfectly UP and still report drift - which is exactly the point, since a hijacked delegation or an accidental record change resolves just fine.
 - Drift **never marks a monitor DOWN** and **never creates an incident**. It is a notification-only event, similar in spirit to the HTTP redirect notification.
 - The **first successful check is silent**: it only seeds the baseline, since there is nothing to compare against yet.
+- If you change what the monitor queries or watches (e.g. its host, its resolver, its record matchers, or its [meta values](#meta-values), which its host can use), the stored baseline is **discarded**, and the next check seeds a new one silently.
 - A check that **failed or returned a non-`NOERROR` response** is never compared, because an empty answer section would otherwise look like every watched record having disappeared at once. This means drift detection is effectively inert on a monitor whose [expected response code](#expected-response-code) is not `NOERROR`: such a monitor is UP exactly when there are no records to compare.
 - Record order **doesn't matter**: answer sets are sorted before comparison, so a resolver rotating its round-robin answers won't trigger a notification.
 

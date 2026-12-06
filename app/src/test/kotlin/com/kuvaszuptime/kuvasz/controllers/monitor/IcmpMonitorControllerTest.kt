@@ -12,8 +12,10 @@ import com.kuvaszuptime.kuvasz.mocks.randomClientSecret
 import com.kuvaszuptime.kuvasz.models.ApiErrorCode
 import com.kuvaszuptime.kuvasz.models.MonitorType
 import com.kuvaszuptime.kuvasz.models.ServiceError
+import com.kuvaszuptime.kuvasz.models.dto.ValidationMessages
 import com.kuvaszuptime.kuvasz.models.dto.monitor.icmp.IcmpMonitorCreateDto
 import com.kuvaszuptime.kuvasz.models.dto.monitor.icmp.IcmpMonitorDefaults
+import com.kuvaszuptime.kuvasz.models.dto.monitor.icmp.IcmpMonitorDto
 import com.kuvaszuptime.kuvasz.models.dto.monitor.icmp.IcmpMonitorUpdateDto
 import com.kuvaszuptime.kuvasz.models.dto.monitor.icmp.IcmpMonitoringStatsDto
 import com.kuvaszuptime.kuvasz.models.dto.monitor.stats.ActualUptimeStats
@@ -21,6 +23,8 @@ import com.kuvaszuptime.kuvasz.models.dto.monitor.stats.HistoricalUptimeStatsDto
 import com.kuvaszuptime.kuvasz.models.events.MonitorLifecycleEvent
 import com.kuvaszuptime.kuvasz.models.monitor.MonitorID
 import com.kuvaszuptime.kuvasz.models.monitor.NumericMonitorID
+import com.kuvaszuptime.kuvasz.models.monitor.http.toJsonNode
+import com.kuvaszuptime.kuvasz.models.monitor.metaValuesAsMap
 import com.kuvaszuptime.kuvasz.repositories.IcmpMetricsLogRepository
 import com.kuvaszuptime.kuvasz.repositories.IcmpMonitorRepository
 import com.kuvaszuptime.kuvasz.repositories.StatusPageRepository
@@ -38,10 +42,13 @@ import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.date.shouldBeAfter
 import io.kotest.matchers.longs.shouldBeGreaterThan
+import io.kotest.matchers.maps.shouldBeEmpty
+import io.kotest.matchers.maps.shouldContainExactly
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 import io.micronaut.http.HttpRequest
 import io.micronaut.http.HttpStatus
 import io.micronaut.http.client.HttpClient
@@ -57,6 +64,7 @@ import io.reactivex.rxjava3.subscribers.TestSubscriber
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.reactive.awaitFirst
 import tools.jackson.databind.node.JsonNodeFactory
+import tools.jackson.databind.node.ObjectNode
 import tools.jackson.module.kotlin.jacksonObjectMapper
 import java.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -1063,6 +1071,259 @@ class IcmpMonitorControllerTest(
 
                 then("it should be kept") {
                     updated.displayName shouldBe "Kept label"
+                }
+            }
+        }
+
+        given("the meta values of a ICMP monitor") {
+            fun storedMetaValues(monitorId: Long) =
+                monitorRepository.findById(monitorId, null).shouldNotBeNull().metaValuesAsMap()
+
+            fun createDto(metaValues: Map<String, String>, monitorName: String = randomClientSecret()) =
+                IcmpMonitorCreateDto(
+                    name = monitorName,
+                    host = "127.0.0.1",
+                    uptimeCheckInterval = 60,
+                    metaValues = metaValues,
+                )
+
+            `when`("they are set on creation") {
+                val metaValues = mapOf("env" to "production", "customerId" to "acme", "empty" to "")
+                val created = monitorClient.createMonitor(createDto(metaValues))
+
+                then("they should be returned and persisted as they are") {
+                    created.metaValues shouldContainExactly metaValues
+                    monitorClient.getMonitorDetails(created.id).metaValues shouldContainExactly metaValues
+                    storedMetaValues(created.id) shouldContainExactly metaValues
+                }
+            }
+
+            `when`("they are absent on creation") {
+                val body = mapper.valueToTree<ObjectNode>(createDto(emptyMap())).apply { remove("metaValues") }
+                val created = client.exchange(
+                    HttpRequest.POST("/api/v2/icmp-monitors", body),
+                    IcmpMonitorDto::class.java
+                ).awaitFirst().body().shouldNotBeNull()
+
+                then("the monitor should be created without meta values") {
+                    created.metaValues.shouldBeEmpty()
+                }
+            }
+
+            `when`("a key is not a valid identifier on creation") {
+                val ex = shouldThrow<HttpClientResponseException> {
+                    monitorClient.createMonitor(createDto(mapOf("not-an-identifier" to "value")))
+                }
+
+                then("it should return a 400") {
+                    ex.status shouldBe HttpStatus.BAD_REQUEST
+                    ex.message shouldContain ValidationMessages.VALID_META_VALUES
+                }
+            }
+
+            `when`("a value is null on creation") {
+                val body = mapper.valueToTree<ObjectNode>(createDto(emptyMap())).apply {
+                    putObject("metaValues").putNull("env")
+                }
+                val ex = shouldThrow<HttpClientResponseException> {
+                    client.exchange(HttpRequest.POST("/api/v2/icmp-monitors", body)).awaitFirst()
+                }
+
+                then("it should be rejected already when the request body is read") {
+                    ex.status shouldBe HttpStatus.BAD_REQUEST
+                }
+            }
+
+            `when`("they are changed on update") {
+                val monitor = createIcmpMonitor(monitorRepository, metaValues = mapOf("env" to "staging", "old" to "x"))
+                val updateNode = mapper.createObjectNode().apply { putObject("metaValues").put("env", "production") }
+                val updated = monitorClient.updateMonitor(monitor.id, updateNode)
+
+                then("the whole map should be replaced") {
+                    updated.metaValues shouldContainExactly mapOf("env" to "production")
+                    storedMetaValues(monitor.id) shouldContainExactly mapOf("env" to "production")
+                }
+            }
+
+            `when`("they are not part of the update") {
+                val monitor = createIcmpMonitor(monitorRepository, metaValues = mapOf("env" to "staging"))
+                val updated = monitorClient.updateMonitor(monitor.id, mapper.createObjectNode().put("enabled", false))
+
+                then("they should be kept") {
+                    updated.metaValues shouldContainExactly mapOf("env" to "staging")
+                }
+            }
+
+            `when`("they are explicitly set to null on update") {
+                val monitor = createIcmpMonitor(monitorRepository, metaValues = mapOf("env" to "staging"))
+                val ex = shouldThrow<HttpClientResponseException> {
+                    monitorClient.updateMonitor(monitor.id, mapper.createObjectNode().putNull("metaValues"))
+                }
+
+                then("it should return a 400, and they should be kept") {
+                    ex.status shouldBe HttpStatus.BAD_REQUEST
+                    storedMetaValues(monitor.id) shouldContainExactly mapOf("env" to "staging")
+                }
+            }
+
+            `when`("a value is null on update") {
+                val monitor = createIcmpMonitor(monitorRepository, metaValues = mapOf("env" to "staging"))
+                val ex = shouldThrow<HttpClientResponseException> {
+                    monitorClient.updateMonitor(monitor.id, mapper.createObjectNode().apply {
+                        putObject("metaValues").putNull("env")
+                    })
+                }
+
+                then("it should return a 400, and they should be kept") {
+                    ex.status shouldBe HttpStatus.BAD_REQUEST
+                    storedMetaValues(monitor.id) shouldContainExactly mapOf("env" to "staging")
+                }
+            }
+
+            `when`("a value is a number or a boolean on update") {
+                val monitor = createIcmpMonitor(monitorRepository)
+                val updateNode = mapper.createObjectNode().apply {
+                    putObject("metaValues").put("port", 8080).put("flag", true)
+                }
+                val updated = monitorClient.updateMonitor(monitor.id, updateNode)
+
+                then("they should be stored as strings, like on creation") {
+                    val expected = mapOf("port" to "8080", "flag" to "true")
+                    updated.metaValues shouldContainExactly expected
+                    monitorRepository.findById(monitor.id, null).shouldNotBeNull().metaValues shouldBe
+                        expected.toJsonNode()
+                }
+            }
+
+            `when`("a value contains a line break on update") {
+                val monitor = createIcmpMonitor(monitorRepository)
+                val updateNode = mapper.createObjectNode().apply {
+                    putObject("metaValues").put("env", "production\r\nX-Injected: 1")
+                }
+                val ex = shouldThrow<HttpClientResponseException> {
+                    monitorClient.updateMonitor(monitor.id, updateNode)
+                }
+
+                then("it should return a 400") {
+                    ex.status shouldBe HttpStatus.BAD_REQUEST
+                    ex.message shouldContain ValidationMessages.VALID_META_VALUES
+                }
+            }
+        }
+
+        given("the templated host of a ICMP monitor") {
+            fun createDto(host: String, metaValues: Map<String, String>) =
+                IcmpMonitorCreateDto(
+                    name = randomClientSecret(),
+                    host = host,
+                    uptimeCheckInterval = 60,
+                    metaValues = metaValues,
+                )
+
+
+            `when`("it is a template over the meta values") {
+                val created = monitorClient.createMonitor(
+                    createDto("{{ metaValues.target }}", mapOf("target" to "target.example.com"))
+                )
+
+                then("the template should be kept as it is, and resolved in the details") {
+                    created.host shouldBe "{{ metaValues.target }}"
+                    monitorRepository.findById(created.id, null).shouldNotBeNull().host shouldBe
+                        "{{ metaValues.target }}"
+                    monitorClient.getMonitorDetails(created.id).resolvedHost shouldBe "target.example.com"
+                }
+            }
+
+            `when`("it references a meta value that doesn't exist") {
+                val ex = shouldThrow<HttpClientResponseException> {
+                    monitorClient.createMonitor(createDto("{{ metaValues.target }}", mapOf("other" to "s3cr3t")))
+                }
+
+                then("it should return a 400 naming the missing key, but not the values") {
+                    ex.status shouldBe HttpStatus.BAD_REQUEST
+                    ex.message shouldContain "is invalid: it references `target`, which is not one of its meta values"
+                    ex.message shouldNotContain "s3cr3t"
+                }
+            }
+
+            `when`("it could be taken as an option or split up, typed or resolved") {
+                val typed = shouldThrow<HttpClientResponseException> {
+                    monitorClient.createMonitor(createDto("-f", emptyMap()))
+                }
+                val resolved = shouldThrow<HttpClientResponseException> {
+                    monitorClient.createMonitor(createDto("{{ metaValues.target }}", mapOf("target" to "a b")))
+                }
+
+                then("it should return a 400") {
+                    listOf(typed, resolved).forEach { ex ->
+                        ex.status shouldBe HttpStatus.BAD_REQUEST
+                        ex.message shouldContain "it must not be empty, start with a hyphen, or contain whitespace"
+                    }
+                }
+            }
+
+            `when`("only its meta values are changed") {
+                val monitor = createIcmpMonitor(
+                    monitorRepository,
+                    host = "{{ metaValues.target }}",
+                    metaValues = mapOf("target" to "old.example.com"),
+                )
+                monitorClient.updateMonitor(
+                    monitor.id,
+                    mapper.createObjectNode().apply { putObject("metaValues").put("target", "new.example.com") },
+                )
+
+                then("the resolved value should change with them") {
+                    monitorClient.getMonitorDetails(monitor.id).resolvedHost shouldBe "new.example.com"
+                }
+            }
+
+            `when`("a stored template can't be resolved anymore") {
+                val monitor = createIcmpMonitor(monitorRepository, host = "{{ metaValues.missing }}")
+
+                then("the resolved value should be null in the details, next to the template") {
+                    with(monitorClient.getMonitorDetails(monitor.id)) {
+                        host shouldBe "{{ metaValues.missing }}"
+                        resolvedHost.shouldBeNull()
+                    }
+                }
+            }
+
+            `when`("only its meta values are changed, so that it can't be resolved anymore") {
+                val monitor = createIcmpMonitor(
+                    monitorRepository,
+                    host = "{{ metaValues.target }}",
+                    metaValues = mapOf("target" to "old.example.com"),
+                )
+                val ex = shouldThrow<HttpClientResponseException> {
+                    monitorClient.updateMonitor(
+                        monitor.id,
+                        mapper.createObjectNode().apply { putObject("metaValues").put("other", "value") },
+                    )
+                }
+
+                then("it should return a 400, and keep the monitor as it was") {
+                    ex.status shouldBe HttpStatus.BAD_REQUEST
+                    ex.message shouldContain "references `target`"
+                    monitorRepository.findById(monitor.id, null).shouldNotBeNull()
+                        .metaValuesAsMap() shouldContainExactly mapOf("target" to "old.example.com")
+                }
+            }
+
+            `when`("a plain host was saved before the rules of the hosts existed") {
+                val monitor = createIcmpMonitor(monitorRepository, host = "-legacy", uptimeCheckInterval = 60)
+                monitorClient.updateMonitor(monitor.id, mapper.createObjectNode().put("uptimeCheckInterval", 120))
+                val ex = shouldThrow<HttpClientResponseException> {
+                    monitorClient.updateMonitor(monitor.id, mapper.createObjectNode().put("host", "-other"))
+                }
+
+                then("an unrelated update should be saved, but a new host should be checked") {
+                    with(monitorRepository.findById(monitor.id, null).shouldNotBeNull()) {
+                        host shouldBe "-legacy"
+                        uptimeCheckInterval shouldBe 120
+                    }
+                    ex.status shouldBe HttpStatus.BAD_REQUEST
+                    ex.message shouldContain "start with a hyphen"
                 }
             }
         }

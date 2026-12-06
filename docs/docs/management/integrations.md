@@ -936,6 +936,45 @@ For further information on how to use Pebble templates, please refer to the [**o
 
 The context variables are available in an object named `ctx`, and the structure is the **same as the generic webhook message** [described above](#webhooks), so for example you can use `{{ctx.monitorName}}` to include the name of the monitor in your payload, `{{ctx.monitorLabel}}` to include the name that is shown to people (the display name of the monitor, or its name if it has none), or `{{ctx.type}}` to include the type of the event that triggered the webhook.
 
+#### Meta values of the monitor
+
+<!-- md:version 4.10.0 -->
+
+The templates can also use the [**meta values**](managing-monitors/index.md#meta-values) of the monitor that the event is about, as `{{ ctx.metaValues.key }}`. This way, one webhook can send e.g. the customer or the environment of each monitor along with its notifications:
+
+```yaml title="kuvasz.yml"
+http-monitors:
+  - name: "Acme API"
+    url: "https://api.acme.example.com/health"
+    uptime-check-interval: 60
+    meta-values:
+      customer_id: "4711"
+      environment: "production"
+integrations:
+  webhook:
+    - name: ticketing
+      url: "https://tickets.example.com/api/alerts?customer={{ ctx.metaValues.customer_id | urlencode }}"
+      request-headers:
+        X-Environment: "{{ ctx.metaValues.environment | default('unknown') }}"
+      payload-template: |
+        {
+          "monitor": "{{ ctx.monitorLabel }}",
+          "type": "{{ ctx.type }}",
+          "customerId": "{{ ctx.metaValues.customer_id }}"
+        }
+```
+
+- A **missing key** renders as an empty text, instead of failing the template, so the same template works for the monitors that don't have that meta value. Use `| default('...')` to send something else in that case.
+- For the same reason, a template can't tell a missing key from an empty value: `ctx.metaValues contains 'customer_id'` and `ctx.metaValues.customer_id is defined` are always true. Use `{% if ctx.metaValues.customer_id is not empty %}` instead.
+- **Encode the meta values** that you put into the URL with `| urlencode`, as in the example above. Otherwise, a value with e.g. a space makes the URL invalid, so the notification can't be sent, and a value with e.g. a `&`, a `#` or a `/` changes the meaning of the URL. The filter encodes the value for a query parameter (e.g. a space becomes `+`), so prefer the query over the path for such values.
+- The meta values are **not part of the [default message](#webhooks)**: a webhook without a template doesn't send them, and a templated one only sends the ones that it uses.
+- The notifications of the [maintenance windows](maintenance-windows.md) aren't about a single monitor, so they don't have any meta values.
+- When you [test](#testing-integrations) a webhook, its test messages have one meta value: `environment` with the value `test`.
+
+!!! warning "Keep the meta values out of the host of the URL"
+
+    Anyone who can edit a monitor can change its meta values, e.g. on the _Web UI_ or with the API. If the **host** of a webhook's URL comes from a meta value (e.g. `https://{{ ctx.metaValues.host }}/alerts`), they can send the notifications of that webhook **anywhere they want**, along with its headers (e.g. an `Authorization` header). Only use the meta values in the **path**, the **query**, the **headers** or the **payload**.
+
 !!! question "Having conflicting characters in your hard-coded headers?"
 
     In case your template would contain some characters that interfere with Pebble's own syntax, you can use the `{% verbatim %}` tag to bypass parsing them, like this:

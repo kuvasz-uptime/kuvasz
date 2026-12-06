@@ -2,6 +2,7 @@ package com.kuvaszuptime.kuvasz.services.check.icmp
 
 import com.kuvaszuptime.kuvasz.jooq.tables.records.IcmpMonitorRecord
 import com.kuvaszuptime.kuvasz.models.MonitorType
+import com.kuvaszuptime.kuvasz.models.monitor.displayTarget
 import com.kuvaszuptime.kuvasz.repositories.IcmpMonitorRepository
 import com.kuvaszuptime.kuvasz.services.DispatcherFactory
 import com.kuvaszuptime.kuvasz.services.check.UptimeCheckLockRegistry
@@ -34,7 +35,7 @@ class IcmpCheckScheduler(
     override val monitorType = MonitorType.ICMP
 
     override val IcmpMonitorRecord.checkTarget: String
-        get() = host
+        get() = displayTarget(host)
 
     override suspend fun runCheck(monitor: IcmpMonitorRecord, doAfter: (IcmpMonitorRecord) -> Unit) =
         uptimeChecker.check(monitor, doAfter)

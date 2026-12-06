@@ -115,9 +115,11 @@ internal fun FlowContent.httpMonitorCreateUpdateModal(
                 // Custom Headers
                 div {
                     classes(MT_4, MB_3)
-                    headersTable(
+                    keyValueTable(
                         label = Messages.requestHeadersLabel(),
                         description = Messages.requestHeadersDescription(),
+                        keyLabel = Messages.headerNameLabel(),
+                        valueLabel = Messages.headerValueLabel(),
                         errorProp = "newRequestHeader",
                         isReadOnly = isReadOnlyMode,
                         xModelName = "requestHeaders",
@@ -126,7 +128,9 @@ internal fun FlowContent.httpMonitorCreateUpdateModal(
                         onInput = "validateNewRequestHeader()",
                         onRemove = "removeRequestHeader(key)",
                         onAdd = "addRequestHeader()",
-                        newHeaderValidator = "isRequestHeaderAddable",
+                        isAddable = "isRequestHeaderAddable",
+                        keySuggestions = KnownHttpHeaders.headerNames,
+                        areValuesTemplatable = true,
                     )
                 }
                 // Request body
@@ -230,9 +234,11 @@ internal fun FlowContent.httpMonitorCreateUpdateModal(
                 // Custom Headers
                 div {
                     classes(MT_4, MB_3)
-                    headersTable(
+                    keyValueTable(
                         label = Messages.expectedHeadersLabel(),
                         description = Messages.expectedHeadersDescription(),
+                        keyLabel = Messages.headerNameLabel(),
+                        valueLabel = Messages.headerValueLabel(),
                         errorProp = "newExpectedHeader",
                         isReadOnly = isReadOnlyMode,
                         xModelName = "expectedHeaders",
@@ -241,7 +247,8 @@ internal fun FlowContent.httpMonitorCreateUpdateModal(
                         onInput = "validateNewExpectedHeader()",
                         onRemove = "removeExpectedHeader(key)",
                         onAdd = "addExpectedHeader()",
-                        newHeaderValidator = "isExpectedHeaderAddable",
+                        isAddable = "isExpectedHeaderAddable",
+                        keySuggestions = KnownHttpHeaders.headerNames,
                     )
                 }
             }
@@ -278,6 +285,7 @@ internal fun FlowContent.httpMonitorCreateUpdateModal(
                 propName = "url",
                 label = Messages.monitorUrlLabel(),
                 placeholder = Messages.monitorUrlPlaceholder(),
+                isTemplatable = true,
                 required = true,
                 onInput = "validateUrl()",
                 disabledIf = "$isReadOnlyMode",
@@ -365,108 +373,4 @@ private fun FlowContent.httpMethodSelector(xModelName: String, isReadOnly: Boole
         readOnly = isReadOnly,
         values = HttpMethod.entries.map { method -> ValueAndLabel(value = method.literal, label = method.literal) }
     )
-}
-
-private fun FlowContent.headersTable(
-    label: String,
-    description: String,
-    errorProp: String,
-    isReadOnly: Boolean,
-    xModelName: String,
-    xNewKeyModelName: String,
-    xNewValueModelName: String,
-    onInput: String,
-    onRemove: String,
-    onAdd: String,
-    newHeaderValidator: String,
-) {
-    formLabel(
-        label = label,
-        description = description,
-        required = false,
-    )
-    table {
-        classes(TABLE, TABLE_SM, TABLE_VCENTER)
-        xBindErrorClass(errorProp)
-        thead {
-            tr {
-                th { +Messages.headerNameLabel() }
-                th { +Messages.headerValueLabel() }
-                th {}
-            }
-        }
-        tbody {
-            templateTag {
-                xFor("[key, value] in Object.entries($xModelName)")
-                tr {
-                    testId("header-row-$xModelName")
-                    td {
-                        classes(TEXT_WRAP)
-                        xText("key")
-                    }
-                    td {
-                        classes(TEXT_WRAP, TEXT_BREAK)
-                        xText("value")
-                    }
-                    td {
-                        classes(TEXT_CENTER, PX_3)
-                        div {
-                            classes(FLEX_NOWRAP)
-                            compactIconButton(
-                                Icon.TRASH,
-                                classes = setOf(TEXT_RED, BTN_SM),
-                            ) {
-                                testId("remove-header-button-$xModelName")
-                                xBindDisabled("isRequestLoading || $isReadOnly")
-                                xOnClick(onRemove)
-                            }
-                        }
-                    }
-                }
-            }
-            tr {
-                td {
-                    validatedInput(
-                        propName = xNewKeyModelName,
-                        label = null,
-                        placeholder = Messages.headerNameLabel(),
-                        required = false,
-                        disabledIf = "isRequestLoading || $isReadOnly",
-                        dataListItems = KnownHttpHeaders.headerNames,
-                        onInput = onInput,
-                        smallControl = true,
-                    )
-                }
-                td {
-                    validatedInput(
-                        propName = xNewValueModelName,
-                        label = null,
-                        placeholder = Messages.headerValueLabel(),
-                        required = false,
-                        disabledIf = "isRequestLoading || $isReadOnly",
-                        onInput = onInput,
-                        smallControl = true,
-                    )
-                }
-                td {
-                    classes(PX_3, TEXT_CENTER)
-                    compactIconButton(
-                        classes = setOf(BTN, BTN_SM, TEXT_GREEN),
-                        icon = Icon.PLUS,
-                    ) {
-                        testId("add-header-button-$xModelName")
-                        xOnClick(onAdd)
-                        xBindDisabled("!$newHeaderValidator || isRequestLoading || $isReadOnly")
-                    }
-                }
-            }
-        }
-    }
-    templateTag {
-        xIf("errors.$errorProp")
-        div {
-            classes(INVALID_FEEDBACK)
-            xText("errors.$errorProp")
-        }
-    }
 }

@@ -44,6 +44,6 @@ fun renderHttpMonitorList(
             uptimeStatusChangedColumn(HttpMonitorSortField.UPTIME_STATUS_STARTED_AT),
             nextCheckColumn(D_LG_TABLE_CELL) { it.nextUptimeCheck },
         ),
-        nameTooltip = { it.url.toString() },
+        nameTooltip = { it.resolvedUrl ?: it.url },
         nameBadge = { monitor -> monitor.proxy?.let { proxyIconBadge(it, configuredProxies) } },
     )

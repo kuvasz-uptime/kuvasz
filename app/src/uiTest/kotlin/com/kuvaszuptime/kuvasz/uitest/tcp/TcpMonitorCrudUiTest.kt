@@ -2,6 +2,7 @@ package com.kuvaszuptime.kuvasz.uitest.tcp
 
 import com.kuvaszuptime.kuvasz.i18n.Messages
 import com.kuvaszuptime.kuvasz.mocks.createTcpMonitor
+import com.kuvaszuptime.kuvasz.models.monitor.metaValuesAsMap
 import com.kuvaszuptime.kuvasz.repositories.TcpMonitorRepository
 import com.kuvaszuptime.kuvasz.uitest.PlaywrightSupport
 import com.kuvaszuptime.kuvasz.uitest.UiTestSpec
@@ -10,6 +11,7 @@ import com.kuvaszuptime.kuvasz.uitest.shouldRejectWith
 import com.kuvaszuptime.kuvasz.uitest.pages.tcp.TcpMonitorDetailsPage
 import com.kuvaszuptime.kuvasz.uitest.pages.tcp.TcpMonitorListPage
 import com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat
+import io.kotest.matchers.maps.shouldContainExactly
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -21,6 +23,24 @@ private const val UPDATED_UPTIME_CHECK_INTERVAL = 300
 @MicronautTest(environments = [PlaywrightSupport.UI_TEST_ENV])
 class TcpMonitorCrudUiTest(private val tcpMonitorRepository: TcpMonitorRepository) : UiTestSpec() {
     init {
+        "the host of a TCP monitor can use its meta values" {
+            val page = newPage()
+            val list = TcpMonitorListPage(page)
+            list.navigate()
+
+            val name = "E2E TCP Meta Values"
+            val modal = list.openCreateModal().setName(name).setHost("{{ metaValues.host }}").setPort("5432")
+            modal.templateHint("tcp-host-input") shouldBe Messages.targetTemplateHint()
+            modal.addMetaValue("host", "127.0.0.1")
+            modal.save()
+            page.waitForURL("**/tcp-monitors/*")
+            assertThat(TcpMonitorDetailsPage(page).headingElements).containsText("127.0.0.1:5432")
+            with(tcpMonitorRepository.findByName(name).shouldNotBeNull()) {
+                host shouldBe "{{ metaValues.host }}"
+                metaValuesAsMap() shouldContainExactly mapOf("host" to "127.0.0.1")
+            }
+        }
+
         "a TCP monitor can be created, edited and deleted entirely through the UI" {
             val page = newPage()
             val list = TcpMonitorListPage(page)

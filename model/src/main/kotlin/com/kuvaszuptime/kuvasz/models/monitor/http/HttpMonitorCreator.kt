@@ -10,12 +10,12 @@ import com.kuvaszuptime.kuvasz.models.monitor.normalizedCategory
 import com.kuvaszuptime.kuvasz.util.nullIfBlank
 import com.kuvaszuptime.kuvasz.validation.SupportedStatusCodes
 import com.kuvaszuptime.kuvasz.validation.ValidHeaderNames
+import com.kuvaszuptime.kuvasz.validation.ValidMonitorUrl
 import com.kuvaszuptime.kuvasz.validation.WellFormedJsonString
 import jakarta.validation.constraints.Max
 import jakarta.validation.constraints.Min
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.NotNull
-import jakarta.validation.constraints.Pattern
 import jakarta.validation.constraints.Positive
 import jakarta.validation.constraints.PositiveOrZero
 
@@ -25,7 +25,7 @@ interface HttpMonitorCreator : MonitorCreator<HttpMonitorRecord> {
     val name: String
 
     @get:NotNull(message = MonitorValidationMessages.URL_NOT_NULL)
-    @get:Pattern(regexp = Validation.URI_REGEX, message = MonitorValidationMessages.URL_PATTERN)
+    @get:ValidMonitorUrl
     val url: String
     val sensitiveUrl: Boolean
 
@@ -101,4 +101,5 @@ interface HttpMonitorCreator : MonitorCreator<HttpMonitorRecord> {
             .setFailureCountThreshold(failureCountThreshold)
             .setCategory(normalizedCategory)
             .setIgnoreConnectivityCheck(ignoreConnectivityCheck)
+            .setMetaValues(metaValues.orEmpty().toJsonNode())
 }

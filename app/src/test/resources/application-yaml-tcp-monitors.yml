@@ -1,6 +1,9 @@
 tcp-monitors:
   - name: test1
     display-name: "  First label  "
+    meta-values:
+      env: production
+      customerId: acme
     host: 127.0.0.1
     port: 5432
     uptime-check-interval: 120
@@ -9,6 +12,8 @@ tcp-monitors:
     latency-threshold-ms: 250
     failure-count-threshold: 3
   - name: test2
+    meta-values:
+      env: production
     host: 192.168.1.1
     port: 6379
     uptime-check-interval: 60

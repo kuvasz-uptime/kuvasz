@@ -5,6 +5,8 @@ import com.kuvaszuptime.kuvasz.i18n.Messages
 import com.kuvaszuptime.kuvasz.jooq.tables.records.HttpMonitorRecord
 import com.kuvaszuptime.kuvasz.models.checks.HttpCheckResponse
 import com.kuvaszuptime.kuvasz.models.checks.HttpCheckResult
+import com.kuvaszuptime.kuvasz.models.monitor.InvalidMonitorTargetException
+import com.kuvaszuptime.kuvasz.models.monitor.http.resolvedUrl
 import com.kuvaszuptime.kuvasz.models.monitor.http.safeDisplayUrl
 import com.kuvaszuptime.kuvasz.repositories.HttpMonitorRepository
 import com.kuvaszuptime.kuvasz.services.proxy.ProxyNotConfiguredException
@@ -52,13 +54,13 @@ class HttpUptimeChecker(
         cookieJar: HttpCheckCookieJar = HttpCheckCookieJar(),
         doAfter: ((monitor: HttpMonitorRecord) -> Unit)? = null,
     ) {
-        if (uriOverride == null) {
+        if (uriOverride == null && logger.isDebugEnabled) {
             logger.debug("Starting uptime check for monitor (${monitor.name}) on URL: ${monitor.safeDisplayUrl}")
         }
 
         @Suppress("TooGenericExceptionCaught")
         try {
-            val effectiveUrl = uriOverride ?: URI(monitor.url)
+            val effectiveUrl = uriOverride ?: URI(monitor.resolvedUrl())
             visitedUrls.add(effectiveUrl)
 
             val checkResponse = sendHttpRequest(monitor, uri = effectiveUrl, cookieJar = cookieJar)
@@ -126,7 +128,10 @@ class HttpUptimeChecker(
      */
     private fun Exception.withProxyOf(monitor: HttpMonitorRecord): Exception {
         val proxy = monitor.proxy
-        return if (proxy == null || this is HttpClientResponseException || this is ProxyNotConfiguredException) {
+        val isUnrelatedToProxy = this is HttpClientResponseException ||
+            this is ProxyNotConfiguredException ||
+            this is InvalidMonitorTargetException
+        return if (proxy == null || isUnrelatedToProxy) {
             this
         } else {
             HttpClientException(Messages.proxyCheckFailed(proxy, message.orEmpty()), this)

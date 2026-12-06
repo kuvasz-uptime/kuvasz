@@ -2,12 +2,14 @@ package com.kuvaszuptime.kuvasz.uitest.push
 
 import com.kuvaszuptime.kuvasz.i18n.Messages
 import com.kuvaszuptime.kuvasz.mocks.createPushMonitor
+import com.kuvaszuptime.kuvasz.models.monitor.metaValuesAsMap
 import com.kuvaszuptime.kuvasz.repositories.PushMonitorRepository
 import com.kuvaszuptime.kuvasz.uitest.PlaywrightSupport
 import com.kuvaszuptime.kuvasz.uitest.UiTestSpec
 import com.kuvaszuptime.kuvasz.uitest.pages.push.PushMonitorDetailsPage
 import com.kuvaszuptime.kuvasz.uitest.pages.push.PushMonitorListPage
 import com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat
+import io.kotest.matchers.maps.shouldContainExactly
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -17,6 +19,34 @@ import io.micronaut.test.extensions.kotest5.annotation.MicronautTest
 @MicronautTest(environments = [PlaywrightSupport.UI_TEST_ENV])
 class PushMonitorCrudUiTest(private val pushMonitorRepository: PushMonitorRepository) : UiTestSpec() {
     init {
+        "the meta values of a push monitor can be edited, for the webhook templates to use them" {
+            val page = newPage()
+            val list = PushMonitorListPage(page)
+            list.navigate()
+
+            val name = "E2E Push Meta Values"
+            val modal = list.openCreateModal().setName(name)
+            modal.addMetaValue("customer", "acme")
+            // An empty value is a valid one
+            modal.addMetaValue("note", "")
+            modal.save()
+            page.waitForURL("**/push-monitors/*")
+            pushMonitorRepository.findByName(name).shouldNotBeNull().metaValuesAsMap() shouldContainExactly
+                mapOf("customer" to "acme", "note" to "")
+
+            val details = PushMonitorDetailsPage(page)
+            val configureModal = details.openConfigureModal()
+            configureModal.openMetaValues()
+            assertThat(configureModal.metaValueRow("customer")).containsText("acme")
+            configureModal.removeMetaValue("customer")
+            configureModal.removeMetaValue("note")
+            assertThat(configureModal.metaValueRows).hasCount(0)
+            // The page is reloaded once the monitor is saved
+            configureModal.setDisplayName("E2E Push Without Meta Values").save()
+            assertThat(details.heading("E2E Push Without Meta Values")).isVisible()
+            pushMonitorRepository.findByName(name).shouldNotBeNull().metaValuesAsMap() shouldBe emptyMap()
+        }
+
         "a push monitor can be created, edited and deleted entirely through the UI" {
             val page = newPage()
             val list = PushMonitorListPage(page)
