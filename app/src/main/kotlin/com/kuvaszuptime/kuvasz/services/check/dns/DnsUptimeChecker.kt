@@ -40,7 +40,9 @@ class DnsUptimeChecker(
         monitor: DnsMonitorRecord,
         doAfter: ((monitor: DnsMonitorRecord) -> Unit)? = null,
     ) {
-        logger.debug("Starting DNS check for monitor [${monitor.name}] on ${monitor.displayTarget(monitor.host)}")
+        if (logger.isDebugEnabled) {
+            logger.debug("Starting DNS check for monitor [${monitor.name}] on ${monitor.displayTarget(monitor.host)}")
+        }
 
         val matchers = monitor.recordMatchersAsList()
         val assertionTypes = matchers.assertionRecordTypes()

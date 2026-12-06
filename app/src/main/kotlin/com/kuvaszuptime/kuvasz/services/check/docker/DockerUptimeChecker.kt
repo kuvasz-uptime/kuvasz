@@ -40,10 +40,12 @@ class DockerUptimeChecker(
         monitor: DockerMonitorRecord,
         doAfter: ((monitor: DockerMonitorRecord) -> Unit)? = null,
     ) {
-        logger.debug(
-            "Starting Docker check for monitor [${monitor.name}] on " +
-                "${monitor.dockerHost}/${monitor.displayTarget(monitor.container)}"
-        )
+        if (logger.isDebugEnabled) {
+            logger.debug(
+                "Starting Docker check for monitor [${monitor.name}] on " +
+                    "${monitor.dockerHost}/${monitor.displayTarget(monitor.container)}"
+            )
+        }
 
         // Both beans are absent altogether when no docker-hosts are configured at all, which is the same failure
         // for a monitor as naming a host that was since removed from the config

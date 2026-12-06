@@ -34,9 +34,12 @@ class TcpUptimeChecker(
         monitor: TcpMonitorRecord,
         doAfter: ((monitor: TcpMonitorRecord) -> Unit)? = null,
     ) {
-        logger.debug(
-            "Starting TCP check for monitor [${monitor.name}] on ${monitor.displayTarget(monitor.host)}:${monitor.port}"
-        )
+        if (logger.isDebugEnabled) {
+            logger.debug(
+                "Starting TCP check for monitor [${monitor.name}] on " +
+                    "${monitor.displayTarget(monitor.host)}:${monitor.port}"
+            )
+        }
 
         val checkResult = connect(monitor)
 

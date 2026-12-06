@@ -54,7 +54,7 @@ class HttpUptimeChecker(
         cookieJar: HttpCheckCookieJar = HttpCheckCookieJar(),
         doAfter: ((monitor: HttpMonitorRecord) -> Unit)? = null,
     ) {
-        if (uriOverride == null) {
+        if (uriOverride == null && logger.isDebugEnabled) {
             logger.debug("Starting uptime check for monitor (${monitor.name}) on URL: ${monitor.safeDisplayUrl}")
         }
 

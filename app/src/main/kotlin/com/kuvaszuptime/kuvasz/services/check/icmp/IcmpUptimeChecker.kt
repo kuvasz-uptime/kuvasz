@@ -31,9 +31,11 @@ class IcmpUptimeChecker(
         monitor: IcmpMonitorRecord,
         doAfter: ((monitor: IcmpMonitorRecord) -> Unit)? = null,
     ) {
-        logger.debug(
-            "Starting ICMP check for monitor [${monitor.name}] on host: ${monitor.displayTarget(monitor.host)}"
-        )
+        if (logger.isDebugEnabled) {
+            logger.debug(
+                "Starting ICMP check for monitor [${monitor.name}] on host: ${monitor.displayTarget(monitor.host)}"
+            )
+        }
 
         @Suppress("TooGenericExceptionCaught")
         val pingResult = try {
