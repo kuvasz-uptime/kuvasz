@@ -88,15 +88,14 @@ private fun FlowContent.filterControl(filter: ListFilter) {
 
         is NumberFilter -> {
             formLabel(filter.label, inputName = inputId)
-            numberInputWrapper(NumberRange(min = 1)) {
-                input(type = InputType.text) {
-                    classes(FORM_CONTROL)
-                    id = inputId
-                    autoComplete = "off"
-                    value = filter.value?.toString().orEmpty()
-                    testId(inputId)
-                    attributes["x-model.debounce.300ms"] = stateValue
-                }
+            input(type = InputType.text) {
+                classes(FORM_CONTROL)
+                id = inputId
+                autoComplete = "off"
+                attributes["inputmode"] = "numeric"
+                value = filter.value?.toString().orEmpty()
+                testId(inputId)
+                attributes["x-model.debounce.300ms"] = stateValue
             }
         }
 

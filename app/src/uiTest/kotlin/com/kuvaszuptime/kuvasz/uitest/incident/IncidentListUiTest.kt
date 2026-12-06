@@ -171,7 +171,7 @@ class IncidentListUiTest(
             assertThat(incidents.pagedList.filter("monitorId")).hasValue("$monitorId")
         }
 
-        "the monitor ID filter can be typed, stepped and emptied" {
+        "the monitor ID filter is a plain input that can be typed and emptied" {
             createIncidents()
             val monitorId = httpMonitorRepository.findByName("a-http-incident-monitor").shouldNotBeNull().id
 
@@ -180,13 +180,16 @@ class IncidentListUiTest(
             incidents.navigate()
             incidents.pagedList.openFilters()
             val idFilter = incidents.pagedList.filter("monitorId")
+            assertThat(idFilter.locator("xpath=..").locator("[data-tblr-number-input-action]")).hasCount(0)
 
             idFilter.fill("$monitorId")
             incidents.expectQuery("monitorId=$monitorId")
             assertThat(incidents.rows).hasCount(1)
 
-            idFilter.locator("xpath=..").locator("[data-tblr-number-input-action=increment]").click()
-            incidents.expectQuery("monitorId=${monitorId + 1}")
+            // Anything but a positive number is no filter at all
+            idFilter.fill("abc")
+            incidents.expectQuery("")
+            assertThat(incidents.rows).hasCount(2)
 
             idFilter.fill("")
             idFilter.blur()
