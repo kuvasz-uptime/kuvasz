@@ -7,6 +7,7 @@ There are three ways to manage your monitors in _Kuvasz_: through the **Web UI**
     - The **name of the monitor must be unique** per monitor type, otherwise the creation/update will fail. If you want to update an existing monitor, you can use the same name, of course.
     - A monitor can also have an optional **display name**, which is shown instead of its name, e.g. on the status pages and in the notifications. It doesn't have to be unique, and you can change it at any time without losing anything.
     - The UI and the API will be in **read-only mode** if you have defined your monitors via _YAML_
+    - A monitor can have its own [**meta values**](#meta-values) (e.g. a customer, an environment or a host), which you can use in its URL, host or container, and in the templates of your webhooks.
 
 ## Management methods - good to know
 
@@ -97,6 +98,133 @@ There are three ways to manage your monitors in _Kuvasz_: through the **Web UI**
     It might be beneficial to use the REST API of _Kuvasz_ if you would like to **build a low-level integration**.
 
     This section won't go into details about the API or about exact API calls, since it's **well documented and must be self-explanatory**. You can find more information about the available endpoints and their usage in the [**API documentation**](https://api-docs.kuvasz-uptime.dev).
+
+## Meta values
+
+<!-- md:version 4.10.0 -->
+
+Every monitor can have its **own values**: a list of keys, each with a value, e.g. the customer the monitor belongs to, its environment, or the host it checks. You can set them on the _Web UI_ (in the "Meta values" section of the monitor's form), in your _YAML_ file (`meta-values`), with the API and with the [MCP server](../../features/mcp-server.md) (`metaValues`). They can be used in two places:
+
+- in the **target of the monitor**, e.g. in its URL, so the same settings can check a different host per monitor (see [below](#using-meta-values-in-the-target-of-a-monitor)),
+- in the **templates of your [webhooks](../integrations.md#meta-values-of-the-monitor)**, e.g. to send the customer of the monitor along with its notifications.
+
+```yaml title="Meta values in YAML"
+http-monitors:
+  - name: "Acme API"
+    url: "https://{{ metaValues.host }}/health"
+    uptime-check-interval: 60
+    meta-values:
+      host: "api.acme.example.com"
+      customer: "Acme"
+      environment: "production"
+```
+
+The rules of the meta values:
+
+- A **key** must start with a letter or an underscore, and can only contain letters, digits and underscores (e.g. `customer`, `customer_id` or `customerId`, but not `customer-id`). Uppercase and lowercase letters are different, so `env` and `Env` are two different keys.
+- A **value** is text, and it can be empty. It **can't contain line breaks** or other control characters, because it can end up in an HTTP header.
+- There is no limit on how many meta values a monitor can have, or how long they can be.
+- If you update a monitor with the API, the meta values you send **replace all the existing ones** (the same way as the request headers), so always send the whole list.
+
+!!! tip "Quote the values in your YAML file"
+
+    Put the values between quotes, e.g. `version: "1.10"`. Without the quotes, YAML can read a value as a number, so `1.10` would become `1.1`. A key without any value (e.g. `customer:`) is **left out**, so write `customer: ""` for an empty value.
+
+### Using meta values in the target of a monitor
+
+The following fields can contain a **template** that uses the meta values of the monitor:
+
+| Monitor type | Fields                                                                                                                          |
+|--------------|---------------------------------------------------------------------------------------------------------------------------------|
+| HTTP         | [URL](../http-monitors.md#url), and the values of the [request headers](../http-monitors.md#request-headers) (not their names) |
+| ICMP         | [Host](../icmp-monitors.md#host)                                                                                                |
+| TCP          | [Host](../tcp-monitors.md#host)                                                                                                 |
+| DNS          | [Host](../dns-monitors.md#host)                                                                                                 |
+| Docker       | [Container](../docker-monitors.md#container)                                                                                    |
+
+On the _Web UI_, these fields are marked with a small grey `{}` badge, which shows how to use the meta values when you point at it. Other fields (e.g. the request body, the proxy, the Docker host or the resolver of a DNS monitor) are used as they are. Push monitors don't have a target, so their meta values can only be used in the webhooks.
+
+A meta value is written as `{{ metaValues.key }}`, or as `{{ metaValues['key'] }}`, for example:
+
+```yaml
+url: "https://{{ metaValues.host }}:{{ metaValues.port }}/health"
+```
+
+The templates use the same [**Pebble**](https://pebbletemplates.io/wiki/guide/basic-usage/) engine as the [webhook templates](../integrations.md#header-payload-templates), so you can use everything it offers, e.g. filters, conditions or default values:
+
+```yaml
+url: "https://{{ metaValues.host | lower }}/search?q={{ metaValues.query | urlencode }}"
+host: "{{ metaValues.environment == 'production' ? 'db.example.com' : 'db.staging.example.com' }}"
+container: "app-{{ metaValues.environment | default('dev') }}"
+```
+
+Just like in the webhook templates, only the **common methods** of the values can be called (e.g. `{{ metaValues.host.substring(0, 7) }}`), the ones that would reach into the internals of _Kuvasz_ are blocked. The meta values are always used as **plain text**: a meta value that looks like a template (e.g. `{{ metaValues.other }}`) isn't rendered again, and nothing is escaped, so a `&` stays a `&`.
+
+!!! warning "Quote the templates in your YAML file"
+
+    In YAML, a value that starts with `{` means something else, so a template at the beginning of a value must be quoted: `host: "{{ metaValues.host }}"`, not `host: {{ metaValues.host }}`.
+
+#### When a template is checked
+
+A template is checked **when you save the monitor** (on the _Web UI_, with the API, with the MCP server, when you restore a backup, and when _Kuvasz_ reads your _YAML_ file at startup). The monitor is only saved if:
+
+- every meta value the template uses **exists** (e.g. a typo in a key, like `{{ metaValues.hots }}`, is an error, use `| default('...')` if a value is optional),
+- the template itself is **valid**,
+- the result is valid for its field: the URL of an HTTP monitor must be an `http://` or `https://` URL, a request header must not contain line breaks, and a host or a container must not be empty, start with a hyphen (`-`), or contain spaces or control characters.
+
+If something is wrong, the _Web UI_, the API and the MCP server reject the change, and _Kuvasz_ doesn't start with such a _YAML_ file. The error tells which field of which monitor is wrong, and why (e.g. which key is missing), but it **never shows the value** of the field or of the meta values, as they can contain e.g. a token.
+
+A field that **renders the same as before** (it hasn't changed, and if it's a template, the meta values haven't changed either) isn't checked again when you save the monitor. This way, a monitor that was saved before these rules existed doesn't stop _Kuvasz_ from starting, and you can still change its other settings. If such a field can't be used, its checks fail with the reason, and when you change the field or the meta values, it's checked again.
+
+#### Where you see the result
+
+- The **details page** of the monitor on the _Web UI_ shows the result (e.g. the URL with the host filled in), while its form shows the template, so you can edit it.
+- The details of the monitor in the API and in the MCP server contain the template as you typed it, and the result too: `resolvedUrl` (HTTP), `resolvedHost` (ICMP, TCP, DNS) or `resolvedContainer` (Docker).
+- When the logs, the metrics or the notifications mention the target, they show the result. A [sensitive URL](../http-monitors.md#sensitive-url) is still masked.
+- The lists of the monitors are sorted by the template, not by the result.
+
+### Same settings, different hosts
+
+Your _YAML_ file can reuse the same settings for many monitors with **anchors and merge keys** (`<<: *name`). However, YAML can't change a part of a text, so before the meta values, you couldn't reuse a URL with only its host changed. Now you can put the template into the shared settings, and give every monitor its own host:
+
+```yaml title="kuvasz.yml"
+health-check-defaults: &health-check # (1)!
+  url: "https://{{ metaValues.host }}/health"
+  uptime-check-interval: 60
+  ssl-check-enabled: true
+  request-headers:
+    X-Environment: "{{ metaValues.environment }}"
+production-meta-values: &production # (2)!
+  environment: "production"
+  customer: "Acme"
+http-monitors:
+  - name: "Acme API (node 1)"
+    <<: *health-check
+    meta-values:
+      <<: *production # (3)!
+      host: "node-1.acme.example.com"
+  - name: "Acme API (node 2)"
+    <<: *health-check
+    meta-values:
+      <<: *production
+      host: "node-2.acme.example.com"
+```
+
+1.  The settings that every monitor shares, with the template of the URL and of a request header.
+2.  The meta values that every monitor shares.
+3.  A merge key only works on the level where you put it: if `meta-values` was in the shared settings, the monitor's own `meta-values` would **replace** the whole list, not add to it. So merge the shared meta values inside `meta-values`, as here.
+
+With a lot of monitors, you might need to raise the [`YAML_MAX_ALIASES`](../../setup/configuration.md#yaml-max-aliases) setting, as more than 50 references (`*name`) in a file make _Kuvasz_ fail to start by default.
+
+### Meta values are not handled as secrets
+
+!!! warning "Keep it in mind if you put a secret into a meta value"
+
+    _Kuvasz_ handles the meta values as **plain text**, not as secrets. Everyone and everything that can read the monitor can see them: the _Web UI_, the API, the MCP server, and the backups. Unlike the URL, they are **not masked** by the [sensitive URL](../http-monitors.md#sensitive-url) option.
+
+    This is also true if you set a meta value from an environment variable in your _YAML_ file (e.g. `token: ${API_TOKEN}`): _Kuvasz_ fills in the value when it starts, and stores it as plain text, like any other meta value.
+
+    The meta values are **never shown on the status pages**, and they are only sent to a webhook if its template uses them.
 
 ## Available monitor types
 

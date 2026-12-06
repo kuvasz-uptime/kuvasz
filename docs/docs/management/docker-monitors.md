@@ -17,6 +17,8 @@
     - name: "My Docker Monitor" # (1)!
       display-name: "Shown name" # (13)!
       category: "Core services" # (10)!
+      meta-values: # (14)!
+        environment: "production"
       docker-host: "local" # (2)!
       container: "my-app" # (3)!
       uptime-check-interval: 60 # (4)!
@@ -44,6 +46,7 @@
       11. **Ignore connectivity check**: Whether the monitor should keep being checked even while _Kuvasz_ considers its own outbound connectivity lost. Defaults to **true**, unlike on the other monitor types.
       12. **Restart alerts enabled**: Whether a notification is sent when the restart policy of the container restarts it. Defaults to false.
       13. **Display name**: An optional name that is shown instead of the name, e.g. on the status pages and in the notifications. It doesn't have to be unique, and you can change it without losing the history of the monitor.
+      14. **Meta values**: Your own values for the monitor (e.g. its customer or environment), which its container can use, e.g. `{{ metaValues.environment }}`, and so can the templates of your webhooks. Keys can only contain letters, digits and underscores. Defaults to empty.
 
 === "API (expert)"
 
@@ -95,6 +98,17 @@ A category is more than a label: a [**status page**](status-pages.md#categories)
 
 On the _Web UI_ the field offers the categories that are already in use, so you can pick an existing one instead of re-typing it. Typing a category that doesn't exist yet creates it right there.
 
+### Meta values
+
+<!-- md:version 4.10.0 -->
+<!-- md:default empty -->
+<!-- md:type map -->
+<!-- md:yaml_prop `meta-values` -->
+
+Your own values for the monitor, e.g. its customer, its environment, or the container it checks. Its container can use them in a template, e.g. `container: "app-{{ metaValues.environment }}"`, and so can the [templates of your webhooks](integrations.md#meta-values-of-the-monitor). The default is empty.
+
+A key must start with a letter or an underscore, and can only contain letters, digits and underscores, while a value can't contain line breaks. They aren't handled as secrets, so everyone who can read the monitor can see them. Check the [**common documentation**](managing-monitors/index.md#meta-values) for the details.
+
 ### Docker host <!-- md:config docker-hosts.md -->
 
 <!-- md:version 4.5.0 -->
@@ -114,6 +128,8 @@ The host **must be configured when the monitor is created**, otherwise the creat
 <!-- md:yaml_prop `container` -->
 
 The **name or the ID** of the container to check, as the Docker daemon knows it (e.g. `my-app`, or the name _Docker Compose_ generated, like `my-stack-my-app-1`). A leading slash, the way the Engine API itself reports the names, is accepted too.
+
+Since [4.10.0](../changelog.md#4.10.0), the container **can't be empty, start with a hyphen (`-`), or contain spaces or control characters**, as such a value could never be a valid name or ID. It can also be a template that uses the [**meta values**](#meta-values) of the monitor, e.g. `app-{{ metaValues.environment }}`, and the same rules apply to its result. See [when a template is checked](managing-monitors/index.md#when-a-template-is-checked). On the _Web UI_, type the template into the container field, and pick it as a new value.
 
 !!!tip "Prefer the name over the ID"
 

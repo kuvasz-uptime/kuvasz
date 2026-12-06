@@ -4562,8 +4562,8 @@ components:
             \ or a customer identifier. They can be used in the target of the monitor\
             \ (e.g. `https://{{ metaValues.host }}/health`) and in the templates of\
             \ the webhook integrations. Keys must start with a letter or an underscore\
-            \ and contain only letters, digits and underscores. Don't store secrets\
-            \ in them, because they are visible to everyone who can read the monitor"
+            \ and contain only letters, digits and underscores. They aren't handled\
+            \ as secrets, so they are visible to everyone who can read the monitor"
     DnsMonitorDetailsDto:
       required:
       - category
@@ -4777,8 +4777,8 @@ components:
             \ or a customer identifier. They can be used in the target of the monitor\
             \ (e.g. `https://{{ metaValues.host }}/health`) and in the templates of\
             \ the webhook integrations. Keys must start with a letter or an underscore\
-            \ and contain only letters, digits and underscores. Don't store secrets\
-            \ in them, because they are visible to everyone who can read the monitor"
+            \ and contain only letters, digits and underscores. They aren't handled\
+            \ as secrets, so they are visible to everyone who can read the monitor"
         resolvedHost:
           type: string
           description: "The host with the meta values of the monitor filled in, or\
@@ -4940,8 +4940,8 @@ components:
             \ or a customer identifier. They can be used in the target of the monitor\
             \ (e.g. `https://{{ metaValues.host }}/health`) and in the templates of\
             \ the webhook integrations. Keys must start with a letter or an underscore\
-            \ and contain only letters, digits and underscores. Don't store secrets\
-            \ in them, because they are visible to everyone who can read the monitor"
+            \ and contain only letters, digits and underscores. They aren't handled\
+            \ as secrets, so they are visible to everyone who can read the monitor"
     DnsMonitorSortField:
       type: string
       enum:
@@ -5145,8 +5145,8 @@ components:
             \ or a customer identifier. They can be used in the target of the monitor\
             \ (e.g. `https://{{ metaValues.host }}/health`) and in the templates of\
             \ the webhook integrations. Keys must start with a letter or an underscore\
-            \ and contain only letters, digits and underscores. Don't store secrets\
-            \ in them, because they are visible to everyone who can read the monitor"
+            \ and contain only letters, digits and underscores. They aren't handled\
+            \ as secrets, so they are visible to everyone who can read the monitor"
           nullable: false
     DnsMonitoringStatsDto:
       required:
@@ -5451,8 +5451,8 @@ components:
             \ or a customer identifier. They can be used in the target of the monitor\
             \ (e.g. `https://{{ metaValues.host }}/health`) and in the templates of\
             \ the webhook integrations. Keys must start with a letter or an underscore\
-            \ and contain only letters, digits and underscores. Don't store secrets\
-            \ in them, because they are visible to everyone who can read the monitor"
+            \ and contain only letters, digits and underscores. They aren't handled\
+            \ as secrets, so they are visible to everyone who can read the monitor"
     DockerMonitorDetailsDto:
       required:
       - category
@@ -5635,8 +5635,8 @@ components:
             \ or a customer identifier. They can be used in the target of the monitor\
             \ (e.g. `https://{{ metaValues.host }}/health`) and in the templates of\
             \ the webhook integrations. Keys must start with a letter or an underscore\
-            \ and contain only letters, digits and underscores. Don't store secrets\
-            \ in them, because they are visible to everyone who can read the monitor"
+            \ and contain only letters, digits and underscores. They aren't handled\
+            \ as secrets, so they are visible to everyone who can read the monitor"
         resolvedContainer:
           type: string
           description: "The container with the meta values of the monitor filled in,\
@@ -5745,8 +5745,8 @@ components:
             \ or a customer identifier. They can be used in the target of the monitor\
             \ (e.g. `https://{{ metaValues.host }}/health`) and in the templates of\
             \ the webhook integrations. Keys must start with a letter or an underscore\
-            \ and contain only letters, digits and underscores. Don't store secrets\
-            \ in them, because they are visible to everyone who can read the monitor"
+            \ and contain only letters, digits and underscores. They aren't handled\
+            \ as secrets, so they are visible to everyone who can read the monitor"
     DockerMonitorSortField:
       type: string
       enum:
@@ -5904,8 +5904,8 @@ components:
             \ or a customer identifier. They can be used in the target of the monitor\
             \ (e.g. `https://{{ metaValues.host }}/health`) and in the templates of\
             \ the webhook integrations. Keys must start with a letter or an underscore\
-            \ and contain only letters, digits and underscores. Don't store secrets\
-            \ in them, because they are visible to everyone who can read the monitor"
+            \ and contain only letters, digits and underscores. They aren't handled\
+            \ as secrets, so they are visible to everyone who can read the monitor"
           nullable: false
     DockerMonitoringStatsDto:
       required:
@@ -6324,8 +6324,8 @@ components:
             \ or a customer identifier. They can be used in the target of the monitor\
             \ (e.g. `https://{{ metaValues.host }}/health`) and in the templates of\
             \ the webhook integrations. Keys must start with a letter or an underscore\
-            \ and contain only letters, digits and underscores. Don't store secrets\
-            \ in them, because they are visible to everyone who can read the monitor"
+            \ and contain only letters, digits and underscores. They aren't handled\
+            \ as secrets, so they are visible to everyone who can read the monitor"
     HttpMonitorDetailsDto:
       required:
       - category
@@ -6606,8 +6606,8 @@ components:
             \ or a customer identifier. They can be used in the target of the monitor\
             \ (e.g. `https://{{ metaValues.host }}/health`) and in the templates of\
             \ the webhook integrations. Keys must start with a letter or an underscore\
-            \ and contain only letters, digits and underscores. Don't store secrets\
-            \ in them, because they are visible to everyone who can read the monitor"
+            \ and contain only letters, digits and underscores. They aren't handled\
+            \ as secrets, so they are visible to everyone who can read the monitor"
         resolvedUrl:
           type: string
           description: "The URL with the meta values of the monitor filled in, or\
@@ -6800,8 +6800,8 @@ components:
             \ or a customer identifier. They can be used in the target of the monitor\
             \ (e.g. `https://{{ metaValues.host }}/health`) and in the templates of\
             \ the webhook integrations. Keys must start with a letter or an underscore\
-            \ and contain only letters, digits and underscores. Don't store secrets\
-            \ in them, because they are visible to everyone who can read the monitor"
+            \ and contain only letters, digits and underscores. They aren't handled\
+            \ as secrets, so they are visible to everyone who can read the monitor"
     HttpMonitorSortField:
       type: string
       enum:
@@ -7030,8 +7030,8 @@ components:
             \ or a customer identifier. They can be used in the target of the monitor\
             \ (e.g. `https://{{ metaValues.host }}/health`) and in the templates of\
             \ the webhook integrations. Keys must start with a letter or an underscore\
-            \ and contain only letters, digits and underscores. Don't store secrets\
-            \ in them, because they are visible to everyone who can read the monitor"
+            \ and contain only letters, digits and underscores. They aren't handled\
+            \ as secrets, so they are visible to everyone who can read the monitor"
           nullable: false
     HttpMonitoringStatsDto:
       required:
@@ -7272,8 +7272,8 @@ components:
             \ or a customer identifier. They can be used in the target of the monitor\
             \ (e.g. `https://{{ metaValues.host }}/health`) and in the templates of\
             \ the webhook integrations. Keys must start with a letter or an underscore\
-            \ and contain only letters, digits and underscores. Don't store secrets\
-            \ in them, because they are visible to everyone who can read the monitor"
+            \ and contain only letters, digits and underscores. They aren't handled\
+            \ as secrets, so they are visible to everyone who can read the monitor"
     IcmpMonitorDetailsDto:
       required:
       - category
@@ -7434,8 +7434,8 @@ components:
             \ or a customer identifier. They can be used in the target of the monitor\
             \ (e.g. `https://{{ metaValues.host }}/health`) and in the templates of\
             \ the webhook integrations. Keys must start with a letter or an underscore\
-            \ and contain only letters, digits and underscores. Don't store secrets\
-            \ in them, because they are visible to everyone who can read the monitor"
+            \ and contain only letters, digits and underscores. They aren't handled\
+            \ as secrets, so they are visible to everyone who can read the monitor"
         resolvedHost:
           type: string
           description: "The host with the meta values of the monitor filled in, or\
@@ -7544,8 +7544,8 @@ components:
             \ or a customer identifier. They can be used in the target of the monitor\
             \ (e.g. `https://{{ metaValues.host }}/health`) and in the templates of\
             \ the webhook integrations. Keys must start with a letter or an underscore\
-            \ and contain only letters, digits and underscores. Don't store secrets\
-            \ in them, because they are visible to everyone who can read the monitor"
+            \ and contain only letters, digits and underscores. They aren't handled\
+            \ as secrets, so they are visible to everyone who can read the monitor"
     IcmpMonitorSortField:
       type: string
       enum:
@@ -7708,8 +7708,8 @@ components:
             \ or a customer identifier. They can be used in the target of the monitor\
             \ (e.g. `https://{{ metaValues.host }}/health`) and in the templates of\
             \ the webhook integrations. Keys must start with a letter or an underscore\
-            \ and contain only letters, digits and underscores. Don't store secrets\
-            \ in them, because they are visible to everyone who can read the monitor"
+            \ and contain only letters, digits and underscores. They aren't handled\
+            \ as secrets, so they are visible to everyone who can read the monitor"
           nullable: false
     IcmpMonitoringStatsDto:
       required:
@@ -9364,8 +9364,8 @@ components:
             \ or a customer identifier. They can be used in the target of the monitor\
             \ (e.g. `https://{{ metaValues.host }}/health`) and in the templates of\
             \ the webhook integrations. Keys must start with a letter or an underscore\
-            \ and contain only letters, digits and underscores. Don't store secrets\
-            \ in them, because they are visible to everyone who can read the monitor"
+            \ and contain only letters, digits and underscores. They aren't handled\
+            \ as secrets, so they are visible to everyone who can read the monitor"
         heartbeatHistoryEnabled:
           type: boolean
           description: "Whether every received heartbeat and failure signal, and every\
@@ -9523,8 +9523,8 @@ components:
             \ or a customer identifier. They can be used in the target of the monitor\
             \ (e.g. `https://{{ metaValues.host }}/health`) and in the templates of\
             \ the webhook integrations. Keys must start with a letter or an underscore\
-            \ and contain only letters, digits and underscores. Don't store secrets\
-            \ in them, because they are visible to everyone who can read the monitor"
+            \ and contain only letters, digits and underscores. They aren't handled\
+            \ as secrets, so they are visible to everyone who can read the monitor"
         heartbeatHistoryEnabled:
           type: boolean
           description: "Whether every received heartbeat and failure signal, and every\
@@ -9625,8 +9625,8 @@ components:
             \ or a customer identifier. They can be used in the target of the monitor\
             \ (e.g. `https://{{ metaValues.host }}/health`) and in the templates of\
             \ the webhook integrations. Keys must start with a letter or an underscore\
-            \ and contain only letters, digits and underscores. Don't store secrets\
-            \ in them, because they are visible to everyone who can read the monitor"
+            \ and contain only letters, digits and underscores. They aren't handled\
+            \ as secrets, so they are visible to everyone who can read the monitor"
         heartbeatHistoryEnabled:
           type: boolean
           description: "Whether every received heartbeat and failure signal, and every\
@@ -9751,8 +9751,8 @@ components:
             \ or a customer identifier. They can be used in the target of the monitor\
             \ (e.g. `https://{{ metaValues.host }}/health`) and in the templates of\
             \ the webhook integrations. Keys must start with a letter or an underscore\
-            \ and contain only letters, digits and underscores. Don't store secrets\
-            \ in them, because they are visible to everyone who can read the monitor"
+            \ and contain only letters, digits and underscores. They aren't handled\
+            \ as secrets, so they are visible to everyone who can read the monitor"
           nullable: false
         heartbeatHistoryEnabled:
           type: boolean
@@ -11237,8 +11237,8 @@ components:
             \ or a customer identifier. They can be used in the target of the monitor\
             \ (e.g. `https://{{ metaValues.host }}/health`) and in the templates of\
             \ the webhook integrations. Keys must start with a letter or an underscore\
-            \ and contain only letters, digits and underscores. Don't store secrets\
-            \ in them, because they are visible to everyone who can read the monitor"
+            \ and contain only letters, digits and underscores. They aren't handled\
+            \ as secrets, so they are visible to everyone who can read the monitor"
         proxy:
           type: string
           description: "The name of a proxy defined in the configuration, that the\
@@ -11409,8 +11409,8 @@ components:
             \ or a customer identifier. They can be used in the target of the monitor\
             \ (e.g. `https://{{ metaValues.host }}/health`) and in the templates of\
             \ the webhook integrations. Keys must start with a letter or an underscore\
-            \ and contain only letters, digits and underscores. Don't store secrets\
-            \ in them, because they are visible to everyone who can read the monitor"
+            \ and contain only letters, digits and underscores. They aren't handled\
+            \ as secrets, so they are visible to everyone who can read the monitor"
         proxy:
           type: string
           description: "The name of a proxy defined in the configuration, that the\
@@ -11529,8 +11529,8 @@ components:
             \ or a customer identifier. They can be used in the target of the monitor\
             \ (e.g. `https://{{ metaValues.host }}/health`) and in the templates of\
             \ the webhook integrations. Keys must start with a letter or an underscore\
-            \ and contain only letters, digits and underscores. Don't store secrets\
-            \ in them, because they are visible to everyone who can read the monitor"
+            \ and contain only letters, digits and underscores. They aren't handled\
+            \ as secrets, so they are visible to everyone who can read the monitor"
         proxy:
           type: string
           description: "The name of a proxy defined in the configuration, that the\
@@ -11692,8 +11692,8 @@ components:
             \ or a customer identifier. They can be used in the target of the monitor\
             \ (e.g. `https://{{ metaValues.host }}/health`) and in the templates of\
             \ the webhook integrations. Keys must start with a letter or an underscore\
-            \ and contain only letters, digits and underscores. Don't store secrets\
-            \ in them, because they are visible to everyone who can read the monitor"
+            \ and contain only letters, digits and underscores. They aren't handled\
+            \ as secrets, so they are visible to everyone who can read the monitor"
           nullable: false
         proxy:
           type: string

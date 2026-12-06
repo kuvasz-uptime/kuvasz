@@ -17,6 +17,8 @@
     - name: "My Monitor" # (1)!
       display-name: "Shown name" # (26)!
       category: "Core services" # (22)!
+      meta-values: # (27)!
+        environment: "production"
       url: "https://kuvasz-uptime.dev" # (2)!
       sensitive-url: false # (21)!
       uptime-check-interval: 60 # (3)!
@@ -75,6 +77,7 @@
     24. **Ignore connectivity check**: Whether the monitor should keep being checked even while _Kuvasz_ considers its own outbound connectivity lost. Defaults to false.
     25. **Proxy**: The name of a [proxy](proxies.md) defined in the `proxies` section of your YAML file, that the uptime and the SSL checks of the monitor are routed through. Defaults to `null`, which means a direct connection.
     26. **Display name**: An optional name that is shown instead of the name, e.g. on the status pages and in the notifications. It doesn't have to be unique, and you can change it without losing the history of the monitor.
+    27. **Meta values**: Your own values for the monitor (e.g. its customer or environment), which its URL and the values of its request headers can use, e.g. `{{ metaValues.environment }}`, and so can the templates of your webhooks. Keys can only contain letters, digits and underscores. Defaults to empty.
 
 === "API (expert)"
 
@@ -124,6 +127,17 @@ A category is more than a label: a [**status page**](status-pages.md#categories)
 
 On the _Web UI_ the field offers the categories that are already in use, so you can pick an existing one instead of re-typing it. Typing a category that doesn't exist yet creates it right there.
 
+### Meta values
+
+<!-- md:version 4.10.0 -->
+<!-- md:default empty -->
+<!-- md:type map -->
+<!-- md:yaml_prop `meta-values` -->
+
+Your own values for the monitor, e.g. its customer, its environment, or the host it checks. Its URL and the values of its request headers can use them in a template, e.g. `url: "https://{{ metaValues.host }}/health"`, and so can the [templates of your webhooks](integrations.md#meta-values-of-the-monitor). The default is empty.
+
+A key must start with a letter or an underscore, and can only contain letters, digits and underscores, while a value can't contain line breaks. They aren't handled as secrets, so everyone who can read the monitor can see them. Check the [**common documentation**](managing-monitors/index.md#meta-values) for the details.
+
 ### URL
 
 <!-- md:flag required -->
@@ -131,6 +145,8 @@ On the _Web UI_ the field offers the categories that are already in use, so you 
 <!-- md:yaml_prop `url` -->
 
 The URL of the monitor, which is **the endpoint that will be monitored**. It can be an HTTP or HTTPS URL.
+
+Since [4.10.0](../changelog.md#4.10.0), it can also be a template that uses the [**meta values**](#meta-values) of the monitor, e.g. `https://{{ metaValues.host }}/health`. Its result must be an HTTP or HTTPS URL too, and it's used everywhere the URL is: for the uptime checks, the [SSL checks](#ssl-check-enabled), and to decide which [redirects](#cross-origin-header-propagation) are on the same origin. See [when a template is checked](managing-monitors/index.md#when-a-template-is-checked).
 
 ### Sensitive URL
 
@@ -267,7 +283,7 @@ Whether the monitor should send a `Cache-Control: no-cache` header with the requ
 <!-- md:type map -->
 <!-- md:yaml_prop `request-headers` -->
 
-A set of request headers to send with the request. This is useful if you need to set **specific headers for the request**, like `Host`, `Authorization`, etc. The headers will be sent as-is, without any parsing, the only requirement is that the keys must be valid HTTP header names as defined by RFC 9110 (see the ABNF grammar for a token, Sections 5.1 and 5.6.2) : It must contain one or more letter, or digit, or the following symbol : 
+A set of request headers to send with the request. This is useful if you need to set **specific headers for the request**, like `Host`, `Authorization`, etc. The headers will be sent as-is, without any parsing (unless a value is a [template](#templates-in-the-values)), the only requirement is that the keys must be valid HTTP header names as defined by RFC 9110 (see the ABNF grammar for a token, Sections 5.1 and 5.6.2) : It must contain one or more letter, or digit, or the following symbol : 
 ```
 ! # $ % & '' * + - . ^ _ ` | ~
 ```
@@ -286,6 +302,23 @@ A set of request headers to send with the request. This is useful if you need to
 !!! warning "Redirects to other origins"
 
     If [**following redirects**](#follow-redirects) is enabled, your custom request headers are **not sent to a redirect target on a different origin**, unless [**cross-origin header propagation**](#cross-origin-header-propagation) is enabled.
+
+#### Templates in the values
+
+<!-- md:version 4.10.0 -->
+
+The value of a header (but not its name) can be a template that uses the [**meta values**](#meta-values) of the monitor, e.g. `X-Tenant: "{{ metaValues.tenant }}"`. Its result **can't contain line breaks**. See [when a template is checked](managing-monitors/index.md#when-a-template-is-checked).
+
+A value is read as a template if it contains `{{`, `{%` or `{#`. Other braces are kept as they are, so e.g. a JSON value like `{"tenant": "acme"}` is sent without any change. If a value needs one of these character pairs as it is, wrap it in a `{% verbatim %}` tag:
+
+```yaml
+request-headers:
+  X-Filter: "{% verbatim %}{{ not-a-template }}{% endverbatim %}" # Sent as "{{ not-a-template }}"
+```
+
+!!! info "Headers that were saved before 4.10.0"
+
+    If the value of a header already contained `{{`, `{%` or `{#` before [4.10.0](../changelog.md#4.10.0), it's read as a template now. As long as you don't change the header or the meta values of the monitor, it can still be saved (and _Kuvasz_ still starts with it in your _YAML_ file), but if it isn't a valid template, the checks of the monitor fail, and tell you which header is wrong. Use the `{% verbatim %}` tag above to fix it.
 
 ### Request body
 
