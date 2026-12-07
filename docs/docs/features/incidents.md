@@ -1,7 +1,5 @@
 # Incidents
 
-<!-- md:version 4.5.0 -->
-
 An **incident** is every period while a monitor was **down** (or, for HTTP monitors, while its **SSL certificate was invalid**). _Kuvasz_ opens an incident when the monitor goes down, and resolves it as soon as the monitor is healthy again. You can list the incidents of every monitor on the _Incidents_ page of the Web UI, on the details page of a monitor, or via the [**API**](api.md).
 
 ## Incident list
@@ -12,7 +10,7 @@ The _Incidents_ page of the Web UI shows the incidents of the **last 7 days**, t
 - **Type**: e.g. only the HTTP, or only the SSL incidents.
 - **Period**: the incidents of a period until now, e.g. the last 30 days, or of a **custom range** between two dates (since _Kuvasz_ 4.10.0). An incident is listed if it was open **at any time** of the period or the range, even if it started earlier, or ended later.
 - **Include resolved incidents**: turn it off to see only the ongoing ones.
-- **Include disabled monitors** (since _Kuvasz_ 4.10.0): turn it on to see the incidents of the disabled monitors too, with a _Disabled_ badge. This also includes the SSL incidents of the monitors with a disabled SSL check.
+- **Include disabled monitors** (since _Kuvasz_ 4.10.0): turn it on to see the incidents of the disabled monitors too, with a _Disabled_ badge. This also includes the SSL incidents of the monitors with a disabled SSL check. If a monitor was disabled during an incident, the incident counts as open until its last update.
 - **Monitor ID**: the incidents of a single monitor, even if it's disabled.
 
 The filters, the sorting and the page are part of the URL, so you can bookmark or share what you see. The same filters are available via the [**API**](api.md) as well (`GET /api/v3/incidents`).

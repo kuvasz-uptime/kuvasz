@@ -2220,6 +2220,60 @@ class IncidentRepositoryTest(
                         .totalCount shouldBe 8
                 }
             }
+
+            `when`("a monitor was disabled during its incident") {
+                val now = getCurrentTimestamp()
+                val disabled = createHttpMonitor(httpMonitorRepository, enabled = false)
+                val sslCheckDisabled = createHttpMonitor(httpMonitorRepository, sslCheckEnabled = false)
+                val ofDisabled = createHttpUptimeEventRecord(
+                    dslContext,
+                    monitorId = disabled.id,
+                    status = UptimeStatus.DOWN,
+                    startedAt = now.minusDays(30),
+                    updatedAt = now.minusDays(20),
+                    endedAt = null,
+                )
+                val ofSslCheckDisabled = createSSLEventRecord(
+                    dslContext,
+                    monitorId = sslCheckDisabled.id,
+                    status = SslStatus.INVALID,
+                    startedAt = now.minusDays(30),
+                    updatedAt = now.minusDays(20),
+                    endedAt = null,
+                )
+                val ofEnabled = createTcpUptimeEventRecord(
+                    dslContext,
+                    monitorId = createTcpMonitor(tcpMonitorRepository).id,
+                    status = UptimeStatus.DOWN,
+                    startedAt = now.minusDays(30),
+                    updatedAt = now.minusDays(20),
+                    endedAt = null,
+                )
+                val expectedOfEnabled = IncidentType.TCP to ofEnabled.id
+                val expectedOfDisabled =
+                    listOf(IncidentType.HTTP to ofDisabled.id, IncidentType.SSL to ofSslCheckDisabled.id)
+                val filter = listFilter(includeDisabled = true)
+
+                fun identitiesOf(filter: IncidentListFilter) =
+                    allIncidents(filter).map { it.incidentType to it.eventId }
+
+                then("it should not be listed in the periods after its last update") {
+                    identitiesOf(filter) shouldBe listOf(expectedOfEnabled)
+                    identitiesOf(filter.copy(from = now.minusDays(19))) shouldBe listOf(expectedOfEnabled)
+                    identitiesOf(filter.copy(includeResolved = false)) shouldBe listOf(expectedOfEnabled)
+                    identitiesOf(filter.copy(monitorId = disabled.id, type = IncidentType.HTTP)).shouldBeEmpty()
+                    incidentRepository
+                        .getIncidentsPage(filter, ListDefaults.INCIDENT_SORTING, PageRequest(1, 10))
+                        .totalCount shouldBe 1
+                }
+
+                then("it should be listed in the periods until its last update") {
+                    identitiesOf(filter.copy(from = now.minusDays(21))) shouldContainExactlyInAnyOrder
+                        expectedOfDisabled + expectedOfEnabled
+                    identitiesOf(filter.copy(from = now.minusDays(25), to = now.minusDays(22)))
+                        .shouldContainExactlyInAnyOrder(expectedOfDisabled + expectedOfEnabled)
+                }
+            }
         }
 
         given("the findEventIdStartedAt() method") {

@@ -91,7 +91,7 @@ class IncidentRepository(private val dslContext: DSLContext) {
         pageRequest: PageRequest,
     ): PagedResult<IncidentDto> {
         val incidents = filteredIncidents(filter)
-        val condition = monitorNameCondition(incidents, filter.name)
+        val condition = incidentListCondition(incidents, filter)
 
         return dslContext
             .selectFrom(incidents)
@@ -122,7 +122,7 @@ class IncidentRepository(private val dslContext: DSLContext) {
             val txCtx = config.dsl()
             txCtx
                 .selectFrom(incidents)
-                .where(monitorNameCondition(incidents, filter.name))
+                .where(incidentListCondition(incidents, filter))
                 .orderBy(incidentListOrder(incidents, sorting))
                 .fetchSize(batchSize)
                 .fetchLazy()
@@ -135,7 +135,7 @@ class IncidentRepository(private val dslContext: DSLContext) {
 
     /**
      * The incidents of the [filter], optionally narrowed to a single type (selected on its own, without the UNION ALL
-     * of every type), but not yet to the name of their monitor.
+     * of every type), but not yet to the [incidentListCondition].
      */
     private fun filteredIncidents(filter: IncidentListFilter): Table<*> =
         incidentSelects(
@@ -146,6 +146,25 @@ class IncidentRepository(private val dslContext: DSLContext) {
             includeDisabled = filter.includeDisabled,
             types = filter.type?.let { setOf(it) },
         ).unionAll().asTable("incident")
+
+    private fun incidentListCondition(incidents: Table<*>, filter: IncidentListFilter): Condition =
+        monitorNameCondition(incidents, filter.name).and(openAfterCondition(incidents, filter.from))
+
+    /**
+     * An unresolved incident of a disabled monitor was only open until its last update, like in getEffectiveEndOfEvent,
+     * otherwise it would be listed in every later period.
+     */
+    private fun openAfterCondition(incidents: Table<*>, from: OffsetDateTime): Condition {
+        val isMonitorEnabled = incidents.field(IncidentDto::isMonitorEnabled.name, Boolean::class.javaObjectType)
+        val endedAt = incidents.field(IncidentDto::endedAt.name, OffsetDateTime::class.java)
+        val updatedAt = incidents.field(IncidentDto::updatedAt.name, OffsetDateTime::class.java)
+
+        return DSL.or(
+            checkNotNull(isMonitorEnabled).isTrue,
+            checkNotNull(endedAt).isNotNull,
+            checkNotNull(updatedAt).greaterThan(from),
+        )
+    }
 
     private fun monitorNameCondition(incidents: Table<*>, name: String?): Condition =
         containsIgnoreCaseCondition(
