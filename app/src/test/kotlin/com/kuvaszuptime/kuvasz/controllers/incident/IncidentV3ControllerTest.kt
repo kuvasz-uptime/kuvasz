@@ -13,6 +13,8 @@ import com.kuvaszuptime.kuvasz.jooq.tables.SslEvent.SSL_EVENT
 import com.kuvaszuptime.kuvasz.jooq.tables.TcpUptimeEvent.TCP_UPTIME_EVENT
 import com.kuvaszuptime.kuvasz.mocks.createDnsMonitor
 import com.kuvaszuptime.kuvasz.mocks.createDnsUptimeEventRecord
+import com.kuvaszuptime.kuvasz.mocks.createDockerMonitor
+import com.kuvaszuptime.kuvasz.mocks.createDockerUptimeEventRecord
 import com.kuvaszuptime.kuvasz.mocks.createHttpMonitor
 import com.kuvaszuptime.kuvasz.mocks.createHttpUptimeEventRecord
 import com.kuvaszuptime.kuvasz.mocks.createIcmpMonitor
@@ -22,12 +24,16 @@ import com.kuvaszuptime.kuvasz.mocks.createPushUptimeEventRecord
 import com.kuvaszuptime.kuvasz.mocks.createSSLEventRecord
 import com.kuvaszuptime.kuvasz.mocks.createTcpMonitor
 import com.kuvaszuptime.kuvasz.mocks.createTcpUptimeEventRecord
+import com.kuvaszuptime.kuvasz.mocks.csvHeader
+import com.kuvaszuptime.kuvasz.mocks.parseCsv
 import com.kuvaszuptime.kuvasz.models.IncidentType
 import com.kuvaszuptime.kuvasz.models.dto.incident.IncidentDto
 import com.kuvaszuptime.kuvasz.models.dto.incident.IncidentSortField
 import com.kuvaszuptime.kuvasz.models.dto.incident.effectiveMonitorName
 import com.kuvaszuptime.kuvasz.models.dto.pagination.SortOrder
+import com.kuvaszuptime.kuvasz.models.pagination.PageRequest
 import com.kuvaszuptime.kuvasz.repositories.DnsMonitorRepository
+import com.kuvaszuptime.kuvasz.repositories.DockerMonitorRepository
 import com.kuvaszuptime.kuvasz.repositories.HttpMonitorRepository
 import com.kuvaszuptime.kuvasz.repositories.IcmpMonitorRepository
 import com.kuvaszuptime.kuvasz.repositories.PushMonitorRepository
@@ -39,7 +45,15 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.collections.shouldHaveSize
+import io.kotest.matchers.longs.shouldBeInRange
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldMatch
+import io.kotest.matchers.string.shouldNotContain
+import io.kotest.matchers.string.shouldStartWith
+import io.micronaut.http.HttpHeaders
+import io.micronaut.http.HttpRequest
+import io.micronaut.http.HttpResponse
 import io.micronaut.http.HttpStatus
 import io.micronaut.http.client.HttpClient
 import io.micronaut.http.client.annotation.Client
@@ -50,6 +64,8 @@ import org.jooq.Record
 import org.jooq.TableField
 import java.time.Duration
 import java.time.OffsetDateTime
+import java.time.ZoneOffset
+import java.time.temporal.ChronoUnit
 
 // Far above what the sequences of the event tables reach during the tests, so the IDs can be set explicitly
 private const val EVENT_ID_BASE = 1_000_000L
@@ -63,10 +79,15 @@ class IncidentV3ControllerTest(
     private val icmpMonitorRepository: IcmpMonitorRepository,
     private val pushMonitorRepository: PushMonitorRepository,
     private val dnsMonitorRepository: DnsMonitorRepository,
+    private val dockerMonitorRepository: DockerMonitorRepository,
 ) : DatabaseBehaviorSpec() {
 
     // The identity of an incident: the ID of its event is only unique within its type
     private val identity: (IncidentDto) -> Pair<IncidentType, Long> = { it.incidentType to it.eventId }
+    private val csvIdentity: (Map<String, String>) -> Pair<IncidentType, Long> =
+        { IncidentType.valueOf(it.getValue("incident_type")) to it.getValue("event_id").toLong() }
+    private val csvTimestamp: (OffsetDateTime) -> String =
+        { it.toInstant().truncatedTo(ChronoUnit.SECONDS).toString() }
     private val tieBreak = compareBy<IncidentDto>({ it.incidentType.name }, { it.eventId })
 
     init {
@@ -340,7 +361,227 @@ class IncidentV3ControllerTest(
                 }
             }
         }
+
+        given("the v3 getCsvIncidentsExport() endpoint") {
+
+            `when`("there are incidents of every kind") {
+                val seeded = seedIncidents()
+
+                then("it should return them as a CSV file") {
+                    val response = exportResponse()
+
+                    response.status shouldBe HttpStatus.OK
+                    response.header(HttpHeaders.CONTENT_TYPE) shouldBe "text/csv; charset=utf-8"
+                    response.header(HttpHeaders.CACHE_CONTROL) shouldBe "no-store"
+                    response.header(HttpHeaders.CONTENT_DISPOSITION) shouldMatch
+                        "attachment; filename=\"kuvasz-incidents-export-\\d+\\.csv\""
+                    response.body() shouldStartWith "\uFEFF"
+                    csvHeader(response.body().shouldNotBeNull()) shouldBe listOf(
+                        "incident_type",
+                        "event_id",
+                        "status",
+                        "monitor_id",
+                        "monitor_name",
+                        "monitor_display_name",
+                        "monitor_enabled",
+                        "target",
+                        "started_at",
+                        "ended_at",
+                        "duration_seconds",
+                        "details",
+                    )
+                }
+
+                then("it should return the same incidents as the list, in the same order") {
+                    val exported = export()
+
+                    exported.map(csvIdentity) shouldContainExactlyInAnyOrder seeded
+                    exported.map(csvIdentity) shouldBe fetchIncidents().result.map(identity)
+                    exported.zip(fetchIncidents().result).forEach { (row, incident) ->
+                        row["status"] shouldBe incident.status.name
+                        row["monitor_id"] shouldBe "${incident.monitorId}"
+                        row["monitor_name"] shouldBe incident.monitorName
+                        row["monitor_display_name"] shouldBe incident.monitorDisplayName.orEmpty()
+                        row["monitor_enabled"] shouldBe "true"
+                        row["started_at"] shouldBe csvTimestamp(incident.startedAt)
+                        row["ended_at"] shouldBe incident.endedAt?.let(csvTimestamp).orEmpty()
+                    }
+                    IncidentSortField.entries.forEach { field ->
+                        withClue(field) {
+                            export("sortedBy=$field&sortOrder=DESC").map(csvIdentity) shouldBe
+                                fetchIncidents(sortedBy = field, sortOrder = SortOrder.DESC).result.map(identity)
+                        }
+                    }
+                }
+
+                then("the filters should narrow the incidents") {
+                    val bravoId = fetchIncidents(name = "bravo").result.first().monitorId
+
+                    export("name=BRA").map { it["monitor_name"] }.toSet() shouldBe setOf("Bravo")
+                    export("type=SSL").map(csvIdentity) shouldBe listOf(IncidentType.SSL to EVENT_ID_BASE + 1)
+                    // The way the links of the web UI have it
+                    export("type=ssl").map(csvIdentity) shouldBe listOf(IncidentType.SSL to EVENT_ID_BASE + 1)
+                    export("type=http&monitorId=$bravoId").map(csvIdentity) shouldBe
+                        listOf(IncidentType.HTTP to EVENT_ID_BASE + 3)
+                    export("includeResolved=false").map { it["incident_type"] } shouldBe listOf("HTTP", "PUSH")
+                    export("period=PT240H") shouldHaveSize seeded.size + 1
+                    export("includeDisabled=true")
+                        .filter { it["monitor_enabled"] == "false" }
+                        .map { it["monitor_name"] } shouldBe listOf("disabled")
+
+                    val now = getCurrentTimestamp()
+                    export("from=${now.minusDays(10).toInstant()}&to=${now.minusDays(7).toInstant()}")
+                        .map(csvIdentity) shouldBe listOf(IncidentType.TCP to EVENT_ID_BASE + 6)
+                    // The links of the web UI leave the seconds out, if they are zero
+                    val from = now.withOffsetSameInstant(ZoneOffset.UTC).minusDays(10).truncatedTo(ChronoUnit.HOURS)
+                    export("from=$from&to=${from.plusDays(3)}")
+                        .map(csvIdentity) shouldBe listOf(IncidentType.TCP to EVENT_ID_BASE + 6)
+                }
+            }
+
+            `when`("there are more incidents than a page of the list") {
+                val monitor = createHttpMonitor(httpMonitorRepository)
+                val now = getCurrentTimestamp()
+                val eventIds = (1L..PageRequest.DEFAULT_SIZE + 5L).map { hoursAgo ->
+                    createHttpUptimeEventRecord(
+                        dslContext,
+                        monitorId = monitor.id,
+                        status = UptimeStatus.DOWN,
+                        startedAt = now.minusHours(hoursAgo),
+                        endedAt = now.minusHours(hoursAgo).plusMinutes(1),
+                    ).id
+                }
+
+                then("every one of them should be returned") {
+                    export().map { it["event_id"] } shouldBe eventIds.map { "$it" }
+                }
+            }
+
+            `when`("there are incidents of the monitors of every type") {
+                val now = getCurrentTimestamp()
+                val http = createHttpMonitor(
+                    httpMonitorRepository,
+                    url = "https://{{ metaValues.host }}/health",
+                    metaValues = mapOf("host" to "example.com"),
+                )
+                val sensitive = createHttpMonitor(
+                    httpMonitorRepository,
+                    url = "https://example.com/s3cr3t",
+                    sensitiveUrl = true,
+                )
+                val push = createPushMonitor(pushMonitorRepository)
+                val icmp = createIcmpMonitor(icmpMonitorRepository, host = "icmp.example.com")
+                val tcp = createTcpMonitor(tcpMonitorRepository, host = "tcp.example.com", port = 5432)
+                val dns = createDnsMonitor(dnsMonitorRepository, host = "dns.example.com")
+                val docker = createDockerMonitor(dockerMonitorRepository, dockerHost = "local", container = "app")
+                val down = UptimeStatus.DOWN
+
+                listOf(http, sensitive).forEach { createHttpUptimeEventRecord(dslContext, it.id, down, now, null) }
+                createSSLEventRecord(dslContext, http.id, SslStatus.INVALID, now, null)
+                createPushUptimeEventRecord(dslContext, push.id, down, now, null)
+                createIcmpUptimeEventRecord(dslContext, icmp.id, down, now, null)
+                createTcpUptimeEventRecord(dslContext, tcp.id, down, now, null)
+                createDnsUptimeEventRecord(dslContext, dns.id, down, now, null)
+                createDockerUptimeEventRecord(dslContext, docker.id, down, now, null)
+
+                then("their target should be the one of their type, without the sensitive URLs") {
+                    val csv = exportResponse().body().shouldNotBeNull()
+
+                    csv shouldNotContain "s3cr3t"
+                    parseCsv(csv).map { it["incident_type"] to it["target"] } shouldContainExactlyInAnyOrder listOf(
+                        "HTTP" to "https://example.com/health",
+                        "HTTP" to "MASKED URL",
+                        "SSL" to "https://example.com/health",
+                        "PUSH" to "",
+                        "ICMP" to "icmp.example.com",
+                        "TCP" to "tcp.example.com:5432",
+                        "DNS" to "dns.example.com",
+                        "DOCKER" to "local/app",
+                    )
+                }
+            }
+
+            `when`("there are resolved and ongoing incidents, of an enabled and a paused monitor") {
+                val now = getCurrentTimestamp()
+                val enabled = createHttpMonitor(httpMonitorRepository)
+                val paused = createHttpMonitor(httpMonitorRepository, enabled = false)
+
+                fun incident(monitorId: Long, endedAt: OffsetDateTime?) = createHttpUptimeEventRecord(
+                    dslContext,
+                    monitorId = monitorId,
+                    status = UptimeStatus.DOWN,
+                    startedAt = now.minusHours(1),
+                    updatedAt = now.minusMinutes(30),
+                    endedAt = endedAt,
+                ).id
+
+                val resolved = incident(enabled.id, endedAt = now.minusMinutes(15))
+                val ongoing = incident(enabled.id, endedAt = null)
+                val ongoingOfPaused = incident(paused.id, endedAt = null)
+
+                then("their duration should be the one that the list shows") {
+                    val durations = export("includeDisabled=true")
+                        .associate { it["event_id"]?.toLong() to it["duration_seconds"]?.toLong() }
+
+                    durations[resolved] shouldBe Duration.ofMinutes(45).toSeconds()
+                    durations[ongoing].shouldNotBeNull() shouldBeInRange
+                        Duration.ofMinutes(60).toSeconds()..Duration.ofMinutes(65).toSeconds()
+                    durations[ongoingOfPaused] shouldBe Duration.ofMinutes(30).toSeconds()
+                }
+            }
+
+            `when`("the texts of an incident have special characters") {
+                val now = getCurrentTimestamp()
+                val displayName = "Café ✓, \"A\""
+                val monitor = createHttpMonitor(httpMonitorRepository, monitorName = "=1+1", displayName = displayName)
+                val error = "Reason: \"Bad, gateway\"\r\nsecond line"
+                createHttpUptimeEventRecord(dslContext, monitor.id, UptimeStatus.DOWN, now, null, error = error)
+
+                then("they should be kept, but none of them should be a formula") {
+                    val row = export().single()
+
+                    row["monitor_name"] shouldBe "'=1+1"
+                    row["monitor_display_name"] shouldBe displayName
+                    row["details"] shouldBe error
+                }
+            }
+
+            `when`("there are no incidents") {
+                then("it should return only the header") {
+                    export().shouldBeEmpty()
+                }
+            }
+
+            `when`("the parameters are invalid") {
+                val invalidQueries = listOf(
+                    "sortedBy=NOPE",
+                    "type=NOPE",
+                    "period=NOPE",
+                    "from=2026-01-01T00:00:00Z",
+                    "from=2026-01-03T00:00:00Z&to=2026-01-02T00:00:00Z",
+                    "period=P1D&from=2026-01-01T00:00:00Z&to=2026-01-02T00:00:00Z",
+                )
+
+                then("it should return 400") {
+                    invalidQueries.forEach { query ->
+                        withClue(query) {
+                            val exception = shouldThrow<HttpClientResponseException> { exportResponse(query) }
+                            exception.status shouldBe HttpStatus.BAD_REQUEST
+                        }
+                    }
+                }
+            }
+        }
     }
+
+    private suspend fun exportResponse(query: String = ""): HttpResponse<String> =
+        client.exchange(
+            HttpRequest.GET<Any>("/api/v3/incidents/export/csv?$query").accept("text/csv"),
+            String::class.java,
+        ).awaitFirst()
+
+    private suspend fun export(query: String = ""): List<Map<String, String>> =
+        parseCsv(exportResponse(query).body().shouldNotBeNull())
 
     /**
      * Seeds six incidents of the default period that tell every sort field apart, one that is resolved too long ago,

@@ -29,11 +29,14 @@ class SharedMonitorRepository(private val dslContext: DSLContext) {
     fun <R : MonitorRecord> findById(monitorId: NumericMonitorID, ctx: DSLContext = dslContext): R? =
         fetchMonitors(monitorId.type, setOf(monitorId.id), ctx).singleOrNull() as R?
 
-    fun findByIds(monitorIds: Collection<NumericMonitorID>): Map<NumericMonitorID, MonitorRecord> =
+    fun findByIds(
+        monitorIds: Collection<NumericMonitorID>,
+        ctx: DSLContext = dslContext,
+    ): Map<NumericMonitorID, MonitorRecord> =
         monitorIds
             .groupBy({ it.type }, { it.id })
             .flatMap { [type, ids] ->
-                fetchMonitors(type, ids.toSet(), dslContext).map { NumericMonitorID(type, it.id) to it }
+                fetchMonitors(type, ids.toSet(), ctx).map { NumericMonitorID(type, it.id) to it }
             }
             .toMap()
 

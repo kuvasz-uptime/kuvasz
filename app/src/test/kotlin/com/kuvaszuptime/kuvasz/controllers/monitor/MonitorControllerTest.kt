@@ -297,6 +297,7 @@ class MonitorControllerTest(
                         this shouldContain Regex("filename=\"kuvasz-monitors-export-\\d+\\.yml\"")
                     }
                     response.headers[HttpHeaders.CONTENT_TYPE] shouldBe MediaType.APPLICATION_YAML
+                    response.headers[HttpHeaders.CACHE_CONTROL] shouldBe "no-store"
 
                     val exportedHttpMonitorsRaw = yamlMapper.readTree(responseBody)["http-monitors"].shouldNotBeNull()
                     val parsedHttpMonitors =

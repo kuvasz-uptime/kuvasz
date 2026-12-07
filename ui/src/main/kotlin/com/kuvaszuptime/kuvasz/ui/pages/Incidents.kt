@@ -28,14 +28,16 @@ import kotlin.time.Duration.Companion.seconds
 
 private const val INCIDENT_LIST_ID = "incident-list"
 private const val INCIDENT_LIST_PATH = "/incidents"
+private const val INCIDENT_EXPORT_BUTTON_ID = "incident-csv-export"
+private const val INCIDENT_EXPORT_PATH = "/api/v3/incidents/export/csv"
 private const val REFRESH_INCIDENT_LIST_EVENT = "refresh-incident-list"
 private const val TYPE_PARAM = "type"
 private const val MONITOR_ID_PARAM = "monitorId"
 private val INCIDENT_LIST_REFRESH_INTERVAL = 30.seconds
 
 /**
- * The filters of the incident list, named after the query parameters of the v3 API, except for [type], which is a
- * path parameter there. Its values are lowercase, the way they appear in the URLs of the incidents.
+ * The filters of the incident list, named after the query parameters of the v3 API, where only the export takes [type]
+ * as one, the list has it in its path. Its values are lowercase, the way they appear in the URLs of the incidents.
  */
 class IncidentListFilters internal constructor(params: QueryParams) : ListFilters {
 
@@ -132,7 +134,7 @@ fun renderIncidentsPage(globals: AppGlobals, query: IncidentListQuery): String =
     withLayout(
         globals,
         title = Messages.incidents(),
-        pageTitle = { incidentsPageHeader() }
+        pageTitle = { incidentsPageHeader(query) }
     ) {
         div {
             classes(ROW, ROW_CARDS)
@@ -156,6 +158,7 @@ fun renderIncidentList(incidents: PagedResult<IncidentDto>, query: IncidentListQ
             // The page shown, which is the last one if the requested page is past the end, see listQuery in kuvasz.js
             attributes["data-list-page"] = "${incidents.page}"
             activeFilterCount(INCIDENT_LIST_ID, query.activeFilterCount, outOfBand = true)
+            incidentExportButton(query, outOfBand = true)
             when {
                 incidents.result.isNotEmpty() -> {
                     incidentTable(incidents.result, query)
@@ -176,6 +179,9 @@ fun renderIncidentList(incidents: PagedResult<IncidentDto>, query: IncidentListQ
             }
         }
     }
+
+private fun FlowContent.incidentExportButton(query: IncidentListQuery, outOfBand: Boolean) =
+    csvExportButton(INCIDENT_EXPORT_BUTTON_ID, query.exportUrl(INCIDENT_EXPORT_PATH), outOfBand)
 
 private fun FlowContent.incidentTable(incidents: List<IncidentDto>, query: IncidentListQuery) {
     div {
@@ -332,7 +338,7 @@ internal fun IncidentDto.getMonitorUrl(): String = if (incidentType == IncidentT
     MonitorTypeUiConfig.of(incidentType.monitorType).detailsPath(monitorId)
 }
 
-private fun HtmlBlockTag.incidentsPageHeader() {
+private fun HtmlBlockTag.incidentsPageHeader(query: IncidentListQuery) {
     div {
         classes(CONTAINER_XL)
         div {
@@ -356,6 +362,11 @@ private fun HtmlBlockTag.incidentsPageHeader() {
                         classes(COL_AUTO, MS_AUTO)
                         div {
                             classes(BTN_LIST)
+                            // The tooltip is not on the button itself, which is replaced with every refresh of the list
+                            span {
+                                tooltip(Messages.exportIncidentsCsvTooltip())
+                                incidentExportButton(query, outOfBand = false)
+                            }
                             compactIconButton(Icon.REFRESH, onClick = "refreshIncidentList()") {
                                 testId("incident-list-refresh-button")
                             }

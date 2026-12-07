@@ -120,7 +120,7 @@ integrations:
 
 ## Running Kuvasz as a non-root user
 
-The official _Docker_ image runs as `root` by default, but _Kuvasz_ doesn't need any privileges: it listens on port `8080` (no need to bind a privileged port), it logs to the standard output, and the only place it writes to is `/tmp` (the temporary files of the [YAML exports](#backup-restore-with-yaml)). So you can run it with **any user and group ID**, and the IDs don't even have to exist inside the image.
+The official _Docker_ image runs as `root` by default, but _Kuvasz_ doesn't need any privileges: it listens on port `8080` (no need to bind a privileged port), it logs to the standard output, and the only place it writes to is `/tmp` (the temporary files of the [YAML](#backup-restore-with-yaml) and [CSV](../features/incidents.md#exporting-incidents) exports). So you can run it with **any user and group ID**, and the IDs don't even have to exist inside the image.
 
 If you'd like to harden your container even further, you can drop every _Linux_ capability and make the root filesystem read-only as well:
 
@@ -143,7 +143,7 @@ services:
 
 1.  Any `UID:GID` pair works, pick the one that suits your host the best.
 2.  _Kuvasz_ doesn't need any capabilities, not even for the [ICMP monitors](icmp-monitors.md) (see the details below).
-3.  Optional. If you make the root filesystem read-only, `/tmp` has to stay writable (e.g. with a `tmpfs` mount like above), otherwise the YAML exports (_Settings > Backup & Restore_) fail with an `Internal Server Error`, and `Read-only file system` in the logs.
+3.  Optional. If you make the root filesystem read-only, `/tmp` has to stay writable (e.g. with a `tmpfs` mount like above), otherwise the YAML exports (_Settings > Backup & Restore_) and the CSV export of the incidents fail with an `Internal Server Error`, and `Read-only file system` in the logs.
 4.  The configuration file has to be **readable by the user** you've chosen (e.g. `chmod 644 kuvasz.yml`), otherwise _Kuvasz_ won't start.
 
 !!! tip "Kubernetes (Helm)"

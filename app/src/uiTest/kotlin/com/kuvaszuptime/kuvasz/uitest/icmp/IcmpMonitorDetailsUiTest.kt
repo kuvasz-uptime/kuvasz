@@ -27,7 +27,6 @@ import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.micronaut.test.extensions.kotest5.annotation.MicronautTest
 import java.util.concurrent.atomic.AtomicReference
-import java.util.regex.Pattern
 
 @MicronautTest(environments = [PlaywrightSupport.UI_TEST_ENV])
 class IcmpMonitorDetailsUiTest(private val icmpMonitorRepository: IcmpMonitorRepository) : UiTestSpec() {

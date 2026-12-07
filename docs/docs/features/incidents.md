@@ -4,6 +4,66 @@
 
 An **incident** is every period while a monitor was **down** (or, for HTTP monitors, while its **SSL certificate was invalid**). _Kuvasz_ opens an incident when the monitor goes down, and resolves it as soon as the monitor is healthy again. You can list the incidents of every monitor on the _Incidents_ page of the Web UI, on the details page of a monitor, or via the [**API**](api.md).
 
+## Incident list
+
+The _Incidents_ page of the Web UI shows the incidents of the **last 7 days**, the latest started one first. You can narrow them down with the **filters** above the list:
+
+- **Monitor**: a part of the name, or of the display name of the monitor.
+- **Type**: e.g. only the HTTP, or only the SSL incidents.
+- **Period**: the incidents of a period until now, e.g. the last 30 days, or of a **custom range** between two dates (since _Kuvasz_ 4.10.0). An incident is listed if it was open **at any time** of the period or the range, even if it started earlier, or ended later.
+- **Include resolved incidents**: turn it off to see only the ongoing ones.
+- **Include disabled monitors** (since _Kuvasz_ 4.10.0): turn it on to see the incidents of the disabled monitors too, with a _Disabled_ badge. This also includes the SSL incidents of the monitors with a disabled SSL check.
+- **Monitor ID**: the incidents of a single monitor, even if it's disabled.
+
+The filters, the sorting and the page are part of the URL, so you can bookmark or share what you see. The same filters are available via the [**API**](api.md) as well (`GET /api/v3/incidents`).
+
+### Exporting incidents
+
+<!-- md:version 4.10.0 -->
+
+You can download the incidents as a **CSV file** with the _Export_ button of the _Incidents_ page. The file contains **every incident that matches the filters**, not only the ones on the current page, in the same order as the list.
+
+The export is also available via the [**API**](api.md), with the same parameters as the list (except the ones of the paging), and an optional `type`:
+
+```shell
+curl -H "X-API-KEY: YourApiKey" -o incidents.csv \
+  "https://your.kuvasz.host/api/v3/incidents/export/csv?type=HTTP&from=2026-12-01T00:00:00Z&to=2026-12-08T00:00:00Z"
+```
+
+The file has the following columns:
+
+| Column                 | Description                                                                                                                  |
+|------------------------|------------------------------------------------------------------------------------------------------------------------------|
+| `incident_type`        | `HTTP`, `SSL`, `PUSH`, `ICMP`, `TCP`, `DNS` or `DOCKER`                                                                      |
+| `event_id`             | The ID of the incident, unique within its type                                                                               |
+| `status`               | `ONGOING` or `RESOLVED`                                                                                                      |
+| `monitor_id`           | The ID of the monitor, unique within its type                                                                                |
+| `monitor_name`         | The name of the monitor                                                                                                      |
+| `monitor_display_name` | The display name of the monitor, empty if it doesn't have one                                                                |
+| `monitor_enabled`      | `true`, or `false` if the monitor (or the SSL check, for an SSL incident) is disabled                                        |
+| `target`               | What the monitor checks, see below                                                                                           |
+| `started_at`           | When the incident started, in UTC, e.g. `2026-12-07T10:15:30Z`                                                               |
+| `ended_at`             | When the incident was resolved, in UTC, empty if it's still ongoing                                                          |
+| `duration_seconds`     | How long the incident lasted. An ongoing one lasts until the export, or until its last update, if the monitor is disabled    |
+| `details`              | The error of the incident                                                                                                    |
+
+The `target` depends on the type of the monitor. It's the current one, even if it was different at the time of the incident:
+
+- **HTTP** and **SSL**: the URL. If it's marked as [**sensitive**](../management/http-monitors.md#sensitive-url), only `MASKED URL` is written there.
+- **ICMP** and **DNS**: the host.
+- **TCP**: the host and the port, e.g. `db.example.com:5432`.
+- **Docker**: the Docker host and the container, e.g. `local/my-app`.
+- **Push**: always empty.
+
+!!! info "Texts that look like a formula"
+
+    Spreadsheet applications run a text as a formula if it starts with e.g. `=` or `+`, which could be abused, as the error of an incident can contain the response of a server. To prevent this, _Kuvasz_ puts an apostrophe (`'`) before every `=`, `+`, `-` or `@` that is at the beginning of a text, or comes right after a semicolon, a tab or a line break.
+
+!!! tip "Opening the file"
+
+    - **In Excel**: if every row ends up in a single column, your Excel expects semicolons instead of commas (this depends on your regional settings). In this case, import the file with _Data_ → _From Text/CSV_, and choose the comma as the delimiter.
+    - **In a script**: the file is UTF-8, and it starts with a byte order mark (BOM), which Excel needs to show the accented letters correctly. If your script doesn't skip it, it becomes part of the name of the first column. In Python, for example, open the file with `encoding="utf-8-sig"`.
+
 ## Incident details
 
 Every incident has its own **details page**, which tells the story of the incident on a timeline:

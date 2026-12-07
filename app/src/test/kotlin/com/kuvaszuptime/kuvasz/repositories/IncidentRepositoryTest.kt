@@ -17,6 +17,7 @@ import com.kuvaszuptime.kuvasz.mocks.createSSLEventRecord
 import com.kuvaszuptime.kuvasz.mocks.createTcpMonitor
 import com.kuvaszuptime.kuvasz.mocks.createTcpUptimeEventRecord
 import com.kuvaszuptime.kuvasz.models.IncidentType
+import com.kuvaszuptime.kuvasz.models.dto.incident.IncidentDto
 import com.kuvaszuptime.kuvasz.models.dto.incident.IncidentStatus
 import com.kuvaszuptime.kuvasz.models.handlers.IntegrationID
 import com.kuvaszuptime.kuvasz.models.handlers.IntegrationType
@@ -36,6 +37,7 @@ import io.micronaut.test.extensions.kotest5.annotation.MicronautTest
 import java.time.Duration
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
+import org.jooq.impl.DSL
 
 @MicronautTest(startApplication = false)
 class IncidentRepositoryTest(
@@ -2063,7 +2065,7 @@ class IncidentRepositoryTest(
                 }
             }
         }
-        given("the getIncidentsPage() and getAllIncidents() methods") {
+        given("the getIncidentsPage() and fetchIncidentsInBatches() methods") {
 
             fun listFilter(includeDisabled: Boolean = false, type: IncidentType? = null, name: String? = null) =
                 IncidentListFilter(
@@ -2075,6 +2077,13 @@ class IncidentRepositoryTest(
                     type = type,
                     name = name,
                 )
+
+            fun allIncidents(filter: IncidentListFilter): List<IncidentDto> = buildList {
+                incidentRepository
+                    .fetchIncidentsInBatches(filter, ListDefaults.INCIDENT_SORTING, batchSize = 4) { batch, _ ->
+                        addAll(batch)
+                    }
+            }
 
             `when`("there are more incidents than a page can hold") {
                 val now = getCurrentTimestamp()
@@ -2099,7 +2108,7 @@ class IncidentRepositoryTest(
                 val sorting = ListDefaults.INCIDENT_SORTING
 
                 then("every incident should be returned, in the order of the pages") {
-                    val all = incidentRepository.getAllIncidents(listFilter(), sorting)
+                    val all = allIncidents(listFilter())
                     val walked = (1..3).flatMap { page ->
                         incidentRepository.getIncidentsPage(listFilter(), sorting, PageRequest(page, 2)).result
                     }
@@ -2109,14 +2118,28 @@ class IncidentRepositoryTest(
                     all.map { it.startedAt } shouldBe all.map { it.startedAt }.sortedDescending()
                 }
 
+                then("only a single batch of them should be fetched at a time") {
+                    // The query of the cursors has one too, but without a name
+                    val namedCursor = DSL.field("name", String::class.java).ne("")
+                    val sizesAndOpenCursors = buildList {
+                        incidentRepository.fetchIncidentsInBatches(listFilter(), sorting, batchSize = 4) { batch, ctx ->
+                            add(batch.size to ctx.fetchCount(DSL.table("pg_cursors"), namedCursor))
+                        }
+                    }
+
+                    sizesAndOpenCursors.map { it.first } shouldBe listOf(4, 2)
+                    // The rest of them are still in the database at the first batch
+                    sizesAndOpenCursors.first().second shouldBe 1
+                }
+
                 then("the filters should be applied") {
-                    incidentRepository.getAllIncidents(listFilter(name = "ALP"), sorting)
+                    allIncidents(listFilter(name = "ALP"))
                         .map { it.monitorName }
                         .toSet() shouldBe setOf("alpha")
-                    incidentRepository.getAllIncidents(listFilter(type = IncidentType.TCP), sorting)
+                    allIncidents(listFilter(type = IncidentType.TCP))
                         .map { it.incidentType }
                         .toSet() shouldBe setOf(IncidentType.TCP)
-                    incidentRepository.getAllIncidents(listFilter().copy(includeResolved = false), sorting)
+                    allIncidents(listFilter().copy(includeResolved = false))
                         .shouldBeEmpty()
                 }
             }
@@ -2179,13 +2202,13 @@ class IncidentRepositoryTest(
                 val sorting = ListDefaults.INCIDENT_SORTING
 
                 then("they should be left out by default") {
-                    incidentRepository.getAllIncidents(listFilter(), sorting).shouldBeEmpty()
+                    allIncidents(listFilter()).shouldBeEmpty()
                     incidentRepository.getIncidentsPage(listFilter(), sorting, PageRequest(1, 10)).totalCount shouldBe 0
                     incidentRepository.getIncidents(includeResolved = true).shouldBeEmpty()
                 }
 
                 then("they should be returned if they are asked for, with their monitors marked as disabled") {
-                    val incidents = incidentRepository.getAllIncidents(listFilter(includeDisabled = true), sorting)
+                    val incidents = allIncidents(listFilter(includeDisabled = true))
 
                     incidents.map { it.incidentType } shouldContainExactlyInAnyOrder
                         IncidentType.entries + IncidentType.SSL

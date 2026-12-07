@@ -1,20 +1,21 @@
 package com.kuvaszuptime.kuvasz.controllers.monitor
 
 import com.kuvaszuptime.kuvasz.models.dto.importing.MonitorImportResultDto
+import io.micronaut.http.HttpResponse
 import io.micronaut.http.MediaType
 import io.micronaut.http.annotation.Get
 import io.micronaut.http.annotation.Part
 import io.micronaut.http.annotation.Post
 import io.micronaut.http.annotation.QueryValue
 import io.micronaut.http.multipart.CompletedFileUpload
-import io.micronaut.http.server.types.files.SystemFile
 import io.swagger.v3.oas.annotations.Operation
+import java.io.InputStream
 
 interface MonitorOperations {
 
     @Operation(summary = "Download the export of all monitors in YAML format")
     @Get("/export/yaml")
-    fun getYamlMonitorsExport(): SystemFile
+    fun getYamlMonitorsExport(): HttpResponse<InputStream>
 
     @Operation(
         summary = "Import monitors from a YAML backup file",

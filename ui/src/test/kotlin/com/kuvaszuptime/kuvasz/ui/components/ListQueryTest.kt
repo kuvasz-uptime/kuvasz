@@ -259,6 +259,16 @@ class ListQueryTest : BehaviorSpec({
             }
         }
 
+        `when`("the list is exported") {
+            val query = queryOf("name" to "a & b", "sortedBy" to "STARTED_AT", "page" to "2", "size" to "10")
+
+            then("the filters and the sorting are kept, but every page of it is exported") {
+                query.exportUrl("/api/things/export/csv") shouldBe
+                    "/api/things/export/csv?name=a+%26+b&sortedBy=STARTED_AT"
+                queryOf().exportUrl("/api/things/export/csv") shouldBe "/api/things/export/csv"
+            }
+        }
+
         `when`("an ascending field is not the default") {
 
             then("the order is left out, as a field is sorted ascending without it") {

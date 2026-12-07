@@ -154,6 +154,39 @@ class IncidentListQueryTest : BehaviorSpec({
         }
     }
 
+    given("the URL of the export of the incident list") {
+        val from = "from" to "2026-11-30T10:00:00Z"
+        val to = "to" to "2026-11-30T12:00:00Z"
+        val rangeParams = "from=2026-11-30T10%3A00Z&to=2026-11-30T12%3A00Z"
+
+        fun exportUrlOf(vararg params: Pair<String, String>) =
+            incidentListQuery(paramsOf(*params)).exportUrl("/export")
+
+        then("it has either the period or the range, whichever the list is filtered by") {
+            exportUrlOf("period" to "P30D") shouldBe "/export?period=PT720H"
+            exportUrlOf(from, to) shouldBe "/export?$rangeParams"
+            exportUrlOf("period" to "P30D", from, to) shouldBe "/export?$rangeParams"
+        }
+
+        then("an invalid range is left out of it") {
+            exportUrlOf(from) shouldBe "/export"
+            exportUrlOf("period" to "P30D", to) shouldBe "/export?period=PT720H"
+            exportUrlOf("from" to to.second, "to" to from.second) shouldBe "/export"
+        }
+
+        then("every other filter is kept") {
+            exportUrlOf(
+                "name" to "api",
+                "type" to "ssl",
+                from,
+                to,
+                "includeResolved" to "false",
+                "includeDisabled" to "true",
+                "monitorId" to "5",
+            ) shouldBe "/export?name=api&type=ssl&$rangeParams&includeResolved=false&includeDisabled=true&monitorId=5"
+        }
+    }
+
     given("the state of the incident list on the details page of a monitor") {
         val query = monitorIncidentListQuery(
             paramsOf("page" to "2", "size" to "10", "type" to "push", "name" to "foo", "sortedBy" to "MONITOR_NAME"),

@@ -5,6 +5,7 @@ import com.kuvaszuptime.kuvasz.models.dto.statuspage.StatusPageCreateDto
 import com.kuvaszuptime.kuvasz.models.dto.statuspage.StatusPageDetailsDto
 import com.kuvaszuptime.kuvasz.models.dto.statuspage.StatusPageDto
 import com.kuvaszuptime.kuvasz.models.dto.statuspage.StatusPageUpdateDto
+import io.micronaut.http.HttpResponse
 import io.micronaut.http.MediaType
 import io.micronaut.http.annotation.Body
 import io.micronaut.http.annotation.Delete
@@ -14,13 +15,13 @@ import io.micronaut.http.annotation.Patch
 import io.micronaut.http.annotation.Post
 import io.micronaut.http.annotation.QueryValue
 import io.micronaut.http.multipart.CompletedFileUpload
-import io.micronaut.http.server.types.files.SystemFile
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.media.Content
 import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.parameters.RequestBody
 import tools.jackson.databind.node.ObjectNode
+import java.io.InputStream
 
 interface StatusPageOperations {
 
@@ -69,7 +70,7 @@ interface StatusPageOperations {
 
     @Operation(summary = "Download the export of all status pages in YAML format")
     @Get("/export/yaml")
-    fun getYamlStatusPagesExport(): SystemFile
+    fun getYamlStatusPagesExport(): HttpResponse<InputStream>
 
     @Operation(
         summary = "Import status pages from a YAML backup file",

@@ -216,6 +216,8 @@ class PeriodOrRange internal constructor(
     val filters: List<ListFilter> = listOf(period, from, to)
 
     val isActive: Boolean = range != null || period.isActive
+
+    internal val appliedFilters: List<ListFilter> = if (range == null) listOf(period) else listOf(from, to)
 }
 
 internal fun periodOrRange(params: QueryParams, period: DefaultedChoiceFilter<Duration>) = PeriodOrRange(
@@ -276,6 +278,15 @@ class ListQuery<F : Enum<F>, out L : ListFilters> private constructor(
     /** The URL of the list's own requests, at [fragmentPath], with the same state. */
     internal fun fragmentUrl(fragmentPath: String): String = urlOf(fragmentPath, navigationParams)
 
+    internal fun exportUrl(exportPath: String): String {
+        val ignored = filters.periodOrRange?.run { filters - appliedFilters.toSet() }.orEmpty()
+        return urlOf(
+            exportPath,
+            navigationParamsOf(sorting, PageRequest(PageRequest.DEFAULT_PAGE, PageRequest.DEFAULT_SIZE)),
+            filters.all - ignored.toSet(),
+        )
+    }
+
     /** The initial state of the listQuery Alpine.js component of the list, see kuvasz.js */
     internal fun alpineState(): String = mapOf(
         "filters" to filters.all.associate { it.param to it.stateValue },
@@ -293,8 +304,12 @@ class ListQuery<F : Enum<F>, out L : ListFilters> private constructor(
         if (pageRequest.size != PageRequest.DEFAULT_SIZE) put(SIZE_PARAM, pageRequest.size.toString())
     }
 
-    private fun urlOf(path: String, navigationParams: Map<String, String>): String {
-        val params = filters.all.flatMap { filter -> filter.queryValues.map { filter.param to it } } +
+    private fun urlOf(
+        path: String,
+        navigationParams: Map<String, String>,
+        filters: List<ListFilter> = this.filters.all,
+    ): String {
+        val params = filters.flatMap { filter -> filter.queryValues.map { filter.param to it } } +
             navigationParams.toList()
         return if (params.isEmpty()) {
             path

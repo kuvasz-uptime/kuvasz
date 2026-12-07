@@ -104,15 +104,33 @@ class IncidentRepository(private val dslContext: DSLContext) {
             )
     }
 
-    /** Fetches every incident that matches the [filter], in the same order as [getIncidentsPage] pages them. */
-    fun getAllIncidents(filter: IncidentListFilter, sorting: Sorting<IncidentSortField>): List<IncidentDto> {
+    /**
+     * Fetches every incident that matches the [filter], in the same order as [getIncidentsPage] pages them, and passes
+     * them to [onBatch] in batches, so there is only a single batch of them in the memory at a time. The queries of
+     * [onBatch] should use the context it gets, which spares a second connection.
+     */
+    fun fetchIncidentsInBatches(
+        filter: IncidentListFilter,
+        sorting: Sorting<IncidentSortField>,
+        batchSize: Int,
+        onBatch: (List<IncidentDto>, DSLContext) -> Unit,
+    ) {
         val incidents = filteredIncidents(filter)
 
-        return dslContext
-            .selectFrom(incidents)
-            .where(monitorNameCondition(incidents, filter.name))
-            .orderBy(incidentListOrder(incidents, sorting))
-            .fetchInto(IncidentDto::class.java)
+        // PostgreSQL ignores the fetch size without a transaction, and returns all the rows at once
+        dslContext.transaction { config ->
+            val txCtx = config.dsl()
+            txCtx
+                .selectFrom(incidents)
+                .where(monitorNameCondition(incidents, filter.name))
+                .orderBy(incidentListOrder(incidents, sorting))
+                .fetchSize(batchSize)
+                .fetchLazy()
+                .use { cursor ->
+                    generateSequence { cursor.fetchNext(batchSize).into(IncidentDto::class.java).ifEmpty { null } }
+                        .forEach { batch -> onBatch(batch, txCtx) }
+                }
+        }
     }
 
     /**

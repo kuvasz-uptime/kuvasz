@@ -43,6 +43,7 @@ object PaginationDocs {
         "If true, the incidents of the disabled monitors are returned too, default false. The SSL incidents of a " +
             "monitor with a disabled SSL check count as the ones of a disabled monitor. A monitor given by its ID " +
             "(monitorId) is never left out for being disabled."
+    const val INCIDENT_TYPE_FILTER = "Returns only the incidents of this type"
     const val INCIDENT_NAME_FILTER =
         "Returns only the incidents whose monitor's name or display name contains this text, without regard to the " +
             "case of the letters"

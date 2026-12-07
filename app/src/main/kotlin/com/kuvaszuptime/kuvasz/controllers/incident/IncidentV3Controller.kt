@@ -15,9 +15,13 @@ import com.kuvaszuptime.kuvasz.models.pagination.Sorting
 import com.kuvaszuptime.kuvasz.repositories.IncidentListFilter
 import com.kuvaszuptime.kuvasz.repositories.IncidentRepository
 import com.kuvaszuptime.kuvasz.repositories.periodStart
+import com.kuvaszuptime.kuvasz.services.export.CsvExportService
+import com.kuvaszuptime.kuvasz.services.export.ExportHandler
 import com.kuvaszuptime.kuvasz.services.monitor.historyPeriodOf
+import io.micronaut.http.HttpResponse
 import io.micronaut.http.MediaType
 import io.micronaut.http.annotation.Controller
+import io.micronaut.http.annotation.Produces
 import io.micronaut.scheduling.TaskExecutors
 import io.micronaut.scheduling.annotation.ExecuteOn
 import io.micronaut.validation.Validated
@@ -28,6 +32,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses
 import io.swagger.v3.oas.annotations.security.SecurityRequirement
 import io.swagger.v3.oas.annotations.security.SecurityRequirements
 import io.swagger.v3.oas.annotations.tags.Tag
+import java.io.InputStream
 import java.time.Duration
 import java.time.OffsetDateTime
 
@@ -40,6 +45,8 @@ import java.time.OffsetDateTime
 )
 class IncidentV3Controller(
     private val incidentRepository: IncidentRepository,
+    private val csvExportService: CsvExportService,
+    private val exportHandler: ExportHandler,
 ) : IncidentV3Operations {
 
     @ApiResponses(
@@ -105,6 +112,42 @@ class IncidentV3Controller(
             pageRequest = PageRequest(page, size),
         )
 
+    @ApiResponses(
+        ApiResponse(
+            responseCode = "200",
+            description = "Successful query",
+            content = [Content(mediaType = MediaType.TEXT_CSV, schema = Schema(type = "string"))],
+        ),
+        ApiResponse(
+            responseCode = "400",
+            description = "Bad request",
+            content = [
+                Content(mediaType = MediaType.APPLICATION_JSON, schema = Schema(implementation = ServiceError::class))
+            ]
+        ),
+    )
+    @Produces(ExportHandler.TEXT_CSV_UTF8)
+    @ExecuteOn(TaskExecutors.BLOCKING)
+    override fun getCsvIncidentsExport(
+        monitorId: Long?,
+        period: Duration?,
+        from: OffsetDateTime?,
+        to: OffsetDateTime?,
+        includeResolved: Boolean?,
+        includeDisabled: Boolean?,
+        type: IncidentType?,
+        name: String?,
+        sortedBy: IncidentSortField?,
+        sortOrder: SortOrder?,
+    ): HttpResponse<InputStream> {
+        val filter = filterOf(monitorId, period, from, to, includeResolved, includeDisabled, type, name)
+        val sorting = Sorting.of(sortedBy, sortOrder, default = ListDefaults.INCIDENT_SORTING)
+
+        return exportHandler.createCsvDownloadFrom(EXPORT_FILE_NAME_PREFIX) { output ->
+            csvExportService.writeIncidents(filter, sorting, output)
+        }
+    }
+
     /**
      * Without [from] and [to], the incidents of the [period] (or of the default one) until now. With either of them,
      * a valid range has to be given, without a [period].
@@ -129,5 +172,9 @@ class IncidentV3Controller(
             type = type,
             name = name,
         )
+    }
+
+    companion object {
+        private const val EXPORT_FILE_NAME_PREFIX = "kuvasz-incidents-export-"
     }
 }
