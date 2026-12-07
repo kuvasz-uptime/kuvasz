@@ -49,7 +49,7 @@ class IncidentListFilters internal constructor(params: QueryParams) : ListFilter
         options = IncidentType.entries.map { FilterOption(it, queryValue = it.queryValue, label = it.label) },
     )
 
-    val period: DefaultedChoiceFilter<Duration> = periodFilter(params)
+    override val periodOrRange: PeriodOrRange = periodOrRange(params, periodFilter(params))
 
     val includeResolved: DefaultedChoiceFilter<Boolean> = yesNoOptions().let { options ->
         defaultedChoiceFilter(
@@ -57,13 +57,24 @@ class IncidentListFilters internal constructor(params: QueryParams) : ListFilter
             "includeResolved",
             Messages.includeResolvedIncidents(),
             options,
-            default = options.first { it.value },
+            default = options.first { it.value == ListDefaults.INCIDENT_INCLUDE_RESOLVED },
+        )
+    }
+
+    val includeDisabled: DefaultedChoiceFilter<Boolean> = yesNoOptions().let { options ->
+        defaultedChoiceFilter(
+            params,
+            "includeDisabled",
+            Messages.includeDisabledMonitors(),
+            options,
+            default = options.first { it.value == ListDefaults.INCIDENT_INCLUDE_DISABLED },
         )
     }
 
     val monitorId: NumberFilter = numberFilter(params, MONITOR_ID_PARAM, Messages.monitorIdLabel())
 
-    override val all: List<ListFilter> = listOf(name, type, period, includeResolved, monitorId)
+    override val all: List<ListFilter> =
+        listOf(name, type) + periodOrRange.filters + listOf(includeResolved, includeDisabled, monitorId)
 }
 
 private val IncidentType.queryValue: String get() = name.lowercase()
@@ -216,6 +227,10 @@ private fun TBODY.incidentRow(incident: IncidentDto) {
             a(href = incident.getMonitorUrl()) {
                 classes(TEXT_RESET)
                 +incident.effectiveMonitorName.abbreviate(MONITOR_NAME_MAX_LENGTH)
+            }
+            // Only listed when the disabled monitors are asked for, or a monitor is given by its ID
+            if (!incident.isMonitorEnabled) {
+                inlineBadge(Messages.disabled(), extraClasses = setOf(MS_2))
             }
         }
         // Type

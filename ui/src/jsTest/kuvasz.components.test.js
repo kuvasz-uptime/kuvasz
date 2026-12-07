@@ -55,10 +55,11 @@ const {
     metricsChartTooltip,
     inclusiveRangeEnd,
     MIN_AUTO_REFRESH_SECONDS,
-    metricsRangeErrors,
+    rangeErrorsOf,
     zoomedMetricsRange,
-    metricsRangeDayLimits,
-    metricsRangePicker,
+    rangeDayLimits,
+    rangePicker,
+    periodRangeFilter,
     formatChartTimestamp,
     formatSeconds,
     toDateTimeLocalValue,
@@ -1523,8 +1524,8 @@ test('a metrics block starts with the default period, without a custom range', (
     assert.deepEqual(block.rangeDraft, {from: null, to: null});
 });
 
-test('metricsRangeErrors requires both ends of a range valid, and its start before its end', () => {
-    const errorsOf = metricsRangeErrors;
+test('rangeErrorsOf requires both ends of a range valid, and its start before its end', () => {
+    const errorsOf = rangeErrorsOf;
     const start = '2024-01-01T00:00:00.000Z';
     const end = '2024-01-01T01:00:00.000Z';
     assert.deepEqual(errorsOf(start, end), {from: false, to: false, range: false});
@@ -1800,13 +1801,13 @@ test('the auto-refresh never shows the loading state', async (t) => {
     assert.equal(block.isPeriodLoading, false);
 });
 
-test('metricsRangeDayLimits keeps the days of the two pickers of a period apart, in the local time zone', () => {
+test('rangeDayLimits keeps the days of the two pickers of a period apart, in the local time zone', () => {
     const range = {from: '2024-01-05T10:00:00.000Z', to: '2024-01-07T10:00:00.000Z'};
-    assert.deepEqual(metricsRangeDayLimits('from', range), {max: toDateTimeLocalValue(range.to).split('T')[0]});
-    assert.deepEqual(metricsRangeDayLimits('to', range), {min: toDateTimeLocalValue(range.from).split('T')[0]});
+    assert.deepEqual(rangeDayLimits('from', range), {max: toDateTimeLocalValue(range.to).split('T')[0]});
+    assert.deepEqual(rangeDayLimits('to', range), {min: toDateTimeLocalValue(range.from).split('T')[0]});
     // An open or an invalid end doesn't limit the other one
-    assert.deepEqual(metricsRangeDayLimits('from', {from: range.from, to: null}), {max: undefined});
-    assert.deepEqual(metricsRangeDayLimits('to', {from: undefined, to: range.to}), {min: undefined});
+    assert.deepEqual(rangeDayLimits('from', {from: range.from, to: null}), {max: undefined});
+    assert.deepEqual(rangeDayLimits('to', {from: undefined, to: range.to}), {min: undefined});
 });
 
 test('zoomedMetricsRange widens the selected interval to whole seconds', () => {
@@ -1816,7 +1817,7 @@ test('zoomedMetricsRange widens the selected interval to whole seconds', () => {
 // A picker of an end of the period, nested into the given metrics block the way Alpine.js merges their scopes
 const rangePickerIn = (block, end) => {
     const watchers = {};
-    const picker = metricsRangePicker(end);
+    const picker = rangePicker(end);
     const scope = new Proxy(picker, {
         get: (target, name) => (name in target ? target : block)[name],
         set: (target, name, value) => {
@@ -4665,4 +4666,115 @@ test('pushHeartbeatList starts over from the first page, when the period of the 
 
     assert.equal(component.navigation.page, null);
     assert.deepEqual(reloads, [{element: 'the-heartbeats', eventName: LIST_QUERY_CHANGE_EVENT}]);
+});
+
+// A periodRangeFilter nested into a listQuery, the way Alpine.js merges their scopes. Its watcher (of the ends of the
+// applied range) is called explicitly, as there is no Alpine.js to call it on a change
+const createPeriodRangeFilter = (t, filters) => {
+    const {component: list} = createListQuery(t, {
+        filters,
+        emptyFilters: {name: '', period: null, from: null, to: null},
+    });
+    const filter = periodRangeFilter({periodParam: 'period', fromParam: 'from', toParam: 'to', defaultPeriod: 'PT168H'});
+    const scope = new Proxy(filter, {
+        get: (target, name) => (name in target ? target : list)[name],
+        set: (target, name, value) => {
+            (name in target ? target : list)[name] = value;
+            return true;
+        },
+    });
+    const watchers = [];
+    filter.$watch = (getter, callback) => watchers.push({getter: getter.bind(scope), callback});
+    Object.keys(filter).filter(name => typeof filter[name] === 'function' && name !== '$watch')
+        .forEach(name => filter[name] = filter[name].bind(scope));
+    filter.init();
+    // What Alpine.js does when the filters of the list change
+    const rangeChanged = () => watchers.forEach(({getter, callback}) => callback(getter()));
+    return {list, filter, rangeChanged};
+};
+
+test('periodRangeFilter starts with the applied range in its pickers, showing the custom option instead of a period', (t) => {
+    const range = {from: '2024-01-01T00:00:00.000Z', to: '2024-01-02T00:00:59.999Z'};
+    const {filter} = createPeriodRangeFilter(t, {name: '', period: null, ...range});
+
+    assert.deepEqual(filter.rangeDraft, range);
+    assert.equal(filter.periodSelectValue(), '');
+});
+
+test('periodRangeFilter shows the selected period, or the default one without a period', (t) => {
+    const {filter, list} = createPeriodRangeFilter(t, {name: '', period: 'PT1H', from: null, to: null});
+    assert.deepEqual(filter.rangeDraft, {from: null, to: null});
+    assert.equal(filter.periodSelectValue(), 'PT1H');
+
+    list.filters.period = null;
+    assert.equal(filter.periodSelectValue(), 'PT168H');
+});
+
+test('periodRangeFilter applies a valid range to the filters once, with an inclusive end, clearing the period', (t) => {
+    t.mock.timers.enable({apis: ['setTimeout']});
+    const {filter, list} = createPeriodRangeFilter(t, {name: 'api', period: 'PT1H', from: null, to: null});
+    const filters = list.filters;
+
+    // An incomplete, or a reversed range never reaches the filters
+    filter.pickRangeEnd('from', '2024-01-02T00:00:00.000Z');
+    t.mock.timers.tick(1000);
+    filter.pickRangeEnd('to', '2024-01-01T00:00:00.000Z');
+    assert.equal(filter.rangeErrors.range, true);
+    t.mock.timers.tick(1000);
+    assert.equal(list.filters, filters);
+
+    filter.pickRangeEnd('from', '2023-12-31T00:00:00.000Z');
+    t.mock.timers.tick(999);
+    assert.equal(list.filters, filters);
+    t.mock.timers.tick(1);
+    assert.deepEqual(
+        list.filters,
+        {name: 'api', period: null, from: '2023-12-31T00:00:00.000Z', to: '2024-01-01T00:00:59.999Z'},
+    );
+    assert.equal(filter.periodSelectValue(), '');
+
+    // The same range picked again leaves the filters alone, so the list isn't loaded again
+    const applied = list.filters;
+    filter.pickRangeEnd('to', '2024-01-01T00:00:00.000Z');
+    t.mock.timers.tick(1000);
+    assert.equal(list.filters, applied);
+});
+
+test('periodRangeFilter clears the range when a period is picked, leaving the default one out', (t) => {
+    t.mock.timers.enable({apis: ['setTimeout']});
+    const range = {from: '2024-01-01T00:00:00.000Z', to: '2024-01-02T00:00:00.000Z'};
+    const {filter, list} = createPeriodRangeFilter(t, {name: 'api', period: null, ...range});
+
+    // The custom option can't be picked
+    filter.selectPeriod('');
+    assert.deepEqual(list.filters, {name: 'api', period: null, ...range});
+
+    filter.selectPeriod('PT1H');
+    assert.deepEqual(list.filters, {name: 'api', period: 'PT1H', from: null, to: null});
+    assert.deepEqual(filter.rangeDraft, {from: null, to: null});
+
+    filter.selectPeriod('PT168H');
+    assert.deepEqual(list.filters, {name: 'api', period: null, from: null, to: null});
+
+    // A range waiting to be applied is dropped too
+    filter.pickRangeEnd('from', range.from);
+    filter.pickRangeEnd('to', range.to);
+    filter.selectPeriod('PT1H');
+    t.mock.timers.tick(1000);
+    assert.deepEqual(list.filters, {name: 'api', period: 'PT1H', from: null, to: null});
+});
+
+test('periodRangeFilter empties its pickers when the range is cleared from outside, even an incomplete one', (t) => {
+    const {filter, list, rangeChanged} = createPeriodRangeFilter(t, {name: '', period: null, from: null, to: null});
+    filter.pickRangeEnd('from', '2024-01-01T00:00:00.000Z');
+
+    // Another applied range is kept in the pickers
+    list.filters = {...list.filters, from: '2024-01-01T00:00:00.000Z', to: '2024-01-02T00:00:00.000Z'};
+    rangeChanged();
+    assert.deepEqual(filter.rangeDraft, {from: '2024-01-01T00:00:00.000Z', to: null});
+
+    list.clearFilters();
+    rangeChanged();
+    assert.deepEqual(filter.rangeDraft, {from: null, to: null});
+    assert.deepEqual(filter.rangeErrors, {});
 });

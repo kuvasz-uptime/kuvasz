@@ -73,10 +73,6 @@ class PushMonitorDetailsPage(private val page: Page) {
     val pauseControl: Locator get() = toggleButton.locator(".icon-tabler-player-pause")
     val resumeControl: Locator get() = toggleButton.locator(".icon-tabler-player-play")
 
-    fun typeRangeEnd(picker: Locator, value: String) {
-        picker.fill(value)
-        picker.dispatchEvent("change")
-    }
 
     fun navigate(monitorId: Long) {
         page.navigate("/push-monitors/$monitorId")

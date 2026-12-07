@@ -360,6 +360,56 @@ const pushHeartbeatList = (state) => {
     };
 };
 
+/*
+ The period of a paged list, or a custom range instead of it, in the filter panel of the list (see PeriodOrRange in
+ ListQuery.kt), nested into its listQuery. The two rangePickers edit the rangeDraft, which is applied to the filters once
+ it's valid, replacing the period, while a picked period clears the range. Only a complete, valid range ever reaches the
+ filters, so the list is loaded once, not at every change of the pickers.
+*/
+const periodRangeFilter = ({periodParam, fromParam, toParam, defaultPeriod}) => ({
+    ...rangeDraft(),
+
+    init() {
+        this.resetRangeDraft(this.appliedRange());
+        // The range is cleared from outside too, e.g. by clearing every filter, which empties the pickers, even if
+        // they only hold an incomplete range
+        this.$watch(() => [this.filters[fromParam], this.filters[toParam]], ([from, to]) => {
+            if (!from && !to) this.resetRangeDraft();
+        });
+    },
+
+    appliedRange() {
+        return {from: this.filters[fromParam] ?? null, to: this.filters[toParam] ?? null};
+    },
+
+    // The custom option (an empty value) while a range is applied
+    periodSelectValue() {
+        const {from, to} = this.appliedRange();
+        return from && to ? '' : (this.filters[periodParam] ?? defaultPeriod);
+    },
+
+    // The default period leaves the parameter out
+    selectPeriod(value) {
+        if (!value) return;
+        this.resetRangeDraft();
+        this.filters = {
+            ...this.filters,
+            [periodParam]: value === defaultPeriod ? null : value,
+            [fromParam]: null,
+            [toParam]: null,
+        };
+    },
+
+    // Called once the picked range is valid, see rangeDraft
+    applyRangeDraft() {
+        const {from, to} = this.rangeDraft;
+        const end = inclusiveRangeEnd(to);
+        const applied = this.appliedRange();
+        if (from === applied.from && (to === applied.to || end === applied.to)) return;
+        this.filters = {...this.filters, [periodParam]: null, [fromParam]: from, [toParam]: end};
+    },
+});
+
 // --------- Alpine.js x-data ---------
 
 /*
@@ -770,21 +820,21 @@ const metricsChartRange = (query, now, timestamps, incidents) => {
 };
 
 /*
- Whether a range picked for a metrics block is wrong, by its start, its end, and the two of them together. An end is an
- ISO-8601 timestamp, null if it's empty, or undefined if what was typed in is not a valid date and time. Both of them
- are required.
+ Whether a picked range (of a metrics block, or of a list filter) is wrong, by its start, its end, and the two of them
+ together. An end is an ISO-8601 timestamp, null if it's empty, or undefined if what was typed in is not a valid date and
+ time. Both of them are required.
 */
-const metricsRangeErrors = (from, to) => ({
+const rangeErrorsOf = (from, to) => ({
     from: !from,
     to: !to,
     range: !!from && !!to && Date.parse(from) >= Date.parse(to),
 });
 
-// How long a metrics block waits after the last change of its range (or after the calendar of a picker is closed)
-// before it fetches it, so it's fetched once, not at every change, e.g. when both of its ends are picked one by one
-const METRICS_RANGE_APPLY_DELAY_MS = 1000;
+// How long a picked range waits after its last change (or after the calendar of a picker is closed) before it's applied,
+// so it's fetched once, not at every change, e.g. when both of its ends are picked one by one
+const RANGE_APPLY_DELAY_MS = 1000;
 
-const hasMetricsRangeError = (errors) => Object.values(errors).some(Boolean);
+const hasRangeError = (errors) => Object.values(errors).some(Boolean);
 
 // The period selected on a chart, widened to whole seconds, as the pickers show at most seconds
 const zoomedMetricsRange = (min, max) => ({
@@ -794,18 +844,58 @@ const zoomedMetricsRange = (min, max) => ({
 
 // The days the picker of one end of a range can pick: not after the day of its end in the picker of its start, and
 // not before the day of its start in the picker of its end. The times of the same day are checked by the validation.
-const metricsRangeDayLimits = (end, range) => {
+const rangeDayLimits = (end, range) => {
     const otherEnd = end === 'from' ? range.to : range.from;
     const day = otherEnd ? toDateTimeLocalValue(otherEnd).split('T')[0] : undefined;
     return end === 'from' ? {max: day} : {min: day};
 };
 
 /*
- The picker of one end ('from' or 'to') of the custom range of a metrics block, nested into the x-data of the block. The
- two of them work as one range picker: what's picked lands in the rangeDraft of the block, which validates the range, and
- limits the days of the other picker.
+ The draft of a custom range, picked by two rangePickers nested into the component that has it: the errors are shown
+ right away, but the range is only applied (by the applyRangeDraft() of the component) once it's valid, the pickers
+ have stopped changing, and their calendars are closed.
 */
-const metricsRangePicker = (end) => ({
+const rangeDraft = () => ({
+    // What the pickers hold, see rangePicker
+    rangeDraft: {from: null, to: null},
+    rangeErrors: {},
+    rangeApplyTimeoutId: null,
+    isRangeCalendarOpen: false,
+
+    // Called by the pickers, see rangePicker
+    pickRangeEnd(end, value) {
+        this.rangeDraft = {...this.rangeDraft, [end]: value};
+        this.rangeErrors = rangeErrorsOf(this.rangeDraft.from, this.rangeDraft.to);
+        this.scheduleRangeApply();
+    },
+
+    setRangeCalendarOpen(isOpen) {
+        this.isRangeCalendarOpen = isOpen;
+        this.scheduleRangeApply();
+    },
+
+    // A calendar opened and closed without picking anything leaves the component alone, as there is no valid range
+    scheduleRangeApply() {
+        clearTimeout(this.rangeApplyTimeoutId);
+        const {from, to} = this.rangeDraft;
+        if (this.isRangeCalendarOpen || hasRangeError(rangeErrorsOf(from, to))) return;
+        this.rangeApplyTimeoutId = setTimeout(() => this.applyRangeDraft(), RANGE_APPLY_DELAY_MS);
+    },
+
+    // Sets the pickers to the given range (empties them by default), dropping what's waiting to be applied
+    resetRangeDraft(range = {from: null, to: null}) {
+        clearTimeout(this.rangeApplyTimeoutId);
+        this.rangeDraft = range;
+        this.rangeErrors = {};
+    },
+});
+
+/*
+ The picker of one end ('from' or 'to') of a custom range, nested into the x-data of the component that has its
+ rangeDraft (see above). The two of them work as one range picker: what's picked lands in the rangeDraft, which
+ validates the range, and limits the days of the other picker.
+*/
+const rangePicker = (end) => ({
     ...dateTimePickerField(),
 
     init() {
@@ -835,7 +925,7 @@ const metricsRangePicker = (end) => ({
     },
 
     dayLimits() {
-        return metricsRangeDayLimits(end, this.rangeDraft);
+        return rangeDayLimits(end, this.rangeDraft);
     },
 });
 
@@ -959,10 +1049,7 @@ const metricsBlock = ({
         // What the charts and the stats show: either a period until now ({period}), or a range ({from, to})
         query: {period},
         // What the pickers of the custom range hold, which is shown once it's valid, and they haven't changed for a while
-        rangeDraft: {from: null, to: null},
-        rangeErrors: {},
-        rangeApplyTimeoutId: null,
-        isRangeCalendarOpen: false,
+        ...rangeDraft(),
         // The series are only added by the first update, so they cannot be collapsed before that
         hasCollapsedInitialSeries: false,
 
@@ -992,35 +1079,13 @@ const metricsBlock = ({
         // A picked period clears the custom range
         selectPeriod(value) {
             if (!value) return;
-            clearTimeout(this.rangeApplyTimeoutId);
-            this.rangeDraft = {from: null, to: null};
-            this.rangeErrors = {};
+            this.resetRangeDraft();
             if (this.query.period !== value) {
                 this.query = {period: value};
             }
         },
 
-        // Called by the pickers, see metricsRangePicker. The errors are shown right away, but a valid range is only
-        // fetched once the pickers have stopped changing, and their calendars are closed
-        pickRangeEnd(end, value) {
-            this.rangeDraft = {...this.rangeDraft, [end]: value};
-            this.rangeErrors = metricsRangeErrors(this.rangeDraft.from, this.rangeDraft.to);
-            this.scheduleRangeApply();
-        },
-
-        setRangeCalendarOpen(isOpen) {
-            this.isRangeCalendarOpen = isOpen;
-            this.scheduleRangeApply();
-        },
-
-        // A calendar opened and closed without picking anything leaves the period alone, as there is no valid range
-        scheduleRangeApply() {
-            clearTimeout(this.rangeApplyTimeoutId);
-            const {from, to} = this.rangeDraft;
-            if (this.isRangeCalendarOpen || hasMetricsRangeError(metricsRangeErrors(from, to))) return;
-            this.rangeApplyTimeoutId = setTimeout(() => this.applyRangeDraft(), METRICS_RANGE_APPLY_DELAY_MS);
-        },
-
+        // Called once the picked range is valid, see rangeDraft
         applyRangeDraft() {
             const {from, to} = this.rangeDraft;
             const end = inclusiveRangeEnd(to);
@@ -1034,9 +1099,7 @@ const metricsBlock = ({
             if (!Number.isFinite(min) || !Number.isFinite(max)) return;
             const range = zoomedMetricsRange(min, max);
             if (range.from >= range.to) return;
-            clearTimeout(this.rangeApplyTimeoutId);
-            this.rangeDraft = range;
-            this.rangeErrors = {};
+            this.resetRangeDraft(range);
             this.showRange(range);
         },
 
@@ -3817,9 +3880,9 @@ if (typeof module !== 'undefined' && module.exports) {
         metricsChartTooltip,
         inclusiveRangeEnd,
         MIN_AUTO_REFRESH_SECONDS,
-        metricsRangeErrors,
+        rangeErrorsOf,
         zoomedMetricsRange,
-        metricsRangeDayLimits,
+        rangeDayLimits,
         isValidUrl,
         isValidSlug,
         isValidIsoDuration,
@@ -3880,7 +3943,9 @@ if (typeof module !== 'undefined' && module.exports) {
         dockerMetricsBlock,
         pushMetricsBlock,
         METRICS_AUTO_REFRESHED_EVENT,
-        metricsRangePicker,
+        rangePicker,
+        rangeDraft,
+        periodRangeFilter,
         fetchDockerContainers,
         initDockerHostSelect,
         initDockerContainerSelect,

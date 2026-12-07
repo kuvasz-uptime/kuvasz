@@ -15,17 +15,12 @@ import com.kuvaszuptime.kuvasz.util.formatAsSimpleInterval
 import kotlinx.html.*
 import kotlinx.html.stream.*
 import java.time.Duration
-import java.time.OffsetDateTime
 
 private const val PERIOD_PARAM = "period"
 
 class PushHeartbeatListFilters internal constructor(params: QueryParams) : ListFilters {
 
-    val period: DefaultedChoiceFilter<Duration> = heartbeatPeriodFilter(params)
-
-    val from: DateTimeFilter = dateTimeFilter(params, "from", Messages.metricsFromLabel())
-
-    val to: DateTimeFilter = dateTimeFilter(params, "to", Messages.metricsToLabel())
+    override val periodOrRange: PeriodOrRange = periodOrRange(params, heartbeatPeriodFilter(params))
 
     val type: ChoiceFilter<PushHeartbeatType> = choiceFilter(
         params,
@@ -35,12 +30,7 @@ class PushHeartbeatListFilters internal constructor(params: QueryParams) : ListF
         options = enumOptions(PushHeartbeatType.entries) { it.label },
     )
 
-    // The range to show instead of the period, if both of its ends are given, and its start is the earlier one
-    val range: Pair<OffsetDateTime, OffsetDateTime>? = from.value?.let { start ->
-        to.value?.takeIf { start.isBefore(it) }?.let { end -> start to end }
-    }
-
-    override val all: List<ListFilter> = listOf(period, from, to, type)
+    override val all: List<ListFilter> = periodOrRange.filters + type
 }
 
 private fun heartbeatPeriodFilter(params: QueryParams): DefaultedChoiceFilter<Duration> {

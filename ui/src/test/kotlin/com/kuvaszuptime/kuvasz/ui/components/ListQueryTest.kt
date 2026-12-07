@@ -19,6 +19,7 @@ private class TestFilters(params: QueryParams) : ListFilters {
     val enabled = yesNoFilter(params, "enabled", label = "Enabled")
     val status = multiChoiceFilter(params, "status", label = "Status", enumOptions(TestStatus.entries) { it.name })
     override val all: List<ListFilter> = listOf(name, enabled, status)
+    override val periodOrRange: PeriodOrRange? = null
 }
 
 private class OtherFilters(params: QueryParams) : ListFilters {
@@ -28,6 +29,7 @@ private class OtherFilters(params: QueryParams) : ListFilters {
     }
     val since = dateTimeFilter(params, "since", label = "Since")
     override val all: List<ListFilter> = listOf(id, resolved, since)
+    override val periodOrRange: PeriodOrRange? = null
 }
 
 private fun otherQueryOf(vararg params: Pair<String, String>): ListQuery<TestSortField, OtherFilters> {

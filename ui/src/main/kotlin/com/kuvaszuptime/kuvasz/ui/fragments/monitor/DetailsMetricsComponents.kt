@@ -141,37 +141,6 @@ internal fun FlowContent.metricsAutoRefreshToggle() {
 }
 
 /**
- * A picker of one end of the custom range of a metrics block, [end] being either `from` or `to`. It's a nested
- * Alpine.js component of the block, see `metricsRangePicker` in kuvasz.js.
- */
-private fun FlowContent.metricsRangePicker(end: String, labelIcon: Icon, rangeLabel: String) {
-    div {
-        classes(INPUT_GROUP, INPUT_GROUP_SM, FLEX_NOWRAP)
-        style = PERIOD_FIELD_WIDTH_STYLE
-        xData("metricsRangePicker('$end')")
-        label {
-            classes(INPUT_GROUP_TEXT)
-            htmlFor = "metrics-range-$end"
-            icon(labelIcon)
-        }
-        input(type = InputType.text) {
-            classes(FORM_CONTROL)
-            id = "metrics-range-$end"
-            name = "metrics-range-$end"
-            testId("metrics-range-$end")
-            placeholder = "YYYY-MM-DD HH:mm"
-            ariaLabel(rangeLabel)
-            autoComplete = "off"
-            attributes["data-bs-toggle"] = "datepicker"
-            xInit("initRangePicker(\$el)")
-            xBindValue("formatDateTimeValue(pickedDate, pickedTime)")
-            xBindClass("{'is-invalid': rangeErrors.$end || rangeErrors.range}")
-            xOnChange("onDateTimeTyped(\$event.target.value)")
-        }
-    }
-}
-
-/**
  * The heading of a metrics block with the period selector, the pickers of a custom range instead of a period, and the
  * auto-refresh toggle next to it. They go into rows of their own when they don't fit next to the title, the toggle
  * always does so on small screens.
@@ -208,8 +177,9 @@ private fun FlowContent.metricsSectionHeading(title: String) {
                 classes(TEXT_SECONDARY)
                 +Messages.metricsPeriodOrRange()
             }
-            metricsRangePicker("from", Icon.ARROW_BAR_RIGHT, Messages.metricsFromLabel())
-            metricsRangePicker("to", Icon.ARROW_BAR_TO_RIGHT, Messages.metricsToLabel())
+            listOf(RangeEnd.FROM, RangeEnd.TO).forEach { end ->
+                rangePicker(end, inputId = "metrics-range-${end.param}", setOf(INPUT_GROUP_SM), PERIOD_FIELD_WIDTH_STYLE)
+            }
             div {
                 classes(W_100, D_MD_NONE)
             }

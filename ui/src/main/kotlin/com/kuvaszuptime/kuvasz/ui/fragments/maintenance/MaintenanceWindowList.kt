@@ -27,6 +27,7 @@ class MaintenanceWindowListFilters internal constructor(params: QueryParams) : L
     val enabled: ChoiceFilter<Boolean> = yesNoFilter(params, "enabled", Messages.enabled())
 
     override val all: List<ListFilter> = listOf(name, enabled)
+    override val periodOrRange: PeriodOrRange? = null
 }
 
 typealias MaintenanceWindowListQuery = ListQuery<MaintenanceWindowSortField, MaintenanceWindowListFilters>

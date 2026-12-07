@@ -42,10 +42,19 @@ internal fun FlowContent.listFilterPanel(listElementId: String, query: ListQuery
             ) {
                 div {
                     classes(ROW, G_3)
+                    val periodOrRange = query.filters.periodOrRange
                     query.filters.all.forEach { filter ->
-                        div {
-                            classes(COL_12, COL_SM_6, COL_LG_3)
-                            filterControl(filter)
+                        when {
+                            periodOrRange == null || filter !in periodOrRange.filters -> div {
+                                classes(COL_12, COL_SM_6, COL_LG_3)
+                                filterControl(filter)
+                            }
+
+                            // Its other filters are part of the same control
+                            filter == periodOrRange.period -> div {
+                                classes(COL_12, COL_LG_6)
+                                periodOrRangeControl(periodOrRange)
+                            }
                         }
                     }
                 }
@@ -118,7 +127,7 @@ private fun FlowContent.filterControl(filter: ListFilter) {
             }
         }
 
-        // Only used by lists that get it from elsewhere (e.g. the heartbeat history from its chart), not from a panel
+        // Only shown as an end of a range, see periodOrRangeControl()
         is DateTimeFilter -> Unit
 
         is MultiChoiceFilter<*> -> {
@@ -145,6 +154,53 @@ private fun FlowContent.filterControl(filter: ListFilter) {
         }
     }
 }
+
+/**
+ * The period of the list, or a custom range instead of it, bound to the filters of the listQuery Alpine.js component
+ * through the periodRangeFilter one, which only hands a complete, valid range over to them, see kuvasz.js.
+ */
+private fun FlowContent.periodOrRangeControl(periodOrRange: PeriodOrRange) {
+    val period = periodOrRange.period
+    val inputId = "list-filter-${period.param}"
+    val config = mapOf(
+        "periodParam" to period.param,
+        "fromParam" to periodOrRange.from.param,
+        "toParam" to periodOrRange.to.param,
+        "defaultPeriod" to period.default.queryValue,
+    )
+    div {
+        xData("periodRangeFilter(${config.asJsonString()})")
+        formLabel(period.label, inputName = inputId)
+        div {
+            classes(D_FLEX, FLEX_WRAP, ALIGN_ITEMS_CENTER, GAP_2)
+            div {
+                style = PERIOD_FIELD_STYLE
+                periodSelector(
+                    selected = if (periodOrRange.range == null) period.value else null,
+                    options = period.options.map { it.value },
+                    customOptionLabel = Messages.metricsCustomPeriod(),
+                ) {
+                    id = inputId
+                    testId(inputId)
+                    xBindValue("periodSelectValue()")
+                    xOnChange("selectPeriod(\$event.target.value)")
+                }
+            }
+            span {
+                classes(TEXT_SECONDARY)
+                +Messages.metricsPeriodOrRange()
+            }
+            listOf(RangeEnd.FROM, RangeEnd.TO).forEach { end ->
+                rangePicker(end, inputId = "list-filter-${end.param}", style = RANGE_PICKER_STYLE)
+            }
+        }
+    }
+}
+
+private const val PERIOD_FIELD_STYLE = "flex: 0 0 9rem;"
+
+// The pickers share the rest of the row, and wrap into a row of their own when they get too narrow
+private const val RANGE_PICKER_STYLE = "flex: 1 1 11.5rem;"
 
 /**
  * The select of a [ChoiceFilter], bound to the state of the listQuery Alpine.js component it's in, see kuvasz.js. It's

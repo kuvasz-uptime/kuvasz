@@ -26,8 +26,8 @@ class PushHeartbeatListQueryTest : BehaviorSpec({
             val query = queryOf()
 
             then("it shows every type of the last 24 hours, the newest first, linking to the details page") {
-                query.filters.period.value shouldBe Duration.ofDays(1)
-                query.filters.range.shouldBeNull()
+                query.filters.periodOrRange.period.value shouldBe Duration.ofDays(1)
+                query.filters.periodOrRange.range.shouldBeNull()
                 query.filters.type.value.shouldBeNull()
                 query.sorting shouldBe Sorting(PushHeartbeatSortField.CREATED_AT, SortOrder.DESC)
                 query.url shouldBe "/push-monitors/$MONITOR_ID"
@@ -39,7 +39,7 @@ class PushHeartbeatListQueryTest : BehaviorSpec({
             val query = queryOf("period" to "P7D")
 
             then("it's matched by its length") {
-                query.filters.period.value shouldBe Duration.ofDays(7)
+                query.filters.periodOrRange.period.value shouldBe Duration.ofDays(7)
             }
         }
 
@@ -47,7 +47,7 @@ class PushHeartbeatListQueryTest : BehaviorSpec({
 
             then("it's the default one") {
                 listOf("P2D", "PT0S", "nope").forEach { period ->
-                    queryOf("period" to period).filters.period.value shouldBe Duration.ofDays(1)
+                    queryOf("period" to period).filters.periodOrRange.period.value shouldBe Duration.ofDays(1)
                 }
             }
         }
@@ -56,7 +56,7 @@ class PushHeartbeatListQueryTest : BehaviorSpec({
             val query = queryOf("from" to "2026-11-30T10:00:00Z", "to" to "2026-11-30T12:00:00Z", "period" to "PT1H")
 
             then("the range is shown instead of the period") {
-                query.filters.range shouldBe
+                query.filters.periodOrRange.range shouldBe
                     (OffsetDateTime.parse("2026-11-30T10:00:00Z") to OffsetDateTime.parse("2026-11-30T12:00:00Z"))
             }
         }
@@ -71,7 +71,7 @@ class PushHeartbeatListQueryTest : BehaviorSpec({
                     queryOf("from" to "2026-11-30T10:00:00Z", "to" to "2026-11-30T10:00:00Z"),
                     queryOf("from" to "yesterday", "to" to "2026-11-30T10:00:00Z"),
                 ).forEach { query ->
-                    query.filters.range.shouldBeNull()
+                    query.filters.periodOrRange.range.shouldBeNull()
                 }
             }
         }

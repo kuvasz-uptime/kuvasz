@@ -12,7 +12,10 @@ import com.kuvaszuptime.kuvasz.repositories.DockerMonitorRepository
 import com.kuvaszuptime.kuvasz.repositories.HttpMonitorRepository
 import com.kuvaszuptime.kuvasz.uitest.PlaywrightSupport
 import com.kuvaszuptime.kuvasz.uitest.UiTestSpec
+import com.kuvaszuptime.kuvasz.uitest.pages.common.IS_INVALID
+import com.kuvaszuptime.kuvasz.uitest.pages.common.METRICS_RANGE_VALUE_PATTERN
 import com.kuvaszuptime.kuvasz.uitest.pages.common.PagedListView
+import com.kuvaszuptime.kuvasz.uitest.pages.common.typeRangeEnd
 import com.kuvaszuptime.kuvasz.uitest.pages.incident.IncidentListPage
 import com.kuvaszuptime.kuvasz.util.UIDefaults
 import com.kuvaszuptime.kuvasz.util.formatAsSimpleInterval
@@ -23,6 +26,7 @@ import io.kotest.matchers.doubles.shouldBeGreaterThan
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.micronaut.test.extensions.kotest5.annotation.MicronautTest
+import java.time.LocalDate
 import java.util.regex.Pattern
 
 @MicronautTest(environments = [PlaywrightSupport.UI_TEST_ENV])
@@ -64,15 +68,20 @@ class IncidentListUiTest(
                 endedAt = getCurrentTimestamp().minusHours(startedHoursAgo - 1),
             )
 
+        fun createOldIncident() = createHttpUptimeEventRecord(
+            dslContext,
+            monitorId = createHttpMonitor(httpMonitorRepository, monitorName = "Old Incident Monitor").id,
+            status = UptimeStatus.DOWN,
+            startedAt = getCurrentTimestamp().minusDays(OLD_INCIDENT_AGE_DAYS),
+            endedAt = getCurrentTimestamp().minusDays(OLD_INCIDENT_AGE_DAYS - 1),
+        )
+
+        // A day of the pickers, at midnight, far enough from the incidents to not depend on the time zone
+        fun daysAgo(days: Long): String = "${LocalDate.now().minusDays(days)} 00:00"
+
         "the list covers the default period, until another one is picked" {
             createIncidents()
-            createHttpUptimeEventRecord(
-                dslContext,
-                monitorId = createHttpMonitor(httpMonitorRepository, monitorName = "Old Incident Monitor").id,
-                status = UptimeStatus.DOWN,
-                startedAt = getCurrentTimestamp().minusDays(OLD_INCIDENT_AGE_DAYS),
-                endedAt = getCurrentTimestamp().minusDays(OLD_INCIDENT_AGE_DAYS - 1),
-            )
+            createOldIncident()
 
             val page = newPage()
             val incidents = IncidentListPage(page)
@@ -154,6 +163,105 @@ class IncidentListUiTest(
             filters.clearFiltersButton.click()
             incidents.expectQuery()
             assertThat(incidents.rows).hasCount(INCIDENTS_WITH_A_RESOLVED_ONE)
+        }
+
+        "a custom range lists the incidents open at any time of it, and a period clears it" {
+            createIncidents()
+            createOldIncident()
+
+            val page = newPage()
+            val incidents = IncidentListPage(page)
+            val filters = incidents.pagedList
+            incidents.navigate()
+            filters.openFilters()
+
+            filters.filter("from").typeRangeEnd(daysAgo(OLD_INCIDENT_AGE_DAYS + 2))
+            filters.filter("to").typeRangeEnd(daysAgo(OLD_INCIDENT_AGE_DAYS - 2))
+            assertThat(page).hasURL(Pattern.compile(".*/incidents\\?from=[^&]+&to=[^&]+$"))
+            assertThat(incidents.rows).hasCount(1)
+            assertThat(incidents.rows).containsText("Old Incident Monitor")
+            filters.chosenLabel("period") shouldBe Messages.metricsCustomPeriod()
+            assertThat(filters.activeFilterCount).hasText("1")
+
+            filters.choose("period", UIDefaults.LAST_30_DAYS.formatAsSimpleInterval())
+            incidents.expectQuery("period=PT720H")
+            assertThat(filters.filter("from")).isEmpty()
+            assertThat(filters.filter("to")).isEmpty()
+            assertThat(incidents.rows).hasCount(INCIDENTS_WITH_A_RESOLVED_ONE)
+        }
+
+        "a link with a range opens the list with it, in the pickers too" {
+            createIncidents()
+            createOldIncident()
+            val from = getCurrentTimestamp().minusDays(OLD_INCIDENT_AGE_DAYS + 2).toInstant()
+            val to = getCurrentTimestamp().minusDays(OLD_INCIDENT_AGE_DAYS - 2).toInstant()
+
+            val page = newPage()
+            val incidents = IncidentListPage(page)
+            val filters = incidents.pagedList
+            incidents.navigate("?from=$from&to=$to")
+
+            assertThat(incidents.rows).hasCount(1)
+            assertThat(incidents.rows).containsText("Old Incident Monitor")
+            filters.openFilters()
+            filters.chosenLabel("period") shouldBe Messages.metricsCustomPeriod()
+            assertThat(filters.filter("from")).hasValue(METRICS_RANGE_VALUE_PATTERN)
+            assertThat(filters.filter("to")).hasValue(METRICS_RANGE_VALUE_PATTERN)
+            assertThat(filters.activeFilterCount).hasText("1")
+        }
+
+        "an invalid range is marked, and leaves the list alone, until the filters are cleared" {
+            createIncidents()
+
+            val page = newPage()
+            val incidents = IncidentListPage(page)
+            val filters = incidents.pagedList
+            incidents.navigate()
+            filters.openFilters()
+
+            filters.filter("from").typeRangeEnd(daysAgo(1))
+            filters.filter("to").typeRangeEnd(daysAgo(2))
+            assertThat(filters.filter("from")).hasClass(IS_INVALID)
+            assertThat(filters.filter("to")).hasClass(IS_INVALID)
+            // Longer than the delay of applying a valid range
+            page.waitForTimeout(RANGE_APPLY_WAIT_MS)
+            incidents.expectQuery()
+            assertThat(incidents.rows).hasCount(2)
+
+            filters.clearFiltersButton.click()
+            assertThat(filters.filter("from")).isEmpty()
+            assertThat(filters.filter("to")).isEmpty()
+            assertThat(filters.filter("from")).not().hasClass(IS_INVALID)
+            filters.chosenLabel("period") shouldBe ListDefaults.INCIDENT_PERIOD.formatAsSimpleInterval()
+        }
+
+        "the incidents of the disabled monitors can be listed too, marked as disabled" {
+            createIncidents()
+            createHttpUptimeEventRecord(
+                dslContext,
+                monitorId = createHttpMonitor(
+                    httpMonitorRepository,
+                    monitorName = "Disabled Monitor",
+                    enabled = false,
+                ).id,
+                status = UptimeStatus.DOWN,
+                startedAt = getCurrentTimestamp().minusMinutes(30),
+                endedAt = null,
+            )
+
+            val page = newPage()
+            val incidents = IncidentListPage(page)
+            val filters = incidents.pagedList
+            incidents.navigate()
+            assertThat(incidents.rows).hasCount(2)
+
+            filters.openFilters()
+            filters.choose("includeDisabled", Messages.yes())
+            incidents.expectQuery("includeDisabled=true")
+            assertThat(incidents.rows).hasCount(INCIDENTS_WITH_A_RESOLVED_ONE)
+            val disabledRow = incidents.rows.filter(Locator.FilterOptions().setHasText("Disabled Monitor"))
+            assertThat(disabledRow.locator(".badge")).hasText(Messages.disabled())
+            assertThat(incidents.rows.locator(".badge")).hasCount(1)
         }
 
         "the incidents of a single monitor can be listed by its ID" {
@@ -357,6 +465,7 @@ class IncidentListUiTest(
         const val MOBILE_HEIGHT = 812
         const val OLD_INCIDENT_AGE_DAYS = 10L
         const val INCIDENT_COUNT = PageRequest.DEFAULT_SIZE + 2L
+        const val RANGE_APPLY_WAIT_MS = 1500.0
 
         // The ones of createIncidents(), and a resolved one
         const val INCIDENTS_WITH_A_RESOLVED_ONE = 3

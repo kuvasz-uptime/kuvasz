@@ -12,7 +12,9 @@ import com.kuvaszuptime.kuvasz.repositories.IcmpMonitorRepository
 import com.kuvaszuptime.kuvasz.uitest.PlaywrightSupport
 import com.kuvaszuptime.kuvasz.uitest.UiTestSpec
 import com.kuvaszuptime.kuvasz.uitest.lightThemeToggle
+import com.kuvaszuptime.kuvasz.uitest.pages.common.IS_INVALID
 import com.kuvaszuptime.kuvasz.uitest.pages.common.METRICS_RANGE_VALUE_PATTERN
+import com.kuvaszuptime.kuvasz.uitest.pages.common.typeRangeEnd
 import com.kuvaszuptime.kuvasz.uitest.pages.icmp.IcmpMonitorDetailsPage
 import com.kuvaszuptime.kuvasz.util.getCurrentTimestamp
 import com.microsoft.playwright.Mouse
@@ -116,8 +118,8 @@ class IcmpMonitorDetailsUiTest(private val icmpMonitorRepository: IcmpMonitorRep
             val from = queryValueOf(page, "2024-01-05T10:30")
             val to = queryValueOf(page, "2024-01-06T08:00:15")
             page.waitForRequest({ it.url().endsWith("$chartUrl?from=$from&to=$to") }) {
-                details.typeRangeEnd(details.metricsRangeFrom, "2024-01-05 10:30")
-                details.typeRangeEnd(details.metricsRangeTo, "2024-01-06 08:00:15")
+                details.metricsRangeFrom.typeRangeEnd("2024-01-05 10:30")
+                details.metricsRangeTo.typeRangeEnd("2024-01-06 08:00:15")
             }
             assertThat(details.metricsPeriodSelector).hasValue("")
 
@@ -153,15 +155,15 @@ class IcmpMonitorDetailsUiTest(private val icmpMonitorRepository: IcmpMonitorRep
             assertThat(details.metricsChartSvg).isVisible()
 
             // The end of the range is required
-            details.typeRangeEnd(details.metricsRangeFrom, "2024-01-05 10:30")
+            details.metricsRangeFrom.typeRangeEnd("2024-01-05 10:30")
             assertThat(details.metricsRangeTo).hasClass(IS_INVALID)
             assertThat(details.metricsRangeFrom).not().hasClass(IS_INVALID)
 
-            details.typeRangeEnd(details.metricsRangeTo, "2024-01-0")
+            details.metricsRangeTo.typeRangeEnd("2024-01-0")
             assertThat(details.metricsRangeTo).hasClass(IS_INVALID)
 
             // The start has to be earlier than the end
-            details.typeRangeEnd(details.metricsRangeTo, "2000-01-01 00:00")
+            details.metricsRangeTo.typeRangeEnd("2000-01-01 00:00")
             assertThat(details.metricsRangeFrom).hasClass(IS_INVALID)
             assertThat(details.metricsRangeTo).hasClass(IS_INVALID)
             // The period is still shown in the meantime
@@ -172,7 +174,7 @@ class IcmpMonitorDetailsUiTest(private val icmpMonitorRepository: IcmpMonitorRep
             val to = queryValueOf(page, "2024-01-06T08:00:59.999")
             val query = "from=$from&to=$to"
             page.waitForRequest({ it.url().endsWith("/api/internal/monitor-charts/icmp/${monitor.id}?$query") }) {
-                details.typeRangeEnd(details.metricsRangeTo, "2024-01-06 08:00")
+                details.metricsRangeTo.typeRangeEnd("2024-01-06 08:00")
             }
             assertThat(details.metricsRangeFrom).not().hasClass(IS_INVALID)
             assertThat(details.metricsRangeTo).not().hasClass(IS_INVALID)
@@ -210,8 +212,8 @@ class IcmpMonitorDetailsUiTest(private val icmpMonitorRepository: IcmpMonitorRep
             val page = newPage()
             val details = IcmpMonitorDetailsPage(page)
             details.navigate(monitor.id)
-            details.typeRangeEnd(details.metricsRangeFrom, "2024-01-10 10:00")
-            details.typeRangeEnd(details.metricsRangeTo, "2024-01-20 10:00")
+            details.metricsRangeFrom.typeRangeEnd("2024-01-10 10:00")
+            details.metricsRangeTo.typeRangeEnd("2024-01-20 10:00")
 
             details.metricsRangeFrom.click()
             assertThat(details.openCalendar.locator("[data-vc-date='2024-01-21']")).hasAttribute(DAY_DISABLED, "")
@@ -330,7 +332,6 @@ class IcmpMonitorDetailsUiTest(private val icmpMonitorRepository: IcmpMonitorRep
         private const val INCIDENT_ENDED_MINUTES_AGO = 20L
         private const val DEFAULT_PERIOD = "PT24H"
         private const val SEVEN_DAYS_PERIOD = "PT168H"
-        private val IS_INVALID: Pattern = Pattern.compile(".*is-invalid.*")
         private const val DAY_DISABLED = "data-vc-date-disabled"
         // The part of the plot area selected on the chart, in fractions of its width
         private const val ZOOM_START = 0.3
