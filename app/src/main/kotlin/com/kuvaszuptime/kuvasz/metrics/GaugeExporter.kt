@@ -1,14 +1,8 @@
 package com.kuvaszuptime.kuvasz.metrics
 
 import com.kuvaszuptime.kuvasz.jooq.MonitorRecord
-import com.kuvaszuptime.kuvasz.jooq.tables.records.DnsMonitorRecord
-import com.kuvaszuptime.kuvasz.jooq.tables.records.DockerMonitorRecord
-import com.kuvaszuptime.kuvasz.jooq.tables.records.HttpMonitorRecord
-import com.kuvaszuptime.kuvasz.jooq.tables.records.IcmpMonitorRecord
-import com.kuvaszuptime.kuvasz.jooq.tables.records.TcpMonitorRecord
 import com.kuvaszuptime.kuvasz.models.MonitorType
-import com.kuvaszuptime.kuvasz.models.monitor.displayTarget
-import com.kuvaszuptime.kuvasz.models.monitor.http.safeDisplayUrl
+import com.kuvaszuptime.kuvasz.models.monitor.targetLabel
 import com.kuvaszuptime.kuvasz.repositories.SharedMonitorRepository
 import com.kuvaszuptime.kuvasz.services.EventDispatcher
 import io.micrometer.core.instrument.Gauge
@@ -42,7 +36,7 @@ abstract class GaugeExporter<SOURCE_VAL : Any, MONITOR : MonitorRecord>(
         val gauge = Gauge
             .builder(prefixedMeterName(), value) { it.toDouble() }
             .nameTag(name = monitor.name)
-        monitor.gaugeTarget()?.let { gauge.targetTag(it) }
+        monitor.targetLabel()?.let { gauge.targetTag(it) }
 
         return MeterDefinition(gauge.register(meterRegistry).id, value)
     }
@@ -74,23 +68,10 @@ abstract class DecimalGaugeExporter<SOURCE_VAL : Any, MONITOR : MonitorRecord>(
         val gauge = Gauge
             .builder(prefixedMeterName(), value) { it.get() }
             .nameTag(name = monitor.name)
-        monitor.gaugeTarget()?.let { gauge.targetTag(it) }
+        monitor.targetLabel()?.let { gauge.targetTag(it) }
 
         return MeterDefinition(gauge.register(meterRegistry).id, value)
     }
-}
-
-/**
- * What the `target` tag of a monitor's gauge says, which is whatever identifies the thing being watched. Push
- * monitors have no target to name, so they contribute none.
- */
-private fun MonitorRecord.gaugeTarget(): String? = when (this) {
-    is HttpMonitorRecord -> safeDisplayUrl
-    is IcmpMonitorRecord -> displayTarget(host)
-    is TcpMonitorRecord -> "${displayTarget(host)}:$port"
-    is DnsMonitorRecord -> displayTarget(host)
-    is DockerMonitorRecord -> "$dockerHost/${displayTarget(container)}"
-    else -> null
 }
 
 private fun Gauge.Builder<*>.nameTag(name: String): Gauge.Builder<*> = this.tag("name", name)

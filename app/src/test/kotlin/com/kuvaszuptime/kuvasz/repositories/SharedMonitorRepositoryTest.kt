@@ -5,6 +5,7 @@ import com.kuvaszuptime.kuvasz.jooq.tables.records.DockerMonitorRecord
 import com.kuvaszuptime.kuvasz.models.MonitorType
 import com.kuvaszuptime.kuvasz.models.monitor.MonitorID
 import com.kuvaszuptime.kuvasz.models.monitor.NumericMonitorID
+import com.kuvaszuptime.kuvasz.models.monitor.monitorId
 import com.kuvaszuptime.kuvasz.mocks.createDnsMonitor
 import com.kuvaszuptime.kuvasz.mocks.createDockerMonitor
 import com.kuvaszuptime.kuvasz.mocks.createHttpMonitor
@@ -50,6 +51,54 @@ class SharedMonitorRepositoryTest(
                         sharedMonitorRepository.findById(NumericMonitorID(MonitorType.DOCKER, -1L))
 
                     found shouldBe null
+                }
+            }
+        }
+
+        given("the findByIds() method") {
+
+            `when`("it is called with monitors of every type, some of which don't exist") {
+                val http = createHttpMonitor(httpMonitorRepository, monitorName = "http1")
+                val otherHttp = createHttpMonitor(httpMonitorRepository, monitorName = "http2", enabled = false)
+                createHttpMonitor(httpMonitorRepository, monitorName = "not asked for")
+                val push = createPushMonitor(pushMonitorRepository)
+                val icmp = createIcmpMonitor(icmpMonitorRepository)
+                val tcp = createTcpMonitor(tcpMonitorRepository)
+                val dns = createDnsMonitor(dnsMonitorRepository)
+                val docker = createDockerMonitor(dockerMonitorRepository)
+                val existing = mapOf(
+                    NumericMonitorID(MonitorType.HTTP_SSL, http.id) to http,
+                    NumericMonitorID(MonitorType.HTTP_SSL, otherHttp.id) to otherHttp,
+                    NumericMonitorID(MonitorType.PUSH, push.id) to push,
+                    NumericMonitorID(MonitorType.ICMP, icmp.id) to icmp,
+                    NumericMonitorID(MonitorType.TCP, tcp.id) to tcp,
+                    NumericMonitorID(MonitorType.DNS, dns.id) to dns,
+                    NumericMonitorID(MonitorType.DOCKER, docker.id) to docker,
+                )
+                val missing = MonitorType.entries.map { NumericMonitorID(it, -1L) }
+
+                then("it should return only the existing ones, by both their type and ID") {
+                    val found = sharedMonitorRepository.findByIds(existing.keys + missing)
+
+                    found.mapValues { (_, monitor) -> monitor.monitorId() } shouldBe
+                        existing.mapValues { (_, monitor) -> monitor.monitorId() }
+                }
+            }
+
+            `when`("it is called with the same monitor more than once") {
+                val http = createHttpMonitor(httpMonitorRepository)
+                val id = NumericMonitorID(MonitorType.HTTP_SSL, http.id)
+
+                then("it should return it once") {
+                    sharedMonitorRepository.findByIds(listOf(id, id)).keys shouldBe setOf(id)
+                }
+            }
+
+            `when`("it is called without any monitors") {
+                createHttpMonitor(httpMonitorRepository)
+
+                then("it should return an empty map") {
+                    sharedMonitorRepository.findByIds(emptyList()).shouldBeEmpty()
                 }
             }
         }

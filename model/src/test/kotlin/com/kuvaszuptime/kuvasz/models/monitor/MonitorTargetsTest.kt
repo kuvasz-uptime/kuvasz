@@ -4,6 +4,7 @@ import com.kuvaszuptime.kuvasz.jooq.tables.records.DnsMonitorRecord
 import com.kuvaszuptime.kuvasz.jooq.tables.records.DockerMonitorRecord
 import com.kuvaszuptime.kuvasz.jooq.tables.records.HttpMonitorRecord
 import com.kuvaszuptime.kuvasz.jooq.tables.records.IcmpMonitorRecord
+import com.kuvaszuptime.kuvasz.jooq.tables.records.PushMonitorRecord
 import com.kuvaszuptime.kuvasz.jooq.tables.records.TcpMonitorRecord
 import com.kuvaszuptime.kuvasz.models.monitor.dns.resolvedHost
 import com.kuvaszuptime.kuvasz.models.monitor.docker.resolvedContainer
@@ -190,6 +191,37 @@ class MonitorTargetsTest : BehaviorSpec({
             icmpMonitor("{{ metaValues.host }}", mapOf("host" to "example.com"))
                 .let { it.displayTarget(it.host) } shouldBe "example.com"
             icmpMonitor("{{ metaValues.host }}").let { it.displayTarget(it.host) } shouldBe "{{ metaValues.host }}"
+        }
+    }
+
+    given("the target label of the monitors") {
+        val metaValues = mapOf("host" to "example.com", "env" to "prod")
+
+        then("it should name what the monitor is watching, resolved over the meta values") {
+            httpMonitor("https://{{ metaValues.host }}/health", metaValues)
+                .targetLabel() shouldBe "https://example.com/health"
+            icmpMonitor("{{ metaValues.host }}", metaValues).targetLabel() shouldBe "example.com"
+            TcpMonitorRecord().setName("tcp").setHost("db.{{ metaValues.host }}").setPort(5432)
+                .setMetaValues(metaValues.toJsonNode())
+                .targetLabel() shouldBe "db.example.com:5432"
+            DnsMonitorRecord().setName("dns").setHost("{{ metaValues.env }}.{{ metaValues.host }}")
+                .setMetaValues(metaValues.toJsonNode())
+                .targetLabel() shouldBe "prod.example.com"
+            DockerMonitorRecord().setName("docker").setDockerHost("local").setContainer("app-{{ metaValues.env }}")
+                .setMetaValues(metaValues.toJsonNode())
+                .targetLabel() shouldBe "local/app-prod"
+        }
+
+        then("a sensitive URL should be masked") {
+            httpMonitor("https://example.com/$secret", sensitiveUrl = true).targetLabel() shouldBe "MASKED URL"
+        }
+
+        then("a template that can't be resolved should be shown as it is") {
+            icmpMonitor("{{ metaValues.host }}").targetLabel() shouldBe "{{ metaValues.host }}"
+        }
+
+        then("a push monitor should have none") {
+            PushMonitorRecord().setName("push").targetLabel().shouldBeNull()
         }
     }
 })

@@ -27,43 +27,15 @@ class SharedMonitorRepository(private val dslContext: DSLContext) {
      * but if it's used correctly, no runtime surprises should happen, because the cast is just a formality then
      */
     fun <R : MonitorRecord> findById(monitorId: NumericMonitorID, ctx: DSLContext = dslContext): R? =
-        when (monitorId.type) {
-            MonitorType.HTTP_SSL -> {
-                ctx.selectFrom(HTTP_MONITOR)
-                    .where(HTTP_MONITOR.ID.eq(monitorId.id))
-                    .fetchOne()
-            }
+        fetchMonitors(monitorId.type, setOf(monitorId.id), ctx).singleOrNull() as R?
 
-            MonitorType.PUSH -> {
-                ctx.selectFrom(PUSH_MONITOR)
-                    .where(PUSH_MONITOR.ID.eq(monitorId.id))
-                    .fetchOne()
+    fun findByIds(monitorIds: Collection<NumericMonitorID>): Map<NumericMonitorID, MonitorRecord> =
+        monitorIds
+            .groupBy({ it.type }, { it.id })
+            .flatMap { [type, ids] ->
+                fetchMonitors(type, ids.toSet(), dslContext).map { NumericMonitorID(type, it.id) to it }
             }
-
-            MonitorType.ICMP -> {
-                ctx.selectFrom(ICMP_MONITOR)
-                    .where(ICMP_MONITOR.ID.eq(monitorId.id))
-                    .fetchOne()
-            }
-
-            MonitorType.TCP -> {
-                ctx.selectFrom(TCP_MONITOR)
-                    .where(TCP_MONITOR.ID.eq(monitorId.id))
-                    .fetchOne()
-            }
-
-            MonitorType.DNS -> {
-                ctx.selectFrom(DNS_MONITOR)
-                    .where(DNS_MONITOR.ID.eq(monitorId.id))
-                    .fetchOne()
-            }
-
-            MonitorType.DOCKER -> {
-                ctx.selectFrom(DOCKER_MONITOR)
-                    .where(DOCKER_MONITOR.ID.eq(monitorId.id))
-                    .fetchOne()
-            }
-        } as R?
+            .toMap()
 
     /** The number of the enabled monitors of every type together. */
     fun countEnabled(): Int {
@@ -100,6 +72,15 @@ class SharedMonitorRepository(private val dslContext: DSLContext) {
         return selects.unionAll().fetch().associate { (type, name, id) ->
             MonitorID(MonitorType.valueOf(type), name) to id
         }
+    }
+
+    private fun fetchMonitors(type: MonitorType, ids: Set<Long>, ctx: DSLContext): List<MonitorRecord> = when (type) {
+        MonitorType.HTTP_SSL -> ctx.selectFrom(HTTP_MONITOR).where(HTTP_MONITOR.ID.`in`(ids)).fetch()
+        MonitorType.PUSH -> ctx.selectFrom(PUSH_MONITOR).where(PUSH_MONITOR.ID.`in`(ids)).fetch()
+        MonitorType.ICMP -> ctx.selectFrom(ICMP_MONITOR).where(ICMP_MONITOR.ID.`in`(ids)).fetch()
+        MonitorType.TCP -> ctx.selectFrom(TCP_MONITOR).where(TCP_MONITOR.ID.`in`(ids)).fetch()
+        MonitorType.DNS -> ctx.selectFrom(DNS_MONITOR).where(DNS_MONITOR.ID.`in`(ids)).fetch()
+        MonitorType.DOCKER -> ctx.selectFrom(DOCKER_MONITOR).where(DOCKER_MONITOR.ID.`in`(ids)).fetch()
     }
 
     // Every type is selected only if no names are given, otherwise only the types that have any of them
