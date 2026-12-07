@@ -153,6 +153,7 @@ internal enum class CSSClass(val className: String) {
     EMPTY_SUBTITLE("empty-subtitle"),
     EMPTY_TITLE("empty-title"),
     END_0("end-0"),
+    FILE_ICON("file-icon"),
     FLEX_COLUMN("flex-column"),
     FLEX_FILL("flex-fill"),
     FLEX_MD_ROW("flex-md-row"),

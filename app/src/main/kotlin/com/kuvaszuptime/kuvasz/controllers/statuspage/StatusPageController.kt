@@ -22,6 +22,7 @@ import com.kuvaszuptime.kuvasz.services.statuspage.StatusPageActions
 import com.kuvaszuptime.kuvasz.services.statuspage.StatusPageDataActions
 import com.kuvaszuptime.kuvasz.services.statuspage.StatusPageImporter
 import com.kuvaszuptime.kuvasz.validation.validated
+import io.micronaut.http.HttpResponse
 import io.micronaut.http.HttpStatus
 import io.micronaut.http.MediaType
 import io.micronaut.http.annotation.Consumes
@@ -31,7 +32,6 @@ import io.micronaut.http.annotation.Produces
 import io.micronaut.http.annotation.QueryValue
 import io.micronaut.http.annotation.Status
 import io.micronaut.http.multipart.CompletedFileUpload
-import io.micronaut.http.server.types.files.SystemFile
 import io.micronaut.scheduling.TaskExecutors
 import io.micronaut.scheduling.annotation.ExecuteOn
 import io.micronaut.security.annotation.Secured
@@ -54,6 +54,7 @@ import tools.jackson.core.JacksonException
 import tools.jackson.databind.node.ObjectNode
 import tools.jackson.dataformat.yaml.YAMLMapper
 import tools.jackson.module.kotlin.readValue
+import java.io.InputStream
 
 @Controller("${API_V2_PREFIX}/status-pages", produces = [MediaType.APPLICATION_JSON])
 @Validated
@@ -256,13 +257,13 @@ class StatusPageController(
     )
     @Produces(MediaType.APPLICATION_YAML)
     @ExecuteOn(TaskExecutors.BLOCKING)
-    override fun getYamlStatusPagesExport(): SystemFile {
+    override fun getYamlStatusPagesExport(): HttpResponse<InputStream> {
         val export = mapOf(
             StatusPageConfig.CONFIG_PREFIX to statusPageActions.getStatusPagesExport()
                 .map { StatusPageExportDto.fromStatusPageRecord(it) }
         )
 
-        return exportHandler.createYamlFileFrom(fileNamePrefix = EXPORT_FILE_NAME_PREFIX, content = export)
+        return exportHandler.createYamlDownloadFrom(fileNamePrefix = EXPORT_FILE_NAME_PREFIX, content = export)
     }
 
     @ApiResponses(

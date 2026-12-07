@@ -6,13 +6,17 @@ import com.kuvaszuptime.kuvasz.mocks.createDockerMonitor
 import com.kuvaszuptime.kuvasz.mocks.createDockerUptimeEventRecord
 import com.kuvaszuptime.kuvasz.mocks.createHttpMonitor
 import com.kuvaszuptime.kuvasz.mocks.createHttpUptimeEventRecord
+import com.kuvaszuptime.kuvasz.mocks.parseCsv
 import com.kuvaszuptime.kuvasz.models.pagination.ListDefaults
 import com.kuvaszuptime.kuvasz.models.pagination.PageRequest
 import com.kuvaszuptime.kuvasz.repositories.DockerMonitorRepository
 import com.kuvaszuptime.kuvasz.repositories.HttpMonitorRepository
 import com.kuvaszuptime.kuvasz.uitest.PlaywrightSupport
 import com.kuvaszuptime.kuvasz.uitest.UiTestSpec
+import com.kuvaszuptime.kuvasz.uitest.pages.common.IS_INVALID
+import com.kuvaszuptime.kuvasz.uitest.pages.common.METRICS_RANGE_VALUE_PATTERN
 import com.kuvaszuptime.kuvasz.uitest.pages.common.PagedListView
+import com.kuvaszuptime.kuvasz.uitest.pages.common.typeRangeEnd
 import com.kuvaszuptime.kuvasz.uitest.pages.incident.IncidentListPage
 import com.kuvaszuptime.kuvasz.util.UIDefaults
 import com.kuvaszuptime.kuvasz.util.formatAsSimpleInterval
@@ -22,7 +26,10 @@ import com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat
 import io.kotest.matchers.doubles.shouldBeGreaterThan
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldMatch
 import io.micronaut.test.extensions.kotest5.annotation.MicronautTest
+import java.nio.file.Files
+import java.time.LocalDate
 import java.util.regex.Pattern
 
 @MicronautTest(environments = [PlaywrightSupport.UI_TEST_ENV])
@@ -64,15 +71,22 @@ class IncidentListUiTest(
                 endedAt = getCurrentTimestamp().minusHours(startedHoursAgo - 1),
             )
 
+        fun createOldIncident() = createHttpUptimeEventRecord(
+            dslContext,
+            monitorId = createHttpMonitor(httpMonitorRepository, monitorName = "Old Incident Monitor").id,
+            status = UptimeStatus.DOWN,
+            startedAt = getCurrentTimestamp().minusDays(OLD_INCIDENT_AGE_DAYS),
+            endedAt = getCurrentTimestamp().minusDays(OLD_INCIDENT_AGE_DAYS - 1),
+        )
+
+        // A day of the pickers, at midnight, far enough from the incidents to not depend on the time zone
+        fun daysAgo(days: Long): String = "${LocalDate.now().minusDays(days)} 00:00"
+
+        fun heightOf(element: Locator): Double = element.boundingBox().shouldNotBeNull().height
+
         "the list covers the default period, until another one is picked" {
             createIncidents()
-            createHttpUptimeEventRecord(
-                dslContext,
-                monitorId = createHttpMonitor(httpMonitorRepository, monitorName = "Old Incident Monitor").id,
-                status = UptimeStatus.DOWN,
-                startedAt = getCurrentTimestamp().minusDays(OLD_INCIDENT_AGE_DAYS),
-                endedAt = getCurrentTimestamp().minusDays(OLD_INCIDENT_AGE_DAYS - 1),
-            )
+            createOldIncident()
 
             val page = newPage()
             val incidents = IncidentListPage(page)
@@ -156,6 +170,105 @@ class IncidentListUiTest(
             assertThat(incidents.rows).hasCount(INCIDENTS_WITH_A_RESOLVED_ONE)
         }
 
+        "a custom range lists the incidents open at any time of it, and a period clears it" {
+            createIncidents()
+            createOldIncident()
+
+            val page = newPage()
+            val incidents = IncidentListPage(page)
+            val filters = incidents.pagedList
+            incidents.navigate()
+            filters.openFilters()
+
+            filters.filter("from").typeRangeEnd(daysAgo(OLD_INCIDENT_AGE_DAYS + 2))
+            filters.filter("to").typeRangeEnd(daysAgo(OLD_INCIDENT_AGE_DAYS - 2))
+            assertThat(page).hasURL(Pattern.compile(".*/incidents\\?from=[^&]+&to=[^&]+$"))
+            assertThat(incidents.rows).hasCount(1)
+            assertThat(incidents.rows).containsText("Old Incident Monitor")
+            filters.chosenLabel("period") shouldBe Messages.metricsCustomPeriod()
+            assertThat(filters.activeFilterCount).hasText("1")
+
+            filters.choose("period", UIDefaults.LAST_30_DAYS.formatAsSimpleInterval())
+            incidents.expectQuery("period=PT720H")
+            assertThat(filters.filter("from")).isEmpty()
+            assertThat(filters.filter("to")).isEmpty()
+            assertThat(incidents.rows).hasCount(INCIDENTS_WITH_A_RESOLVED_ONE)
+        }
+
+        "a link with a range opens the list with it, in the pickers too" {
+            createIncidents()
+            createOldIncident()
+            val from = getCurrentTimestamp().minusDays(OLD_INCIDENT_AGE_DAYS + 2).toInstant()
+            val to = getCurrentTimestamp().minusDays(OLD_INCIDENT_AGE_DAYS - 2).toInstant()
+
+            val page = newPage()
+            val incidents = IncidentListPage(page)
+            val filters = incidents.pagedList
+            incidents.navigate("?from=$from&to=$to")
+
+            assertThat(incidents.rows).hasCount(1)
+            assertThat(incidents.rows).containsText("Old Incident Monitor")
+            filters.openFilters()
+            filters.chosenLabel("period") shouldBe Messages.metricsCustomPeriod()
+            assertThat(filters.filter("from")).hasValue(METRICS_RANGE_VALUE_PATTERN)
+            assertThat(filters.filter("to")).hasValue(METRICS_RANGE_VALUE_PATTERN)
+            assertThat(filters.activeFilterCount).hasText("1")
+        }
+
+        "an invalid range is marked, and leaves the list alone, until the filters are cleared" {
+            createIncidents()
+
+            val page = newPage()
+            val incidents = IncidentListPage(page)
+            val filters = incidents.pagedList
+            incidents.navigate()
+            filters.openFilters()
+
+            filters.filter("from").typeRangeEnd(daysAgo(1))
+            filters.filter("to").typeRangeEnd(daysAgo(2))
+            assertThat(filters.filter("from")).hasClass(IS_INVALID)
+            assertThat(filters.filter("to")).hasClass(IS_INVALID)
+            // Longer than the delay of applying a valid range
+            page.waitForTimeout(RANGE_APPLY_WAIT_MS)
+            incidents.expectQuery()
+            assertThat(incidents.rows).hasCount(2)
+
+            filters.clearFiltersButton.click()
+            assertThat(filters.filter("from")).isEmpty()
+            assertThat(filters.filter("to")).isEmpty()
+            assertThat(filters.filter("from")).not().hasClass(IS_INVALID)
+            filters.chosenLabel("period") shouldBe ListDefaults.INCIDENT_PERIOD.formatAsSimpleInterval()
+        }
+
+        "the incidents of the disabled monitors can be listed too, marked as disabled" {
+            createIncidents()
+            createHttpUptimeEventRecord(
+                dslContext,
+                monitorId = createHttpMonitor(
+                    httpMonitorRepository,
+                    monitorName = "Disabled Monitor",
+                    enabled = false,
+                ).id,
+                status = UptimeStatus.DOWN,
+                startedAt = getCurrentTimestamp().minusHours(1),
+                endedAt = null,
+            )
+
+            val page = newPage()
+            val incidents = IncidentListPage(page)
+            val filters = incidents.pagedList
+            incidents.navigate()
+            assertThat(incidents.rows).hasCount(2)
+
+            filters.openFilters()
+            filters.choose("includeDisabled", Messages.yes())
+            incidents.expectQuery("includeDisabled=true")
+            assertThat(incidents.rows).hasCount(INCIDENTS_WITH_A_RESOLVED_ONE)
+            val disabledRow = incidents.rows.filter(Locator.FilterOptions().setHasText("Disabled Monitor"))
+            assertThat(disabledRow.locator(".badge")).hasText(Messages.disabled())
+            assertThat(incidents.rows.locator(".badge")).hasCount(1)
+        }
+
         "the incidents of a single monitor can be listed by its ID" {
             createIncidents()
             val monitorId = httpMonitorRepository.findByName("a-http-incident-monitor").shouldNotBeNull().id
@@ -171,7 +284,7 @@ class IncidentListUiTest(
             assertThat(incidents.pagedList.filter("monitorId")).hasValue("$monitorId")
         }
 
-        "the monitor ID filter can be typed, stepped and emptied" {
+        "the monitor ID filter is a plain input that can be typed and emptied" {
             createIncidents()
             val monitorId = httpMonitorRepository.findByName("a-http-incident-monitor").shouldNotBeNull().id
 
@@ -180,13 +293,16 @@ class IncidentListUiTest(
             incidents.navigate()
             incidents.pagedList.openFilters()
             val idFilter = incidents.pagedList.filter("monitorId")
+            assertThat(idFilter.locator("xpath=..").locator("[data-tblr-number-input-action]")).hasCount(0)
 
             idFilter.fill("$monitorId")
             incidents.expectQuery("monitorId=$monitorId")
             assertThat(incidents.rows).hasCount(1)
 
-            idFilter.locator("xpath=..").locator("[data-tblr-number-input-action=increment]").click()
-            incidents.expectQuery("monitorId=${monitorId + 1}")
+            // Anything but a positive number is no filter at all
+            idFilter.fill("abc")
+            incidents.expectQuery("")
+            assertThat(incidents.rows).hasCount(2)
 
             idFilter.fill("")
             idFilter.blur()
@@ -266,6 +382,93 @@ class IncidentListUiTest(
             assertThat(newRow).hasCount(1)
             assertThat(incidents.pagedList.paginationSummary).hasText(Messages.listPaginationSummary(1, 2, 2))
             incidents.expectQuery("type=http")
+        }
+
+        "the CSV export follows the filters and the sorting of the list, but not its pages" {
+            createIncidents()
+
+            val page = newPage()
+            val incidents = IncidentListPage(page)
+            val filters = incidents.pagedList
+            incidents.navigate("?type=docker&size=10")
+            incidents.expectExportQuery("type=docker")
+            assertThat(incidents.rows).hasCount(1)
+
+            filters.openFilters()
+            filters.choose("type", Messages.allIncidentTypes())
+            incidents.expectExportQuery()
+            filters.choose("includeDisabled", Messages.yes())
+            incidents.expectExportQuery("includeDisabled=true")
+            filters.sortHeader("MONITOR_NAME").click()
+            incidents.expectExportQuery("includeDisabled=true&sortedBy=MONITOR_NAME")
+
+            // Half of a range is not a filter yet
+            filters.filter("from").typeRangeEnd(daysAgo(2))
+            page.waitForTimeout(RANGE_APPLY_WAIT_MS)
+            incidents.expectExportQuery("includeDisabled=true&sortedBy=MONITOR_NAME")
+            filters.filter("to").typeRangeEnd(daysAgo(1))
+            assertThat(incidents.csvExportButton).hasAttribute(
+                "href",
+                Pattern.compile("/csv\\?from=[^&]+&to=[^&]+&includeDisabled=true&sortedBy=MONITOR_NAME$"),
+            )
+            filters.choose("period", UIDefaults.LAST_30_DAYS.formatAsSimpleInterval())
+            incidents.expectExportQuery("period=PT720H&includeDisabled=true&sortedBy=MONITOR_NAME")
+
+            filters.clearFiltersButton.click()
+            incidents.expectExportQuery("sortedBy=MONITOR_NAME")
+        }
+
+        "the CSV export downloads every incident of the list, in the same order" {
+            createIncidents()
+            createResolvedHttpIncident("A Resolved Monitor", startedHoursAgo = 3)
+            createOldIncident()
+
+            val page = newPage()
+            val incidents = IncidentListPage(page)
+            incidents.navigate("?sortedBy=MONITOR_NAME")
+            assertThat(incidents.rows).hasCount(INCIDENTS_WITH_A_RESOLVED_ONE)
+
+            val download = incidents.exportCsv()
+
+            download.suggestedFilename() shouldMatch "kuvasz-incidents-export-\\d+\\.csv"
+            val rows = parseCsv(Files.readAllBytes(download.path()).decodeToString())
+            rows.map { it["monitor_name"] } shouldBe
+                listOf("A Resolved Monitor", "Docker Incident Monitor", "a-http-incident-monitor")
+            rows.map { it["target"] } shouldBe listOf("http://irrelevant.com", "local/my-app", "http://irrelevant.com")
+            // The page stays where it was
+            incidents.expectQuery("sortedBy=MONITOR_NAME")
+        }
+
+        "the CSV export of a custom range can be downloaded" {
+            createIncidents()
+            createOldIncident()
+
+            val page = newPage()
+            val incidents = IncidentListPage(page)
+            val filters = incidents.pagedList
+            incidents.navigate()
+            filters.openFilters()
+            filters.filter("from").typeRangeEnd(daysAgo(OLD_INCIDENT_AGE_DAYS + 2))
+            filters.filter("to").typeRangeEnd(daysAgo(OLD_INCIDENT_AGE_DAYS - 2))
+            assertThat(incidents.rows).hasCount(1)
+
+            val content = Files.readAllBytes(incidents.exportCsv().path()).decodeToString()
+            parseCsv(content).map { it["monitor_name"] } shouldBe listOf("Old Incident Monitor")
+        }
+
+        "the CSV export button is only an icon on small screens, as tall as the buttons next to it" {
+            val page = newPage()
+            val incidents = IncidentListPage(page)
+            incidents.navigate()
+            val label = incidents.csvExportButton.getByText(Messages.exportCsv())
+            assertThat(label).isVisible()
+            heightOf(incidents.csvExportButton) shouldBe heightOf(incidents.refreshButton)
+
+            page.setViewportSize(MOBILE_WIDTH, MOBILE_HEIGHT)
+            assertThat(label).isHidden()
+            assertThat(incidents.csvExportButton).isVisible()
+            assertThat(incidents.csvExportButton).hasAccessibleName(Messages.exportCsv())
+            heightOf(incidents.csvExportButton) shouldBe heightOf(incidents.refreshButton)
         }
 
         "an incident of the list leads to its details page" {
@@ -354,6 +557,7 @@ class IncidentListUiTest(
         const val MOBILE_HEIGHT = 812
         const val OLD_INCIDENT_AGE_DAYS = 10L
         const val INCIDENT_COUNT = PageRequest.DEFAULT_SIZE + 2L
+        const val RANGE_APPLY_WAIT_MS = 1500.0
 
         // The ones of createIncidents(), and a resolved one
         const val INCIDENTS_WITH_A_RESOLVED_ONE = 3

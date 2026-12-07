@@ -19,6 +19,7 @@ private class TestFilters(params: QueryParams) : ListFilters {
     val enabled = yesNoFilter(params, "enabled", label = "Enabled")
     val status = multiChoiceFilter(params, "status", label = "Status", enumOptions(TestStatus.entries) { it.name })
     override val all: List<ListFilter> = listOf(name, enabled, status)
+    override val periodOrRange: PeriodOrRange? = null
 }
 
 private class OtherFilters(params: QueryParams) : ListFilters {
@@ -28,6 +29,7 @@ private class OtherFilters(params: QueryParams) : ListFilters {
     }
     val since = dateTimeFilter(params, "since", label = "Since")
     override val all: List<ListFilter> = listOf(id, resolved, since)
+    override val periodOrRange: PeriodOrRange? = null
 }
 
 private fun otherQueryOf(vararg params: Pair<String, String>): ListQuery<TestSortField, OtherFilters> {
@@ -254,6 +256,16 @@ class ListQueryTest : BehaviorSpec({
                 query.fragmentUrl("/things/fragments/list") shouldBe
                     "/things/fragments/list?name=a+%26+b&status=UP&status=DOWN&sortedBy=STARTED_AT&sortOrder=DESC" +
                     "&page=2&size=10"
+            }
+        }
+
+        `when`("the list is exported") {
+            val query = queryOf("name" to "a & b", "sortedBy" to "STARTED_AT", "page" to "2", "size" to "10")
+
+            then("the filters and the sorting are kept, but every page of it is exported") {
+                query.exportUrl("/api/things/export/csv") shouldBe
+                    "/api/things/export/csv?name=a+%26+b&sortedBy=STARTED_AT"
+                queryOf().exportUrl("/api/things/export/csv") shouldBe "/api/things/export/csv"
             }
         }
 

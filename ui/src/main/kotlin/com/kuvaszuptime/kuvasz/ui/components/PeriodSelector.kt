@@ -9,10 +9,10 @@ import java.time.Duration
 
 /**
  * [customOptionLabel] adds an option without a period, which can't be picked, only shown when something else than a
- * period is selected, e.g. a range of dates.
+ * period is selected, e.g. a range of dates: it's the selected one if [selected] is null.
  */
 internal fun FlowContent.periodSelector(
-    selected: Duration,
+    selected: Duration?,
     options: List<Duration> = UIDefaults.PERIOD_SELECTOR_OPTIONS,
     customOptionLabel: String? = null,
     configure: SELECT.() -> Unit = {},
@@ -24,6 +24,7 @@ internal fun FlowContent.periodSelector(
             option {
                 value = ""
                 hidden = true
+                this.selected = selected == null
                 +label
             }
         }

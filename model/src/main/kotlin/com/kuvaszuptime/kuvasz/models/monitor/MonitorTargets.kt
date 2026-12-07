@@ -1,6 +1,12 @@
 package com.kuvaszuptime.kuvasz.models.monitor
 
 import com.kuvaszuptime.kuvasz.jooq.MonitorRecord
+import com.kuvaszuptime.kuvasz.jooq.tables.records.DnsMonitorRecord
+import com.kuvaszuptime.kuvasz.jooq.tables.records.DockerMonitorRecord
+import com.kuvaszuptime.kuvasz.jooq.tables.records.HttpMonitorRecord
+import com.kuvaszuptime.kuvasz.jooq.tables.records.IcmpMonitorRecord
+import com.kuvaszuptime.kuvasz.jooq.tables.records.TcpMonitorRecord
+import com.kuvaszuptime.kuvasz.models.monitor.http.safeDisplayUrl
 import jakarta.validation.ValidationException
 
 /**
@@ -49,6 +55,15 @@ fun MonitorRecord.needsTargetValidationOnSave(
  */
 fun MonitorRecord.displayTarget(value: String): String =
     MonitorTemplates.renderOrNull(value, metaValuesAsMap()) ?: value
+
+fun MonitorRecord.targetLabel(): String? = when (this) {
+    is HttpMonitorRecord -> safeDisplayUrl
+    is IcmpMonitorRecord -> displayTarget(host)
+    is TcpMonitorRecord -> "${displayTarget(host)}:$port"
+    is DnsMonitorRecord -> displayTarget(host)
+    is DockerMonitorRecord -> "$dockerHost/${displayTarget(container)}"
+    else -> null
+}
 
 /**
  * Its message is safe to show anywhere, it never contains the value of the target.

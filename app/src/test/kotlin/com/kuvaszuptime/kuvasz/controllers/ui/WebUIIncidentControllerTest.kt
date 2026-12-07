@@ -73,6 +73,27 @@ class WebUIIncidentControllerTest(
                 }
             }
 
+            `when`("a range and the incidents of the disabled monitors are asked for") {
+
+                then("they are bound, and kept in the URL") {
+                    val query = "from=2026-11-30T10:00:00Z&to=2026-11-30T12:00:59.999Z&includeDisabled=true"
+
+                    replacedUrlOf("/incidents/fragments/list?$query") shouldBe "/incidents" +
+                        "?from=2026-11-30T10%3A00Z&to=2026-11-30T12%3A00%3A59.999Z&includeDisabled=true"
+                }
+            }
+
+            `when`("a range is invalid, e.g. in a URL edited by hand") {
+
+                then("it's ignored instead of failing the request") {
+                    val query = "from=2026-11-30T12:00:00Z&to=2026-11-30T10:00:00Z"
+
+                    statusOf("/incidents?$query") shouldBe HttpStatus.OK.code
+                    statusOf("/incidents/fragments/list?$query") shouldBe HttpStatus.OK.code
+                    statusOf("/incidents/fragments/list?from=nope&to=2026-11-30T10:00:00Z") shouldBe HttpStatus.OK.code
+                }
+            }
+
             `when`("the requested page is past the end of the list") {
                 val monitorId = createHttpMonitor(httpMonitorRepository).id
                 repeat(INCIDENT_COUNT) { index ->

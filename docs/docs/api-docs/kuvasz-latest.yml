@@ -3442,11 +3442,42 @@ paths:
         explode: false
         schema:
           type: string
-          description: "An ISO-8601 Duration string, default P7D"
+          description: "An ISO-8601 Duration string, e.g. P7D: returns the incidents\
+            \ that were open at any time of this long period until now. Use it instead\
+            \ of from and to. If none of them is given, it's P7D."
+          nullable: true
+      - name: from
+        in: query
+        description: "The start of a range (inclusive), as an ISO-8601 date-time:\
+          \ returns the incidents that were open at any time of the range. It has\
+          \ to be given together with to, instead of period."
+        explode: false
+        schema:
+          type: string
+          format: date-time
+          nullable: true
+      - name: to
+        in: query
+        description: "The end of a range (inclusive), as an ISO-8601 date-time, later\
+          \ than from. It has to be given together with from, instead of period."
+        explode: false
+        schema:
+          type: string
+          format: date-time
           nullable: true
       - name: includeResolved
         in: query
         description: "If false, only ongoing incidents are returned, default true"
+        explode: false
+        schema:
+          type: boolean
+          nullable: true
+      - name: includeDisabled
+        in: query
+        description: "If true, the incidents of the disabled monitors are returned\
+          \ too, default false. The SSL incidents of a monitor with a disabled SSL\
+          \ check count as the ones of a disabled monitor. A monitor given by its\
+          \ ID (monitorId) is never left out for being disabled."
         explode: false
         schema:
           type: boolean
@@ -3509,6 +3540,128 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PagedResult_IncidentDto_"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceError"
+      security:
+      - apiKey: []
+      - bearerAuth: []
+  /api/v3/incidents/export/csv:
+    get:
+      tags:
+      - Incidents
+      summary: Download the export of the incidents in CSV format
+      operationId: getCsvIncidentsExport
+      parameters:
+      - name: monitorId
+        in: query
+        explode: false
+        schema:
+          type: integer
+          format: int64
+          nullable: true
+      - name: period
+        in: query
+        explode: false
+        schema:
+          type: string
+          description: "An ISO-8601 Duration string, e.g. P7D: returns the incidents\
+            \ that were open at any time of this long period until now. Use it instead\
+            \ of from and to. If none of them is given, it's P7D."
+          nullable: true
+      - name: from
+        in: query
+        description: "The start of a range (inclusive), as an ISO-8601 date-time:\
+          \ returns the incidents that were open at any time of the range. It has\
+          \ to be given together with to, instead of period."
+        explode: false
+        schema:
+          type: string
+          format: date-time
+          nullable: true
+      - name: to
+        in: query
+        description: "The end of a range (inclusive), as an ISO-8601 date-time, later\
+          \ than from. It has to be given together with from, instead of period."
+        explode: false
+        schema:
+          type: string
+          format: date-time
+          nullable: true
+      - name: includeResolved
+        in: query
+        description: "If false, only ongoing incidents are returned, default true"
+        explode: false
+        schema:
+          type: boolean
+          nullable: true
+      - name: includeDisabled
+        in: query
+        description: "If true, the incidents of the disabled monitors are returned\
+          \ too, default false. The SSL incidents of a monitor with a disabled SSL\
+          \ check count as the ones of a disabled monitor. A monitor given by its\
+          \ ID (monitorId) is never left out for being disabled."
+        explode: false
+        schema:
+          type: boolean
+          nullable: true
+      - name: type
+        in: query
+        description: Returns only the incidents of this type
+        explode: false
+        schema:
+          nullable: true
+          allOf:
+          - $ref: "#/components/schemas/IncidentType"
+      - name: name
+        in: query
+        description: "Returns only the incidents whose monitor's name or display name\
+          \ contains this text, without regard to the case of the letters"
+        explode: false
+        schema:
+          type: string
+          nullable: true
+      - name: sortedBy
+        in: query
+        description: "The field to sort the incidents by. Without sortedBy and sortOrder,\
+          \ the latest started incidents come first (STARTED_AT, DESC). ID is the\
+          \ ID of the event of the incident. MONITOR_NAME sorts by the display name\
+          \ of the monitors, or by their name if they have no display name. Incidents\
+          \ with the same value are sorted by their type and the ID of their event.\
+          \ When sorted by ENDED_AT, the ongoing incidents (which haven't ended yet)\
+          \ come last, whatever the order is."
+        explode: false
+        schema:
+          nullable: true
+          allOf:
+          - $ref: "#/components/schemas/IncidentSortField"
+      - name: sortOrder
+        in: query
+        description: "The order of the sorting, ASC if it's not given"
+        explode: false
+        schema:
+          nullable: true
+          allOf:
+          - $ref: "#/components/schemas/SortOrder"
+      responses:
+        "200":
+          description: Successful query
+          content:
+            text/csv:
+              schema:
+                type: string
+        "400":
+          description: Bad request
+          content:
+            text/csv; charset=utf-8:
+              schema:
+                $ref: "#/components/schemas/ServiceError"
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceError"
       security:
       - apiKey: []
       - bearerAuth: []
@@ -3536,11 +3689,42 @@ paths:
         explode: false
         schema:
           type: string
-          description: "An ISO-8601 Duration string, default P7D"
+          description: "An ISO-8601 Duration string, e.g. P7D: returns the incidents\
+            \ that were open at any time of this long period until now. Use it instead\
+            \ of from and to. If none of them is given, it's P7D."
+          nullable: true
+      - name: from
+        in: query
+        description: "The start of a range (inclusive), as an ISO-8601 date-time:\
+          \ returns the incidents that were open at any time of the range. It has\
+          \ to be given together with to, instead of period."
+        explode: false
+        schema:
+          type: string
+          format: date-time
+          nullable: true
+      - name: to
+        in: query
+        description: "The end of a range (inclusive), as an ISO-8601 date-time, later\
+          \ than from. It has to be given together with from, instead of period."
+        explode: false
+        schema:
+          type: string
+          format: date-time
           nullable: true
       - name: includeResolved
         in: query
         description: "If false, only ongoing incidents are returned, default true"
+        explode: false
+        schema:
+          type: boolean
+          nullable: true
+      - name: includeDisabled
+        in: query
+        description: "If true, the incidents of the disabled monitors are returned\
+          \ too, default false. The SSL incidents of a monitor with a disabled SSL\
+          \ check count as the ones of a disabled monitor. A monitor given by its\
+          \ ID (monitorId) is never left out for being disabled."
         explode: false
         schema:
           type: boolean
@@ -3603,6 +3787,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PagedResult_IncidentDto_"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceError"
       security:
       - apiKey: []
       - bearerAuth: []

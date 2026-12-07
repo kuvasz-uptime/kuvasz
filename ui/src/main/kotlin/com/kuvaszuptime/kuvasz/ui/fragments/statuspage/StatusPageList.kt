@@ -31,6 +31,7 @@ class StatusPageListFilters internal constructor(params: QueryParams) : ListFilt
     val public: ChoiceFilter<Boolean> = yesNoFilter(params, "public", Messages.public())
 
     override val all: List<ListFilter> = listOf(name, public)
+    override val periodOrRange: PeriodOrRange? = null
 }
 
 typealias StatusPageListQuery = ListQuery<StatusPageSortField, StatusPageListFilters>

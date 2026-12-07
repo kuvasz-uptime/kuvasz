@@ -93,11 +93,11 @@ class WebUIPushMonitorController(
     fun pushMonitorHeartbeats(@PathVariable monitorId: Long, request: HttpRequest<*>): String {
         val query = pushHeartbeatListQuery(request.queryParams(), monitorId)
         val filters = query.filters
-        val range = filters.range
+        val range = filters.periodOrRange.range
         val heartbeats = fetchListPage(query.pageRequest) { pageRequest ->
             monitorActions.getHeartbeatsPage(
                 monitorId = monitorId,
-                period = if (range == null) filters.period.value else null,
+                period = if (range == null) filters.periodOrRange.period.value else null,
                 from = range?.first,
                 to = range?.second,
                 type = filters.type.value,

@@ -33,4 +33,5 @@ object ListDefaults {
     val INCIDENT_SORTING = Sorting(IncidentSortField.STARTED_AT, SortOrder.DESC)
     val INCIDENT_PERIOD: Duration = Duration.ofDays(INCIDENT_PERIOD_DAYS)
     const val INCIDENT_INCLUDE_RESOLVED = true
+    const val INCIDENT_INCLUDE_DISABLED = false
 }

@@ -256,7 +256,7 @@ The note above about the fields that _Kubernetes_ fills in is true for these rou
 
 ### Security context
 
-The chart runs _Kuvasz_ as a **non-root user and group** (`1000:1000`), **without any capabilities**, and with a **read-only root filesystem** by default. The only place _Kuvasz_ writes to is `/tmp` (the temporary files of the [YAML exports](../management/examples.md#backup-restore-with-yaml)), which the chart always mounts as an `emptyDir` volume, so you don't need to add one yourself.
+The chart runs _Kuvasz_ as a **non-root user and group** (`1000:1000`), **without any capabilities**, and with a **read-only root filesystem** by default. The only place _Kuvasz_ writes to is `/tmp` (the temporary files of the [YAML](../management/examples.md#backup-restore-with-yaml) and [CSV](../features/incidents.md#exporting-incidents) exports), which the chart always mounts as an `emptyDir` volume, so you don't need to add one yourself.
 
 ```yaml title="values.yaml (defaults)"
 podSecurityContext:

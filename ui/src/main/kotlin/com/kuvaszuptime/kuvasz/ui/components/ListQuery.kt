@@ -4,7 +4,9 @@ import com.kuvaszuptime.kuvasz.i18n.Messages
 import com.kuvaszuptime.kuvasz.models.dto.pagination.SortOrder
 import com.kuvaszuptime.kuvasz.models.pagination.PageRequest
 import com.kuvaszuptime.kuvasz.models.pagination.Sorting
+import com.kuvaszuptime.kuvasz.ui.icons.*
 import com.kuvaszuptime.kuvasz.ui.utils.*
+import java.time.Duration
 import java.time.OffsetDateTime
 
 // The values of a query parameter of a request by its name, none if it's absent
@@ -185,12 +187,52 @@ internal fun yesNoFilter(params: QueryParams, param: String, label: String): Cho
         options = yesNoOptions(),
     )
 
+/** An end of a custom range, [param] being its name in the query parameters and in the scripts too. */
+internal enum class RangeEnd(val param: String, val icon: Icon) {
+    FROM("from", Icon.ARROW_BAR_RIGHT),
+    TO("to", Icon.ARROW_BAR_TO_RIGHT);
+
+    val label: String
+        get() = when (this) {
+            FROM -> Messages.metricsFromLabel()
+            TO -> Messages.metricsToLabel()
+        }
+}
+
+/**
+ * The period of a list until now, or a custom range instead of it, in the parameters [period], `from` and `to`. The
+ * [range] is the one of [from] and [to] if both of them are given, and the start is the earlier one, otherwise it's the
+ * [period]. In a filter panel, its three filters are shown as one, and they count as one filter too.
+ */
+class PeriodOrRange internal constructor(
+    val period: DefaultedChoiceFilter<Duration>,
+    val from: DateTimeFilter,
+    val to: DateTimeFilter,
+) {
+    val range: Pair<OffsetDateTime, OffsetDateTime>? = from.value?.let { start ->
+        to.value?.takeIf { start.isBefore(it) }?.let { end -> start to end }
+    }
+
+    val filters: List<ListFilter> = listOf(period, from, to)
+
+    val isActive: Boolean = range != null || period.isActive
+
+    internal val appliedFilters: List<ListFilter> = if (range == null) listOf(period) else listOf(from, to)
+}
+
+internal fun periodOrRange(params: QueryParams, period: DefaultedChoiceFilter<Duration>) = PeriodOrRange(
+    period,
+    from = dateTimeFilter(params, RangeEnd.FROM.param, RangeEnd.FROM.label),
+    to = dateTimeFilter(params, RangeEnd.TO.param, RangeEnd.TO.label),
+)
+
 internal fun <E : Enum<E>> enumOptions(values: List<E>, label: (E) -> String): List<FilterOption<E>> =
     values.map { FilterOption(it, queryValue = it.name, label = label(it)) }
 
 /** The filters of a paged list, in the order they are shown. */
 interface ListFilters {
     val all: List<ListFilter>
+    val periodOrRange: PeriodOrRange?
 }
 
 /**
@@ -209,7 +251,10 @@ class ListQuery<F : Enum<F>, out L : ListFilters> private constructor(
     private val defaultSorting: Sorting<F>,
 ) {
 
-    val activeFilterCount: Int = filters.all.count { it.isActive }
+    val activeFilterCount: Int = run {
+        val grouped = filters.periodOrRange?.filters.orEmpty()
+        filters.all.count { it.isActive && it !in grouped } + if (filters.periodOrRange?.isActive == true) 1 else 0
+    }
 
     private val navigationParams: Map<String, String> = navigationParamsOf(sorting, pageRequest)
 
@@ -233,6 +278,15 @@ class ListQuery<F : Enum<F>, out L : ListFilters> private constructor(
     /** The URL of the list's own requests, at [fragmentPath], with the same state. */
     internal fun fragmentUrl(fragmentPath: String): String = urlOf(fragmentPath, navigationParams)
 
+    internal fun exportUrl(exportPath: String): String {
+        val ignored = filters.periodOrRange?.run { filters - appliedFilters.toSet() }.orEmpty()
+        return urlOf(
+            exportPath,
+            navigationParamsOf(sorting, PageRequest(PageRequest.DEFAULT_PAGE, PageRequest.DEFAULT_SIZE)),
+            filters.all - ignored.toSet(),
+        )
+    }
+
     /** The initial state of the listQuery Alpine.js component of the list, see kuvasz.js */
     internal fun alpineState(): String = mapOf(
         "filters" to filters.all.associate { it.param to it.stateValue },
@@ -250,8 +304,12 @@ class ListQuery<F : Enum<F>, out L : ListFilters> private constructor(
         if (pageRequest.size != PageRequest.DEFAULT_SIZE) put(SIZE_PARAM, pageRequest.size.toString())
     }
 
-    private fun urlOf(path: String, navigationParams: Map<String, String>): String {
-        val params = filters.all.flatMap { filter -> filter.queryValues.map { filter.param to it } } +
+    private fun urlOf(
+        path: String,
+        navigationParams: Map<String, String>,
+        filters: List<ListFilter> = this.filters.all,
+    ): String {
+        val params = filters.flatMap { filter -> filter.queryValues.map { filter.param to it } } +
             navigationParams.toList()
         return if (params.isEmpty()) {
             path

@@ -34,6 +34,7 @@ class MonitorListFilters internal constructor(params: QueryParams, availableCate
     )
 
     override val all: List<ListFilter> = listOf(name, category, enabled, uptimeStatus)
+    override val periodOrRange: PeriodOrRange? = null
 }
 
 /** The filters of the HTTP monitor list: the ones of [monitor], plus the ones of the SSL checks. */
@@ -58,6 +59,7 @@ class HttpMonitorListFilters internal constructor(params: QueryParams, available
     val sslCheckEnabled: ChoiceFilter<Boolean> = yesNoFilter(params, "sslCheckEnabled", Messages.sslCheckSwitchLabel())
 
     override val all: List<ListFilter> = monitor.all + listOf(sslStatus, sslCheckEnabled)
+    override val periodOrRange: PeriodOrRange? = null
 }
 
 /**

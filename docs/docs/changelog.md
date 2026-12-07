@@ -9,6 +9,13 @@
 
      If the value of a request header already contained `{{`, `{%` or `{#`, it's read as a template now, check the [**upgrade notes**](upgrade-notes.md#upgrade-to-v4100) for what to do.
 
+- **Exporting the incidents as CSV**: the _Incidents_ page has an _Export_ button now, which downloads **every incident that matches the filters**, with the details of their monitors, e.g. its ID, its name and its target (the URL, the host or the container it checks, but never a [sensitive URL](management/http-monitors.md#sensitive-url)). You can get the same file from the API (`GET /api/v3/incidents/export/csv`). Check the [**documentation**](features/incidents.md#exporting-incidents) for the columns of the file ([#596](https://github.com/kuvasz-uptime/kuvasz/issues/596)).
+- **New filters for the incidents**: on the _Incidents_ page, you can choose a **custom range** between two dates instead of a period, the same way as on the charts, and you can also list the incidents of the **disabled monitors**, which were only shown so far if you filtered for the ID of the monitor. Both of them are available in the v3 API too (`from` and `to`, `includeDisabled`). Check the [**documentation**](features/incidents.md#incident-list) for all the filters.
+
+### Improvements
+
+- **Simpler monitor ID filter**: the monitor ID filter of the _Incidents_ page is a simple text field now, without the buttons that changed the ID one by one.
+
 ### Security
 
 - **Stricter rules for hosts and containers**: the host of an ICMP, TCP or DNS monitor, and the container of a Docker monitor **can't be empty, start with a hyphen (`-`), or contain spaces or control characters** now. Such a value could never be a valid target, and a host starting with `-` could even be read as an option by the `ping` command, which also gets a `--` before the host now, so the host is never read as an option. The existing monitors keep working: a value that was saved before is only checked again when you change it (or the meta values, if it's a template), and the checks of the monitor report it if it can't be used.
@@ -18,6 +25,9 @@
 - **A sensitive URL could show up in the notifications**: a few URLs were accepted, but couldn't be used for the checks, e.g. one with a `%` that isn't followed by two hexadecimal digits (like `?discount=50%off`, instead of `50%25off`). Every check of such a monitor failed with an error that contained the **whole URL**, even if it was marked as [sensitive](management/http-monitors.md#sensitive-url), and this error was sent in the notifications. Such a URL is rejected now when you save the monitor. If you already have one, nothing breaks when you upgrade, but its checks fail with an error that doesn't contain the URL, until you fix it.
 - **Abandoned header changes came back on the Web UI**: if you added or removed a request header or an expected header in the form of an HTTP monitor, and closed the form without saving, the changes showed up again the next time you opened the form, until you reloaded the page. The form starts from the saved headers now.
 - **Deleting from a list didn't work on iPhones and iPads**: on iOS and iPadOS, in every browser, the "Are you sure?" dialog of deleting a monitor, a status page or a maintenance window from its list froze the page. None of its buttons did anything, and the only way out was to reload the page. The dialog works on these devices now ([#607](https://github.com/kuvasz-uptime/kuvasz/issues/607)).
+- **An old incident of a disabled monitor was listed in every period**: if a monitor was disabled during an incident, the incident was never resolved, so when you filtered for the ID of the monitor, it was listed even if the chosen period started long after the monitor was disabled. Such an incident counts as open until its last update now.
+- **A YAML backup could be outdated**: if you downloaded the YAML backup of your monitors, status pages or maintenance windows twice within a minute, your browser could give you the first file again, without the changes you made in the meantime. Every download contains the current state now.
+- **The YAML backups left temporary files behind**: every time you downloaded a YAML backup, a copy of it stayed in the `/tmp` folder of _Kuvasz_. These files are deleted now as soon as the backup is downloaded.
 
 ## 4.9.0 <small>2026-11-29</small> { id="4.9.0" data-toc-label="4.9.0" }
 

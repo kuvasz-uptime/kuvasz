@@ -34,6 +34,16 @@ object PaginationDocs {
             "name of the monitors, or by their name if they have no display name. Incidents with the same value are " +
             "sorted by their type and the ID of their event. When sorted by ENDED_AT, the ongoing incidents (which " +
             "haven't ended yet) come last, whatever the order is."
+    const val INCIDENT_PERIOD =
+        "An ISO-8601 Duration string, e.g. P7D: returns the incidents that were open at any time of this long period " +
+            "until now. Use it instead of from and to. If none of them is given, it's P7D."
+    const val INCIDENT_FROM = "The start of a range (inclusive), as an ISO-8601 date-time: returns the incidents " +
+        "that were open at any time of the range. It has to be given together with to, instead of period."
+    const val INCIDENT_INCLUDE_DISABLED =
+        "If true, the incidents of the disabled monitors are returned too, default false. The SSL incidents of a " +
+            "monitor with a disabled SSL check count as the ones of a disabled monitor. A monitor given by its ID " +
+            "(monitorId) is never left out for being disabled."
+    const val INCIDENT_TYPE_FILTER = "Returns only the incidents of this type"
     const val INCIDENT_NAME_FILTER =
         "Returns only the incidents whose monitor's name or display name contains this text, without regard to the " +
             "case of the letters"

@@ -16,6 +16,7 @@ import com.kuvaszuptime.kuvasz.services.export.ExportHandler
 import com.kuvaszuptime.kuvasz.services.maintenance.MaintenanceWindowActions
 import com.kuvaszuptime.kuvasz.services.maintenance.MaintenanceWindowImporter
 import com.kuvaszuptime.kuvasz.validation.validated
+import io.micronaut.http.HttpResponse
 import io.micronaut.http.HttpStatus
 import io.micronaut.http.MediaType
 import io.micronaut.http.annotation.Consumes
@@ -25,7 +26,6 @@ import io.micronaut.http.annotation.Produces
 import io.micronaut.http.annotation.QueryValue
 import io.micronaut.http.annotation.Status
 import io.micronaut.http.multipart.CompletedFileUpload
-import io.micronaut.http.server.types.files.SystemFile
 import io.micronaut.scheduling.TaskExecutors
 import io.micronaut.scheduling.annotation.ExecuteOn
 import io.micronaut.validation.Validated
@@ -44,6 +44,7 @@ import tools.jackson.core.JacksonException
 import tools.jackson.databind.node.ObjectNode
 import tools.jackson.dataformat.yaml.YAMLMapper
 import tools.jackson.module.kotlin.readValue
+import java.io.InputStream
 
 @Controller("${API_V2_PREFIX}/maintenance-windows", produces = [MediaType.APPLICATION_JSON])
 @Validated
@@ -173,13 +174,13 @@ class MaintenanceWindowController(
     )
     @Produces(MediaType.APPLICATION_YAML)
     @ExecuteOn(TaskExecutors.BLOCKING)
-    override fun getYamlMaintenanceWindowsExport(): SystemFile {
+    override fun getYamlMaintenanceWindowsExport(): HttpResponse<InputStream> {
         val export = mapOf(
             MaintenanceWindowConfig.CONFIG_PREFIX to maintenanceWindowActions.getMaintenanceWindowsExport()
                 .map { MaintenanceWindowExportDto.fromRecord(it) }
         )
 
-        return exportHandler.createYamlFileFrom(fileNamePrefix = EXPORT_FILE_NAME_PREFIX, content = export)
+        return exportHandler.createYamlDownloadFrom(fileNamePrefix = EXPORT_FILE_NAME_PREFIX, content = export)
     }
 
     @ApiResponses(

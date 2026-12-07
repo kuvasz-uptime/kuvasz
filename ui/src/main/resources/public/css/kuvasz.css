@@ -387,3 +387,9 @@ div.ts-wrapper.form-select.plugin-clear_button > div.ts-control > div.clear-butt
 .accordion-item:has(.is-invalid) .accordion-error-icon {
     display: inline-flex;
 }
+
+/* A file icon is taller than the text of a button, but it must not make the button taller */
+.btn .file-icon {
+    --tblr-file-icon-size: 1.75rem;
+    margin-block: -0.5rem;
+}

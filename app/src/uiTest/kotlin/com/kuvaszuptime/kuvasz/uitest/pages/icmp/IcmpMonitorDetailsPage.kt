@@ -62,11 +62,6 @@ class IcmpMonitorDetailsPage(private val page: Page) {
     val pauseControl: Locator get() = toggleButton.locator(".icon-tabler-player-pause")
     val resumeControl: Locator get() = toggleButton.locator(".icon-tabler-player-play")
 
-    // Typing is applied when the input changes (i.e. on blur or Enter), just like in the browser
-    fun typeRangeEnd(picker: Locator, value: String) {
-        picker.fill(value)
-        picker.dispatchEvent("change")
-    }
 
     fun navigate(monitorId: Long) {
         page.navigate("/icmp-monitors/$monitorId")

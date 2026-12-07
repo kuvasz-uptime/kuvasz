@@ -12,6 +12,7 @@ import com.kuvaszuptime.kuvasz.models.pagination.PageRequest
 import com.kuvaszuptime.kuvasz.repositories.PushMonitorRepository
 import com.kuvaszuptime.kuvasz.uitest.PlaywrightSupport
 import com.kuvaszuptime.kuvasz.uitest.UiTestSpec
+import com.kuvaszuptime.kuvasz.uitest.pages.common.typeRangeEnd
 import com.kuvaszuptime.kuvasz.uitest.pages.push.PushMonitorDetailsPage
 import com.kuvaszuptime.kuvasz.util.getCurrentTimestamp
 import com.microsoft.playwright.Locator
@@ -323,8 +324,8 @@ class PushMonitorDetailsUiTest(private val pushMonitorRepository: PushMonitorRep
 
             // A range far in the past has nothing in it
             page.waitForRequest({ listUrl in it.url() && "from=" in it.url() && "&to=" in it.url() }) {
-                details.typeRangeEnd(details.metricsRangeFrom, "2024-01-05 10:30")
-                details.typeRangeEnd(details.metricsRangeTo, "2024-01-06 08:00")
+                details.metricsRangeFrom.typeRangeEnd("2024-01-05 10:30")
+                details.metricsRangeTo.typeRangeEnd("2024-01-06 08:00")
             }
             assertThat(details.noHeartbeats).isVisible()
         }

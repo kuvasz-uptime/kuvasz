@@ -253,6 +253,40 @@ class AuthenticationTest(
             }
         }
 
+        given("the CSV export of the incidents") {
+            val exportPath = "/api/v3/incidents/export/csv"
+
+            `when`("an anonymous user calls it") {
+                val exception = shouldThrow<HttpClientResponseException> {
+                    client.exchange(HttpRequest.GET<Any>(exportPath).accept("text/csv")).awaitFirst()
+                }
+
+                then("it should return 401") {
+                    exception.status shouldBe HttpStatus.UNAUTHORIZED
+                }
+            }
+
+            `when`("a user provides the right API key") {
+                val request = HttpRequest.GET<Any>(exportPath).accept("text/csv").header("X-API-KEY", TEST_API_KEY)
+                val response = client.exchange(request).awaitFirst()
+
+                then("it should return 200") {
+                    response.status shouldBe HttpStatus.OK
+                }
+            }
+
+            `when`("a user is authenticated via a JWT cookie, like on the web UI") {
+                val request = HttpRequest.GET<Any>(exportPath)
+                    .accept("text/csv")
+                    .header(HttpHeaders.COOKIE, "JWT=${getValidJWT(client, authConfig)}")
+                val response = client.exchange(request).awaitFirst()
+
+                then("it should return 200") {
+                    response.status shouldBe HttpStatus.OK
+                }
+            }
+        }
+
         // Only the web UI calls the internal endpoints, so the API key is not accepted there
         given("an internal API endpoint") {
 

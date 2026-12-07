@@ -240,6 +240,7 @@ class StatusPageControllerTest(
                         this shouldContain Regex("filename=\"kuvasz-status-pages-export-\\d+\\.yml\"")
                     }
                     response.headers[HttpHeaders.CONTENT_TYPE] shouldBe MediaType.APPLICATION_YAML
+                    response.headers[HttpHeaders.CACHE_CONTROL] shouldBe "no-store"
 
                     val exportedPagesRaw = yamlMapper.readTree(responseBody)["status-pages"].shouldNotBeNull()
                     val parsedPages =

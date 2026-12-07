@@ -1,5 +1,7 @@
 package com.kuvaszuptime.kuvasz.ui.components
 
+import com.iodesystems.htmx.Htmx.Companion.hx
+import com.kuvaszuptime.kuvasz.i18n.Messages
 import com.kuvaszuptime.kuvasz.ui.*
 import com.kuvaszuptime.kuvasz.ui.CSSClass.*
 import com.kuvaszuptime.kuvasz.ui.icons.*
@@ -41,5 +43,24 @@ internal fun FlowContent.buttonWithIcon(
         content()
         icon(icon)
         +label
+    }
+}
+
+internal fun FlowContent.csvExportButton(id: String, href: String, outOfBand: Boolean) {
+    a(href = href) {
+        this.id = id
+        classes(BTN)
+        testId("csv-export-button")
+        ariaLabel(Messages.exportCsv())
+        if (outOfBand) hx { swapOob() }
+        span {
+            classes(FILE_ICON)
+            attributes["data-type"] = "csv"
+            attributes["aria-hidden"] = "true"
+        }
+        span {
+            classes(D_NONE, D_MD_BLOCK, MS_2)
+            +Messages.exportCsv()
+        }
     }
 }

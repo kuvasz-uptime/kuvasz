@@ -643,7 +643,7 @@ class MaintenanceWindowControllerTest(
                     monitors = listOf(MonitorID(MonitorType.HTTP_SSL, monitor.name)),
                     categories = listOf("Payments", "Search"),
                 )
-                createMaintenanceWindow(dslContext, name = "Manual window", global = true)
+                createMaintenanceWindow(dslContext, name = "Manual window ✓", global = true)
 
                 val request = HttpRequest.GET<Any>("/api/v2/maintenance-windows/export/yaml")
                     .accept(MediaType.APPLICATION_YAML)
@@ -658,6 +658,7 @@ class MaintenanceWindowControllerTest(
                         this shouldContain Regex("filename=\"kuvasz-maintenance-windows-export-\\d+\\.yml\"")
                     }
                     response.headers[HttpHeaders.CONTENT_TYPE] shouldBe MediaType.APPLICATION_YAML
+                    response.headers[HttpHeaders.CACHE_CONTROL] shouldBe "no-store"
 
                     val exportedRaw = yamlMapper.readTree(responseBody)["maintenance-windows"].shouldNotBeNull()
                     val parsed =
@@ -673,7 +674,7 @@ class MaintenanceWindowControllerTest(
                         cronWindow.categories shouldContainExactlyInAnyOrder setOf("Payments", "Search")
                     }
                     parsed.forOne { manualWindow ->
-                        manualWindow.name shouldBe "Manual window"
+                        manualWindow.name shouldBe "Manual window ✓"
                         manualWindow.global shouldBe true
                         manualWindow.cron.shouldBeNull()
                         manualWindow.categories.shouldBeEmpty()
