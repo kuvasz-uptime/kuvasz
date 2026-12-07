@@ -261,7 +261,7 @@ def test_probe_and_push_metrics():
 
 
 def snapshot(rows: int, bytes_: int, commits: int):
-    tables = {t: {"rows": 0, "inserted": 0, "bytes": 0} for t in a.LOG_AND_EVENT_TABLES}
+    tables = {t: {"rows": 0, "inserted": 0, "bytes": 0} for t in a.LOG_TABLES}
     tables["http_latency_log"] = {"rows": rows, "inserted": rows, "bytes": bytes_}
     return {"xact_commit": commits, "xact_rollback": 0, "tup_inserted": rows, "tup_updated": 0, "tup_deleted": 0,
             "blks_read": 10, "blks_hit": 990, "temp_bytes": 0, "deadlocks": 0, "database_bytes": 50 * 2**20,
@@ -278,6 +278,15 @@ def test_db_metrics():
     assert result["cache_hit_ratio"] == pytest.approx(900 / 910, abs=1e-4)
     # 1 row/s for 7 days, 100 bytes each
     assert result["check_log_projected_mb"] == round(86400 * 7 * 100 / 2**20, 1)
+
+
+def test_db_metrics_counts_the_heartbeats_if_the_image_stores_them():
+    before, after = snapshot(100_000, 10_000_000, 0), snapshot(100_000, 10_000_000, 0)
+    after["tables"]["push_heartbeat_log"]["inserted"] = 600
+    assert a.db_metrics(before, after, WINDOW)["check_log_rows_per_s"] == 2.0
+    for s in (before, after):
+        del s["tables"]["push_heartbeat_log"]
+    assert a.db_metrics(before, after, WINDOW)["check_log_rows_per_s"] == 0.0
 
 
 def test_db_metrics_does_not_project_from_tiny_tables():

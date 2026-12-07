@@ -2,7 +2,7 @@ import subprocess
 
 import pytest
 
-from kbench import backfill
+from kbench import backfill, schema
 from kbench.backfill import (FLAP_EPISODE_EVERY_SECONDS, FLAP_EPISODE_SECONDS, NO_OUTAGE_BEFORE_END_SECONDS,
                              OUTAGE_EVERY_SECONDS, OUTAGE_SECONDS, MonitorRow, behavior_of, chunks, events_of, is_down,
                              log_insert_sql)
@@ -79,6 +79,43 @@ def test_only_successful_http_checks_write_a_row():
     tcp = log_insert_sql("tcp", "tcp_metrics_log")
     assert "WHERE (m.behavior" not in tcp
     assert "INSERT INTO tcp_metrics_log (monitor_id, created_at, latency_ms)" in tcp
+
+
+def test_push_monitors_write_their_received_and_missed_heartbeats():
+    sql = log_insert_sql("push", "push_heartbeat_log")
+    assert "INSERT INTO push_heartbeat_log (monitor_id, created_at, type)" in sql
+    assert "THEN 'HEARTBEAT' ELSE 'MISSED' END)::push_heartbeat_type" in sql
+    assert "WHERE m.monitor_type = 'push' AND m.metrics" in sql
+    # A missed heartbeat is stored too, unlike a failed check of an HTTP monitor
+    assert "WHERE (m.behavior" not in sql
+
+
+class FakeConnection:
+    """Answers the queries of load_monitors(), as an image with or without the heartbeat history would do."""
+
+    def __init__(self, has_heartbeat_history: bool):
+        self.has_heartbeat_history = has_heartbeat_history
+        self.queries = []
+
+    def execute(self, query, params=None):
+        self.queries.append(query)
+        self.rows = [(1 if self.has_heartbeat_history else None,)] if "to_regclass" in query else []
+        return self
+
+    def fetchone(self):
+        return self.rows[0]
+
+    def fetchall(self):
+        return self.rows
+
+
+@pytest.mark.parametrize("has_heartbeat_history", [True, False])
+def test_the_heartbeat_history_is_loaded_only_if_the_image_has_it(has_heartbeat_history):
+    conn = FakeConnection(has_heartbeat_history)
+    assert ("push" in schema.history_tables(conn)) is has_heartbeat_history
+    backfill.load_monitors(conn, {})
+    push_query = next(q for q in conn.queries if "FROM push_monitor" in q)
+    assert ("heartbeat_history_enabled" in push_query) is has_heartbeat_history
 
 
 class RecordingStack:

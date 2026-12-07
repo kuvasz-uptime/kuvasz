@@ -14,7 +14,7 @@ from kbench import backfill, generate, schema
 from kbench.generate import BASE_SET_SIZE
 
 CONTAINER = "kb-disksize"
-IMAGE = "postgres:18-alpine"
+IMAGE = "postgres:19-trixie"
 
 # The per-check tables as the migrations leave them (model/src/main/resources/db/migration), without the foreign keys,
 # which don't take any space
@@ -58,9 +58,23 @@ CREATE INDEX docker_metrics_log_monitor_id_created_at_idx ON docker_metrics_log 
     INCLUDE (latency_ms, cpu_usage_percent, memory_usage_bytes, memory_limit_bytes, restart_count,
         container_created_at);
 CREATE INDEX docker_metrics_log_created_at_idx ON docker_metrics_log USING btree (created_at);
+
+CREATE TYPE push_heartbeat_type AS ENUM ('HEARTBEAT', 'FAILURE', 'MISSED', 'PAUSED', 'RESUMED');
+CREATE TABLE push_heartbeat_log (
+    id BIGSERIAL PRIMARY KEY, monitor_id BIGINT NOT NULL, type push_heartbeat_type NOT NULL, error TEXT NULL,
+    created_at TIMESTAMPTZ DEFAULT now() NOT NULL
+);
+CREATE INDEX push_heartbeat_log_monitor_id_created_at_idx ON push_heartbeat_log USING btree (monitor_id, created_at, id)
+    INCLUDE (type);
+CREATE INDEX push_heartbeat_log_created_at_idx ON push_heartbeat_log USING btree (created_at);
+CREATE INDEX push_heartbeat_log_pauses_idx ON push_heartbeat_log USING btree (monitor_id, created_at)
+    WHERE type IN ('PAUSED', 'RESUMED');
 """
 
-TABLES = {monitor_type: table for monitor_type, (table, _) in schema.CHECK_LOG_TABLES.items()}
+TABLES = {monitor_type: table for monitor_type, (table, _) in schema.CHECK_LOG_TABLES.items()} | {
+    "push": schema.HEARTBEAT_LOG_TABLE}
+# The setting that turns the history of a type on, for the types that don't have it by default
+HISTORY_SETTINGS = {"push": "heartbeat-history-enabled", "docker": "metrics-history-enabled"}
 # The first day of the history
 EPOCH = 1767225600  # 2026-01-01
 
@@ -71,7 +85,7 @@ def monitors_of(mix: str, monitors: int) -> list[backfill.MonitorRow]:
     ids = dict.fromkeys(generate.TYPES, 0)
     for m in generate.generate(generate.load_mix(mix), max(1, monitors // BASE_SET_SIZE)):
         ids[m.type] += 1
-        metrics = m.type != "push" and (m.type != "docker" or m.config.get("metrics-history-enabled", False))
+        metrics = m.type not in HISTORY_SETTINGS or m.config.get(HISTORY_SETTINGS[m.type], False)
         rows.append(backfill.MonitorRow(m.type, ids[m.type], m.interval, m.behavior, metrics))
     return rows
 

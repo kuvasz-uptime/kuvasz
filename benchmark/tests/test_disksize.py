@@ -11,10 +11,10 @@ def test_monitors_of_the_generated_set():
         "http": 450, "push": 150, "tcp": 100, "icmp": 100, "dns": 100, "docker": 100}
     # Ids are counted per type, like the tables of Kuvasz count them
     assert [m.id for m in by_type["tcp"]] == list(range(1, 101))
-    assert not any(m.metrics for m in by_type["push"])
     assert all(m.metrics for m in by_type["http"])
-    # Docker monitors write rows only with their metrics history on (30% of them)
+    # Docker and push monitors write rows only with their history on (30% of them)
     assert 25 <= sum(m.metrics for m in by_type["docker"]) <= 35
+    assert 40 <= sum(m.metrics for m in by_type["push"]) <= 50
 
 
 def test_insert_day_sql_fills_every_table_with_one_day():

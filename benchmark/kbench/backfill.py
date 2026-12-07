@@ -37,6 +37,7 @@ LOG_COLUMNS = {
         "restart_count": "CASE WHEN {up} THEN 0 END",
         "container_created_at": "CASE WHEN {up} THEN timestamptz '2025-12-01' END",
     },
+    "push": {"type": "(CASE WHEN {up} THEN 'HEARTBEAT' ELSE 'MISSED' END)::push_heartbeat_type"},
 }
 EVENT_COLUMNS = {"monitor_id", "status", "error", "started_at", "ended_at", "updated_at"}
 DOWN_ERROR = "Reason: Service Unavailable"
@@ -179,9 +180,10 @@ def log_insert_sql(monitor_type: str, table: str) -> str:
 
 def load_monitors(conn, expectations: dict) -> list[MonitorRow]:
     rows = []
+    push_history = "heartbeat_history_enabled" if "push" in schema.history_tables(conn) else "false"
     for monitor_type, table in schema.MONITOR_TABLES.items():
         interval = "heartbeat_interval" if monitor_type == "push" else "uptime_check_interval"
-        metrics = "false" if monitor_type == "push" else "metrics_history_enabled"
+        metrics = push_history if monitor_type == "push" else "metrics_history_enabled"
         for monitor_id, name, seconds, has_metrics in conn.execute(
             f"SELECT id, name, {interval}, {metrics} FROM {table}"
         ).fetchall():
@@ -192,7 +194,7 @@ def load_monitors(conn, expectations: dict) -> list[MonitorRow]:
 
 def check_columns(conn):
     """Fails early if a table got a required column that the load doesn't know about."""
-    tables = {t: {"monitor_id", "created_at", *LOG_COLUMNS[m]} for m, (t, _) in schema.CHECK_LOG_TABLES.items()}
+    tables = {t: {"monitor_id", "created_at", *LOG_COLUMNS[m]} for m, t in schema.history_tables(conn).items()}
     tables |= {t: EVENT_COLUMNS for t in schema.UPTIME_EVENT_TABLES.values()}
     for table, known in tables.items():
         required = {
@@ -286,8 +288,9 @@ def run(expectations: dict, days: int, log=print) -> dict:
     started = time.monotonic()
     end = int(time.time())
     start = end - days * 86400
-    log_tables = [t for t, _ in schema.CHECK_LOG_TABLES.values()]
     with db() as conn:
+        history_tables = schema.history_tables(conn)
+        log_tables = list(history_tables.values())
         check_columns(conn)
         monitors = load_monitors(conn, expectations)
         conn.execute(f"TRUNCATE {', '.join(log_tables + list(schema.UPTIME_EVENT_TABLES.values()))}")
@@ -304,7 +307,7 @@ def run(expectations: dict, days: int, log=print) -> dict:
         events = insert_events(conn, monitors, start, end)
         log(f"  backfill: {events:,} uptime events")
 
-    statements = [log_insert_sql(t, table) for t, (table, _) in schema.CHECK_LOG_TABLES.items()]
+    statements = [log_insert_sql(t, table) for t, table in history_tables.items()]
     days_to_load = chunks(start, end)
     with ThreadPoolExecutor(WORKERS) as pool:
         for done, _ in enumerate(pool.map(lambda c: load_chunk(c, statements, end), days_to_load), start=1):

@@ -45,7 +45,7 @@ and in the API, and at the last 24 hours on the charts of the monitors.
 |---------:|-------------:|----------------|---------|------------------|-------------------:|--------------------------------|
 |      500 |       768 MB | default        | 0.5 CPU | 0.5 CPU / 512 MB |             522 MB | :white_check_mark: worked well |
 |    1,000 |       768 MB | default        | 1 CPU   | 0.5 CPU / 512 MB |             524 MB | :white_check_mark: worked well |
-|    1,500 |         1 GB | `-Xmx384M`     | 1 CPU   | 0.5 CPU / 512 MB |             713 MB | :white_check_mark: worked well |
+|    1,500 |         1 GB | `-Xmx384M`     | 1 CPU   | 0.5 CPU / 512 MB |             702 MB | :white_check_mark: worked well |
 |    3,000 |         1 GB | `-Xmx512M`     | 1 CPU   | 1 CPU / 1 GB     |             801 MB | :white_check_mark: worked well |
 |    5,000 |       1.5 GB | `-Xmx768M`     | 1 CPU   | 1 CPU / 1 GB     |           1,138 MB | :white_check_mark: worked well |
 
@@ -86,7 +86,7 @@ How much space it needs depends on **how often your monitors are checked**, not 
 every check takes about **200 bytes** on the disk, and a check of a Docker monitor about **330 bytes**.
 
 The [heartbeat history](../management/push-monitors.md#heartbeat-history) of the push monitors (if you turn it on) is
-kept for the same number of days. Each heartbeat is stored like a check, so a push monitor needs about as much space
+kept for the same number of days. Each heartbeat takes about **210 bytes**, so a push monitor needs about as much space
 as a monitor that is checked as often as the heartbeats arrive.
 
 The uptime events (when a monitor went up or down) need very little space, even if you keep them for a year.
@@ -134,7 +134,7 @@ Here, 1 MB is 1,000,000 bytes, and 1 GB is 1,000 MB. The same calculation for on
 | 5 minutes      | 0.06 MB  | 0.46 MB          | 1.8 MB  | 5.2 MB  |
 | 15 minutes     | 0.02 MB  | 0.15 MB          | 0.6 MB  | 1.7 MB  |
 
-- **Push monitors** don't have such a history.
+- **Push monitors** store their heartbeats only if you turn on their heartbeat history (it's off by default).
 - HTTP monitors don't store anything for a failed check, so a monitor that is down needs less.
 
 ### Where the numbers come from
@@ -257,7 +257,7 @@ use for a few days.
 ## Good to know
 
 - **Restarts on small machines**: on our test machine, _Kuvasz_ needed about 50 seconds to start with 0.5 CPU and 500
-  monitors, and 20 to 35 seconds with 1 CPU and more monitors. On a slower machine, it takes longer. Its CPU is busy
+  monitors, and 10 to 35 seconds with 1 CPU and more monitors. On a slower machine, it takes longer. Its CPU is busy
   while it starts, so if you set a
   [response time threshold](../management/http-monitors.md#response-time-threshold) on your HTTP monitors, such a
   monitor might be reported as down right after a restart.
@@ -271,11 +271,12 @@ use for a few days.
 
 ## How we tested
 
-We ran _Kuvasz_ 4.6.0 with test sets of 500 to 5,000 monitors. The sets mixed every monitor type (about half of them
+We ran _Kuvasz_ 4.10.0 with test sets of 500 to 5,000 monitors. The sets mixed every monitor type (about half of them
 HTTP monitors, the rest push, ping, TCP, DNS and Docker monitors), and we repeated the 3,000-monitor test with three
 other mixes. Some of the monitored targets were slow, some were down, and some changed between up and down, like in
-real life. There was one status page with 50 monitors. During the tests, 5 virtual users used the web interface and
-the API at the same time.
+real life. Some push monitors kept a heartbeat history, and some of the other monitors used meta values in their
+targets. There was one status page with 50 monitors. During the tests, 5 virtual users used the web interface and the
+API at the same time.
 
 Before every test, we filled the database with 30 days of history of the monitors, as if they had been running for a
 month, and the virtual users looked at the last 30 days on the dashboard, the incidents, the status pages and in the
@@ -293,10 +294,10 @@ monitors.
 | Processor            | Apple M1 Pro (64-bit ARM), 10 cores: 8 performance cores and 2 efficiency cores               |
 | Memory               | 16 GB                                                                                        |
 | Disk                 | SSD                                                                                          |
-| Operating system     | macOS 26                                                                                     |
-| Docker               | Docker Desktop 29.8, with 8 CPUs and about 10 GB of memory                                   |
-| _Kuvasz_             | 4.6.0 (`linux/arm64`), Java 25                                                               |
-| Database             | PostgreSQL 18 (`postgres:18-alpine`), `shared_buffers` set to a quarter of its memory         |
+| Operating system     | macOS 27                                                                                     |
+| Docker               | Docker 29.10 (Docker Desktop), with 8 CPUs and about 10 GB of memory                         |
+| _Kuvasz_             | 4.10.0 (`linux/arm64`), Java 25                                                              |
+| Database             | PostgreSQL 19 (`postgres:19-trixie`), `shared_buffers` set to a quarter of its memory         |
 
 _Kuvasz_, the database and the monitored test targets all ran on this computer, each in its own container, with its
 own CPU and memory limits (the numbers in the tables above). The containers couldn't use swap.

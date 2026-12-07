@@ -37,6 +37,12 @@ def test_block_from_config_with_a_bigger_connection_pool():
     assert Block.from_config({**config, "db_pool_size": 10}, defaults, (50,)).db_pool_size == 10
 
 
+def test_block_from_config_without_some_features():
+    defaults = {"mix": "balanced", "heap": "ram75"}
+    config = {"name": "ramp-S", "kind": "ramp", "profile": "S", "without_features": ["meta_values"]}
+    assert Block.from_config(config, defaults, (1,)).without_features == ("meta_values",)
+
+
 def test_the_connection_pool_reaches_the_stack():
     settings = StackSettings("S1536", "xmx768", "dev", Path("gc"), db_pool_size=30)
     assert settings.env(load_profiles())["KUVASZ_DB_POOL_SIZE"] == "30"

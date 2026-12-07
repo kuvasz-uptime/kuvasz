@@ -18,6 +18,17 @@ CHECK_LOG_TABLES = {
     "dns": ("dns_metrics_log", "latency_ms"),
     "docker": ("docker_metrics_log", "latency_ms"),
 }
+# The received and missed heartbeats of the push monitors that keep a history of them (since 4.10.0). Not one of the
+# check logs: a heartbeat comes from the client, so it tells nothing about the timing of Kuvasz's own checks.
+HEARTBEAT_LOG_TABLE = "push_heartbeat_log"
+
+
+def history_tables(conn) -> dict[str, str]:
+    """The table of the per-check (or per-heartbeat) history of each type, as far as the image under test has it."""
+    tables = {monitor_type: table for monitor_type, (table, _) in CHECK_LOG_TABLES.items()}
+    if conn.execute("SELECT to_regclass(%s)", (HEARTBEAT_LOG_TABLE,)).fetchone()[0] is not None:
+        tables["push"] = HEARTBEAT_LOG_TABLE
+    return tables
 
 
 def current_statuses(conn) -> dict[str, dict]:
@@ -37,8 +48,8 @@ def current_statuses(conn) -> dict[str, dict]:
     return statuses
 
 
-def check_log_counts(conn) -> dict[str, int]:
+def history_counts(conn) -> dict[str, int]:
     return {
         monitor_type: conn.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
-        for monitor_type, (table, _) in CHECK_LOG_TABLES.items()
+        for monitor_type, table in history_tables(conn).items()
     }

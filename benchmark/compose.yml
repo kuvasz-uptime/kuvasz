@@ -11,7 +11,7 @@ x-target-defaults: &target-defaults
 
 services:
   postgres:
-    image: postgres:18-alpine
+    image: postgres:19-trixie
     container_name: kb-postgres
     restart: unless-stopped
     command:
@@ -48,7 +48,7 @@ services:
         ipv4_address: 172.31.89.6
 
   kuvasz:
-    image: kuvaszmonitoring/kuvasz:${KUVASZ_TAG:-4.5.0}
+    image: kuvaszmonitoring/kuvasz:${KUVASZ_TAG:-4.10.0}
     container_name: kb-kuvasz
     restart: "no" # a crash or an OOM kill has to stay visible, so it must not be restarted automatically
     environment:

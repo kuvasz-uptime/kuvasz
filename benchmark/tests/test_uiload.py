@@ -10,9 +10,11 @@ from kbench.uiload import (
     Targets,
     api_poll,
     dashboard_visit,
+    export_visit,
     incidents_visit,
     monitor_details_visit,
     monitor_list_visit,
+    parse_ids,
     parse_monitor_ids,
     rare_visits_of,
     refresh_schedule,
@@ -63,6 +65,33 @@ def test_the_details_refresh_their_heading_and_incidents_and_push_monitors_have_
     assert {p.name for p in visit.refreshes[0].probes} == {
         "ui_dns_monitor_heading", "ui_dns_monitor_incidents", "ui_dns_monitor_snapshot"}
     assert not any("stats" in name for name in paths_of(monitor_details_visit("push", 13, "P30D").probes))
+
+
+def test_a_push_monitor_with_a_heartbeat_history_loads_its_chart_and_its_list():
+    without = paths_of(monitor_details_visit("push", 13, "P30D").probes)
+    assert not any("chart" in name or "heartbeats" in name for name in without)
+    with_history = paths_of(monitor_details_visit("push", 13, "P30D", heartbeat_history=True).probes)
+    for period in ("P1D", "P30D"):
+        assert with_history[f"ui_push_monitor_chart_{period}"] == f"{CHARTS_PATH}/push/13?period={period}"
+        assert with_history[f"ui_push_monitor_heartbeats_{period}"] == (
+            f"/push-monitors/fragments/heartbeats/13?period={period}")
+
+
+def test_a_browser_knows_which_push_monitors_have_a_history():
+    for history_ids, expected in ((frozenset({13}), True), (frozenset({7}), False)):
+        targets = Targets(monitor_ids={"push": [13]}, push_history_ids=history_ids)
+        visit = Browser(targets, None, random.Random(1), []).visit("monitor_details")
+        assert any(p.name.startswith("ui_push_monitor_heartbeats") for p in visit.probes) is expected
+    # The ids of the types overlap, so only the push monitors count
+    http = Browser(Targets(monitor_ids={"http": [13]}, push_history_ids=frozenset({13})), None, random.Random(1), [])
+    assert not any("heartbeats" in p.name for p in http.visit("monitor_details").probes)
+
+
+def test_the_incidents_are_exported_if_the_image_can_do_it():
+    assert paths_of(export_visit("P30D", csv_export=True).probes) == {
+        "ui_export_yaml": "/api/v2/monitors/export/yaml",
+        "ui_export_incidents_csv": "/api/v3/incidents/export/csv?period=P30D"}
+    assert set(paths_of(export_visit("P30D", csv_export=False).probes)) == {"ui_export_yaml"}
 
 
 def test_the_details_of_an_image_without_the_incident_list():
@@ -130,3 +159,8 @@ def test_the_api_client_polls_the_v3_lists_and_the_heavier_figures_now_and_then(
 def test_parse_monitor_ids():
     assert parse_monitor_ids("http=12:13,tcp=40") == {"http": [12, 13], "tcp": [40]}
     assert parse_monitor_ids("") == {}
+
+
+def test_parse_ids():
+    assert parse_ids("12:13") == {12, 13}
+    assert parse_ids("") == frozenset()

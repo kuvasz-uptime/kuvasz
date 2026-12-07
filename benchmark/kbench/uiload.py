@@ -2,7 +2,7 @@
 real life, until it's stopped with SIGTERM/SIGINT:
 
 - Every UI user logs in, then opens one page after the other (mostly the dashboard, the monitor lists and the details
-  of a monitor, sometimes the incidents, rarely the status pages, the maintenance windows or the YAML export), reads
+  of a monitor, sometimes the incidents, rarely the status pages, the maintenance windows or the exports), reads
   each for a while, and in the meantime the page refreshes itself like it does in the browser: the dashboard and the
   lists every 30 seconds, the details of a monitor every 15 seconds, the public status page every 60 seconds. The
   charts of a monitor are loaded once, with their default period, and the user switches them to a longer one now and
@@ -32,6 +32,8 @@ MONITOR_TYPES = ("http", "push", "icmp", "tcp", "dns", "docker")
 # The incidents of a monitor's details page: a fragment of the monitor's own up to 4.5.0, of the incident list since
 LEGACY_INCIDENTS_PATH = "/{type}-monitors/fragments/details-uptime-incidents/{id}"
 INCIDENTS_PATH = "/incidents/fragments/monitor/{type}/{id}"
+# Since 4.10.0
+INCIDENTS_CSV_PATH = "/api/v3/incidents/export/csv"
 # The default period of the charts on the details page, and the longest one the period selector offers
 DEFAULT_CHART_PERIOD = "P1D"
 LONGEST_CHART_PERIOD = "P30D"
@@ -95,6 +97,8 @@ class Targets:
     status_page_id: int | None = None
     status_page_slug: str | None = None
     monitors: int = 0
+    # The push monitors with a heartbeat history
+    push_history_ids: frozenset[int] = frozenset()
 
     @property
     def default_status_page_status(self) -> int:
@@ -125,10 +129,16 @@ def chart_probe(monitor_type: str, monitor_id: int, period: str) -> Probe:
                  f"/api/internal/monitor-charts/{monitor_type}/{monitor_id}?period={period}")
 
 
+def heartbeats_probe(monitor_id: int, period: str) -> Probe:
+    """The list below the chart of a push monitor, in the period of the chart."""
+    return Probe(f"ui_push_monitor_heartbeats_{period}",
+                 f"/push-monitors/fragments/heartbeats/{monitor_id}?period={period}", htmx=True)
+
+
 def monitor_details_visit(monitor_type: str, monitor_id: int, chart_period: str | None,
-                          incidents_path: str = INCIDENTS_PATH) -> Visit:
-    """The details of a monitor. Push monitors have no charts. With a chart period, the user switches the charts to
-    it after they are loaded with the default one."""
+                          incidents_path: str = INCIDENTS_PATH, heartbeat_history: bool = False) -> Visit:
+    """The details of a monitor. Push monitors have a chart (and a list) only with a heartbeat history. With a chart
+    period, the user switches the charts to it after they are loaded with the default one."""
     heading = Probe(f"ui_{monitor_type}_monitor_heading",
                     f"/{monitor_type}-monitors/fragments/details-heading/{monitor_id}", htmx=True)
     incidents = Probe(f"ui_{monitor_type}_monitor_incidents",
@@ -140,10 +150,14 @@ def monitor_details_visit(monitor_type: str, monitor_id: int, chart_period: str 
         snapshot = Probe("ui_dns_monitor_snapshot", f"/dns-monitors/fragments/snapshot/{monitor_id}", htmx=True)
         probes.append(snapshot)
         refreshed.append(snapshot)
-    if monitor_type != "push":
-        probes.append(chart_probe(monitor_type, monitor_id, DEFAULT_CHART_PERIOD))
+    if monitor_type != "push" or heartbeat_history:
+        periods = [DEFAULT_CHART_PERIOD]
         if chart_period and chart_period != DEFAULT_CHART_PERIOD:
-            probes.append(chart_probe(monitor_type, monitor_id, chart_period))
+            periods.append(chart_period)
+        for period in periods:
+            probes.append(chart_probe(monitor_type, monitor_id, period))
+            if monitor_type == "push":
+                probes.append(heartbeats_probe(monitor_id, period))
     return Visit("monitor_details", tuple(probes), (Refresh(DETAILS_REFRESH, tuple(refreshed)),))
 
 
@@ -176,8 +190,11 @@ def maintenance_windows_visit() -> Visit:
     return Visit("maintenance_windows", (Probe("ui_maintenance_windows", "/maintenance-windows"),))
 
 
-def export_visit() -> Visit:
-    return Visit("export", (Probe("ui_export_yaml", "/api/v2/monitors/export/yaml"),))
+def export_visit(period: str | None, csv_export: bool) -> Visit:
+    probes = [Probe("ui_export_yaml", "/api/v2/monitors/export/yaml")]
+    if csv_export:
+        probes.append(Probe("ui_export_incidents_csv", f"{INCIDENTS_CSV_PATH}{period_query(period)}"))
+    return Visit("export", tuple(probes))
 
 
 @dataclass
@@ -189,6 +206,7 @@ class Browser:
     rng: random.Random
     rare_visits: list[str]
     incidents_path: str = INCIDENTS_PATH
+    csv_export: bool = True
 
     def __post_init__(self):
         slots = sorted(self.rng.sample(range(len(self.rare_visits) * 3), len(self.rare_visits)))
@@ -207,8 +225,9 @@ class Browser:
         if kind == "monitor_details" and self.targets.monitor_ids:
             monitor_type = self.rng.choice(sorted(self.targets.monitor_ids))
             longer = self.period or (LONGEST_CHART_PERIOD if self.rng.random() < LONGER_CHART_SHARE else None)
-            return monitor_details_visit(monitor_type, self.rng.choice(self.targets.monitor_ids[monitor_type]),
-                                         longer, self.incidents_path)
+            monitor_id = self.rng.choice(self.targets.monitor_ids[monitor_type])
+            heartbeat_history = monitor_type == "push" and monitor_id in self.targets.push_history_ids
+            return monitor_details_visit(monitor_type, monitor_id, longer, self.incidents_path, heartbeat_history)
         if kind == "incidents":
             return incidents_visit(self.period)
         if kind == "status_pages":
@@ -216,7 +235,7 @@ class Browser:
         if kind == "maintenance_windows":
             return maintenance_windows_visit()
         if kind == "export":
-            return export_visit()
+            return export_visit(self.period, self.csv_export)
         return dashboard_visit(self.period)
 
 
@@ -272,6 +291,11 @@ async def incidents_path_of(client: httpx.AsyncClient, targets: Targets) -> str:
     return LEGACY_INCIDENTS_PATH if response.status_code == 404 else INCIDENTS_PATH
 
 
+async def has_csv_export(client: httpx.AsyncClient) -> bool:
+    # The shortest period, so the detection itself doesn't export anything
+    return (await client.get(f"{INCIDENTS_CSV_PATH}?period=PT1S")).status_code != 404
+
+
 def refresh_schedule(visit: Visit, dwell: float) -> list[tuple[float, Refresh]]:
     """When the refreshes of the page fire while the user reads it, in order."""
     return sorted(
@@ -288,6 +312,7 @@ async def run_ui_user(user: int, browser: Browser, records: list, rng: random.Ra
                 try:
                     await ui.post("/auth/login", data=ADMIN_CREDENTIALS)
                     browser.incidents_path = await incidents_path_of(ui, browser.targets)
+                    browser.csv_export = await has_csv_export(ui)
                 except httpx.HTTPError:
                     await asyncio.sleep(5)
                     continue
@@ -349,12 +374,19 @@ def parse_monitor_ids(value: str) -> dict[str, list[int]]:
     return {monitor_type: [int(i) for i in ids.split(":")] for monitor_type, ids in pairs}
 
 
+def parse_ids(value: str) -> frozenset[int]:
+    """e.g. "12:13" """
+    return frozenset(int(i) for i in value.split(":") if i)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--users", type=int, default=5, help="everyone using Kuvasz, the API clients included")
     parser.add_argument("--api-clients", type=int, default=1, help="how many of the users are API clients")
     parser.add_argument("--monitor-ids", type=parse_monitor_ids, default={},
                         help="the monitors the users open of each type, e.g. http=12:13,tcp=40")
+    parser.add_argument("--push-history-ids", type=parse_ids, default=frozenset(),
+                        help="the ones of the opened push monitors that have a heartbeat history, e.g. 4:9")
     parser.add_argument("--status-page-id", type=int)
     parser.add_argument("--status-page-slug")
     parser.add_argument("--monitors", type=int, default=0, help="the number of monitors, which decides whether the "
@@ -364,7 +396,8 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--seed", type=int, default=0)
     args = parser.parse_args()
-    targets = Targets(args.monitor_ids, args.status_page_id, args.status_page_slug, args.monitors)
+    targets = Targets(args.monitor_ids, args.status_page_id, args.status_page_slug, args.monitors,
+                      args.push_history_ids)
     asyncio.run(run(args.users, args.api_clients, targets, args.period, args.out, args.seed))
 
 

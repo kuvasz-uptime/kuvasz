@@ -87,6 +87,21 @@ def test_build_report(tmp_path: Path):
         assert f"(charts/{chart}.png)" in report
 
 
+def test_the_report_names_every_image_it_compares(tmp_path: Path):
+    for name, tag, without in (("control", "4.6.0", ["meta_values"]), ("main", "4.10.0", [])):
+        write_block(tmp_path, name, "uiload", "S", [step_metrics(15, True)], 15, None)
+        block_file = tmp_path / name / "block.json"
+        block = json.loads(block_file.read_text()) | {"kuvasz_tag": tag}
+        block["block"]["without_features"] = without
+        block_file.write_text(json.dumps(block))
+
+    report = build_report(tmp_path)
+
+    assert "Image `kuvaszmonitoring/kuvasz:4.10.0`, `kuvaszmonitoring/kuvasz:4.6.0`, Docker:" in report
+    assert "heap `ram75`, image `4.6.0`, without meta_values" in report
+    assert "heap `ram75`, image `4.10.0` |" in report
+
+
 def test_crashed_step_row_has_every_column():
     from kbench.report import STEP_COLUMNS, STEP_HEADER, step_row
     crashed = {"scale": 40, "summary": {"stub_monitors": 4000, "real_slice_monitors": 18, "checks_per_second": 60},
