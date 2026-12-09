@@ -482,7 +482,7 @@ def collector_errors(samples: list[dict], window: Window) -> int:
 
 # --- database -----------------------------------------------------------------------------------------------------
 
-LOG_AND_EVENT_TABLES = [t for t, _ in schema.CHECK_LOG_TABLES.values()] + list(schema.UPTIME_EVENT_TABLES.values())
+LOG_TABLES = [t for t, _ in schema.CHECK_LOG_TABLES.values()] + [schema.HEARTBEAT_LOG_TABLE]
 
 
 def db_snapshot(conn) -> dict:
@@ -499,10 +499,11 @@ def db_snapshot(conn) -> dict:
     snapshot["database_bytes"] = conn.execute("SELECT pg_database_size(current_database())").fetchone()[0]
     # From the statistics instead of count(*): with a long history, counting would scan gigabytes right before the
     # measurement, pushing everything else out of the cache
+    tables = [*schema.history_tables(conn).values(), *schema.UPTIME_EVENT_TABLES.values()]
     stats = dict(
         (name, (live, inserted)) for name, live, inserted in conn.execute(
             "SELECT relname, n_live_tup, n_tup_ins FROM pg_stat_user_tables WHERE relname = ANY(%s)",
-            (LOG_AND_EVENT_TABLES,),
+            (tables,),
         ).fetchall()
     )
     snapshot["tables"] = {
@@ -511,7 +512,7 @@ def db_snapshot(conn) -> dict:
             "rows": stats.get(table, (0, 0))[0],
             "inserted": stats.get(table, (0, 0))[1],
         }
-        for table in LOG_AND_EVENT_TABLES
+        for table in tables
     }
     return snapshot
 
@@ -541,7 +542,7 @@ def top_statements(conn, limit: int = 10) -> list[dict]:
 
 def db_metrics(before: dict, after: dict, window: Window, latency_retention_days: int = 7) -> dict:
     seconds = window.seconds
-    log_tables = [t for t, _ in schema.CHECK_LOG_TABLES.values()]
+    log_tables = [t for t in LOG_TABLES if t in after["tables"]]
     rows_per_s = sum(after["tables"][t]["inserted"] - before["tables"][t]["inserted"] for t in log_tables) / seconds
     log_bytes = sum(after["tables"][t]["bytes"] for t in log_tables)
     log_rows = sum(after["tables"][t]["rows"] for t in log_tables)

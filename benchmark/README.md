@@ -62,8 +62,17 @@ A monitor set is a **mix** scaled by **N**: every mix defines a base set of 100 
 | [`infra`](config/mixes/infra.yml)                |   20 |   10 |  25 |   20 |  20 |      5 |
 
 The check intervals, the target behaviors, the failure count thresholds, and the share of the optional features (SSL
-checks, keyword matching, expected headers, DNS drift detection, docker metrics history, notifications to a webhook
-sink) are defined in [`config/distributions.yml`](config/distributions.yml). A mix can override any of them.
+checks, keyword matching, expected headers, DNS drift detection, docker metrics history, heartbeat history of the push
+monitors, targets that are templates of the monitor's meta values, notifications to a webhook sink) are defined in
+[`config/distributions.yml`](config/distributions.yml). A mix can override any of them.
+
+An image that doesn't have a feature yet needs a set without it. The rest of the set stays the same, so two images can
+still be compared:
+
+```shell
+uv run python -m kbench.run --kuvasz-tag 4.6.0 knee --profile M --scale 15 \
+  --without-features push_heartbeat_history,meta_values
+```
 
 Each target behavior implies what the monitor must report:
 
@@ -164,8 +173,9 @@ uv run python -m kbench.run --warmup 30 --measure 60 ramp --profile S --ladder 1
 - **A step** regenerates `kuvasz.yml`, restarts the Kuvasz container (Postgres keeps running, with all the history),
   then warms up for 2 minutes and measures for 5. The startup time with N monitors is recorded too.
 - **The UI load test** is a normal step, but during the measurement a few emulated users keep opening the dashboard,
-  the monitor lists of every type (including the requests that load the lists), a monitor's details page, and the API
-  lists. Big responses create a lot of short-lived data in the memory, so this shows if the heap is still big enough.
+  the monitor lists of every type (including the requests that load the lists), a monitor's details page, the exports,
+  and the API lists. Big responses create a lot of short-lived data in the memory, so this shows if the heap is still
+  big enough.
 - **The storm** watches a steady state for 3 minutes, then disconnects the targets of group b from the network for 4
   minutes, then reconnects them and watches the recovery for 3 more.
 
@@ -193,7 +203,8 @@ All of these must hold (the thresholds are in `config/profiles.yml`):
 - No false DOWN, no undetected DOWN.
 - Heartbeats: p99 below 1s, no errors.
 - UI/API requests: p95 below 2s, none above 10s, no errors. Reports, which add up the history of many monitors (the
-  dashboard's refreshed part, the status pages and the per-type stats API), get p95 below 5s and none above 15s.
+  dashboard's refreshed part, the status pages, the CSV export of the incidents and the per-type stats API),
+  get p95 below 5s and none above 15s.
 - No DB connection timeouts.
 
 A step also gets a warning if a stub target was busy (>80% CPU), since then the target might have been the bottleneck.
@@ -239,5 +250,6 @@ uv run pytest
   what's measured.
 - Kuvasz evaluates a push monitor only after its first heartbeat, so a `down` push client sends one, then goes silent,
   like a cron job that died.
+- A push monitor stores its heartbeats only if its heartbeat history is on (off by default, on for 30% of them).
 - A docker monitor writes a per-check row only if its metrics history is on (off by default, on for 30% of them), so
   the timing of the docker checks is measured on that subset.

@@ -54,7 +54,7 @@ targets:
   dns_cpus: 0.5
 
 defaults:
-  kuvasz_tag: "4.5.0"
+  kuvasz_tag: "4.10.0"
   mix: balanced
   heap: ram75
   # Multipliers of the 100-monitor base set. Capped at 5,000 monitors: beyond that, the target audience of the sizing
@@ -85,6 +85,7 @@ gates:
     - ui_default_status_page
     - api_status_page
     - api_default_status_page
+    - ui_export_incidents_csv
   hikari_timeouts: 0
 # A target above this CPU usage (% of a core) may have been the bottleneck instead of Kuvasz: the step gets a warning
 max_target_cpu_percent: 80

@@ -125,7 +125,9 @@ STEP_COLUMNS = STEP_HEADER.splitlines()[0].count("|") - 1
 
 def describe(block: dict) -> str:
     b = block["block"]
-    return f"profile **{b['profile']}**, mix `{b['mix']}`, heap `{b['heap']}`"
+    image = f", image `{block['kuvasz_tag']}`" if block.get("kuvasz_tag") else ""
+    without = f", without {', '.join(b['without_features'])}" if b.get("without_features") else ""
+    return f"profile **{b['profile']}**, mix `{b['mix']}`, heap `{b['heap']}`{image}{without}"
 
 
 def summary_table(blocks: list[dict], profiles_of: dict) -> str:
@@ -270,10 +272,12 @@ def build_report(campaign_dir: Path) -> str:
     environment_file = campaign_dir / "environment.json"
     environment = json.loads(environment_file.read_text()) if environment_file.exists() else {}
     ramps = [b for b in blocks if b["block"]["kind"] == "ramp"]
+    # A block knows its own image, since a campaign can compare several ones
+    tags = sorted({b["kuvasz_tag"] for b in blocks if b.get("kuvasz_tag")}) or [environment.get("kuvasz_tag", "?")]
     lines = [
         f"# Kuvasz capacity benchmark: {campaign_dir.name}",
         "",
-        f"Image `kuvaszmonitoring/kuvasz:{environment.get('kuvasz_tag', '?')}`, Docker: "
+        f"Image {', '.join(f'`kuvaszmonitoring/kuvasz:{tag}`' for tag in tags)}, Docker: "
         f"{environment.get('docker_cpus', '?')} CPUs, {fmt(environment.get('docker_memory_gb'), 1)} GB "
         f"({environment.get('docker_os', '?')}), host: {environment.get('host', '?')}.",
         "",

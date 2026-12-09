@@ -70,10 +70,11 @@ def main():
                                              "locally, defaults to the one in config/profiles.yml")
     parser.add_argument("--history-days", type=int, default=0,
                         help="days of uptime events and metrics to load before the start (see kbench/backfill.py)")
+    generate.add_without_features_argument(parser)
     args = parser.parse_args()
 
     out = ROOT / "generated"
-    summary = generate.write_step(out, args.mix, args.scale)
+    summary = generate.write_step(out, args.mix, args.scale, without_features=args.without_features)
     subprocess.run(["bash", str(ROOT / "stack" / "pki.sh")], check=True)
     expectations = json.loads((out / "expectations.json").read_text())
     pushers = json.loads((out / "pushers.json").read_text())
@@ -106,7 +107,7 @@ def main():
 
     with db() as conn:
         statuses = schema.current_statuses(conn)
-        log_counts = schema.check_log_counts(conn)
+        log_counts = schema.history_counts(conn)
     result = evaluate(expectations, statuses, time.time() - started, {p["name"]: p["grace"] for p in pushers})
 
     print(f"OK: {len(result['ok'])}, mismatches: {len(result['mismatch'])}, not due yet: {len(result['not_due'])}, "
@@ -118,7 +119,7 @@ def main():
         if e["behavior"] == "real":
             s = statuses.get(name, {})
             print(f"  {name}: {s.get('status')} {s.get('error') or ''}")
-    print(f"Per-check rows: {log_counts}")
+    print(f"Per-check and heartbeat rows: {log_counts}")
     print(f"Webhook hits: {webhook_hits()}")
     errors = [line for line in stack.kuvasz_logs().splitlines() if " ERROR " in line]
     print(f"ERROR lines in the Kuvasz log: {len(errors)}")
@@ -127,6 +128,8 @@ def main():
 
     if not args.keep:
         stack.reset()
+    if "push_heartbeat_history" in args.without_features:
+        log_counts.pop("push", None)
     failed = result["mismatch"] or errors or any(count == 0 for count in log_counts.values())
     raise SystemExit(1 if failed else 0)
 

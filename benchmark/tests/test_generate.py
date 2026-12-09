@@ -56,10 +56,17 @@ def test_group_b_gets_its_share_of_the_grouped_targets():
     assert share_b == pytest.approx(0.30, abs=0.02)
 
 
+def rendered(config: dict) -> dict:
+    """The config with its target rendered from its meta values, as Kuvasz would do."""
+    target = config.get("meta-values", {}).get("target", "")
+    return {key: value.replace("{{ metaValues.target }}", target) if isinstance(value, str) else value
+            for key, value in config.items()}
+
+
 def test_targets_match_the_behaviors():
     monitors = g.generate(g.load_mix("balanced"), 5)
     for m in monitors:
-        c = m.config
+        c = rendered(m.config)
         match m.type, m.behavior:
             case "http", "healthy":
                 assert c["url"].endswith("/ok")
@@ -101,6 +108,46 @@ def test_push_clients():
         assert len(m.push["secret"]) >= 36
         assert m.push["secret"] == m.config["client-secret"]
         assert 0.1 * m.interval - 1 <= m.push["grace"] <= 0.2 * m.interval + 1
+
+
+def test_some_push_monitors_keep_a_heartbeat_history():
+    monitors = [m for m in g.generate(g.load_mix("balanced"), 20) if m.type == "push"]
+    share = sum(m.config.get("heartbeat-history-enabled", False) for m in monitors) / len(monitors)
+    assert share == pytest.approx(0.30, abs=0.02)
+
+
+def test_some_targets_are_templates_that_render_to_the_same_target():
+    templated = g.generate(g.load_mix("balanced"), 20)
+    plain = g.generate(g.load_mix("balanced", ("meta_values",)), 20)
+    for monitor_type in g.TARGET_FIELDS:
+        of_type = [m for m in templated if m.type == monitor_type]
+        share = sum("meta-values" in m.config for m in of_type) / len(of_type)
+        assert share == pytest.approx(0.20, abs=0.03), monitor_type
+    for with_template, without in zip(templated, plain, strict=True):
+        assert ("meta-values" in with_template.config) == ("{{" in str(with_template.config))
+        config = rendered(with_template.config)
+        config.pop("meta-values", None)
+        assert config == without.config
+
+
+def test_the_meta_values_are_not_written_as_aliases(tmp_path: Path):
+    g.write_step(tmp_path, "balanced", 5)
+    written = (tmp_path / "kuvasz.yml").read_text()
+    assert "meta-values:" in written
+    assert "*id0" not in written
+
+
+def test_features_can_be_turned_off():
+    monitors = g.generate(g.load_mix("balanced", ("push_heartbeat_history", "meta_values")), 10)
+    assert not any("meta-values" in m.config or "heartbeat-history-enabled" in m.config for m in monitors)
+    assert any(m.config.get("metrics-history-enabled") for m in monitors)
+    with pytest.raises(ValueError, match="Unknown features"):
+        g.load_mix("balanced", ("heartbeat_history",))
+
+
+def test_parse_features():
+    assert g.parse_features("push_heartbeat_history, meta_values") == ("push_heartbeat_history", "meta_values")
+    assert g.parse_features("") == ()
 
 
 def test_unbalanced_mix_is_rejected(tmp_path, monkeypatch):

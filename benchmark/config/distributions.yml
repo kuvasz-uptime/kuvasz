@@ -41,3 +41,6 @@ features:
   http_head_method: 10 # only without a keyword
   dns_drift_detection: 20
   docker_metrics_history: 30
+  # Since 4.10.0, an older image needs `--without-features push_heartbeat_history,meta_values`
+  push_heartbeat_history: 30
+  meta_values: 20 # of every type but push: the target is a template of the monitor's meta values

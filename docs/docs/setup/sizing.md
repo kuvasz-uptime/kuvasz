@@ -43,11 +43,11 @@ and in the API, and at the last 24 hours on the charts of the monitors.
 
 | Monitors | Memory limit | Memory setting | CPU     | Database         | Highest memory use | Result                         |
 |---------:|-------------:|----------------|---------|------------------|-------------------:|--------------------------------|
-|      500 |       768 MB | default        | 0.5 CPU | 0.5 CPU / 512 MB |             522 MB | :white_check_mark: worked well |
-|    1,000 |       768 MB | default        | 1 CPU   | 0.5 CPU / 512 MB |             524 MB | :white_check_mark: worked well |
-|    1,500 |         1 GB | `-Xmx384M`     | 1 CPU   | 0.5 CPU / 512 MB |             713 MB | :white_check_mark: worked well |
-|    3,000 |         1 GB | `-Xmx512M`     | 1 CPU   | 1 CPU / 1 GB     |             801 MB | :white_check_mark: worked well |
-|    5,000 |       1.5 GB | `-Xmx768M`     | 1 CPU   | 1 CPU / 1 GB     |           1,138 MB | :white_check_mark: worked well |
+|      500 |       768 MB | default        | 0.5 CPU | 0.5 CPU / 512 MB |             490 MB | :white_check_mark: worked well |
+|    1,000 |       768 MB | default        | 1 CPU   | 0.5 CPU / 512 MB |             511 MB | :white_check_mark: worked well |
+|    1,500 |         1 GB | `-Xmx384M`     | 1 CPU   | 0.5 CPU / 512 MB |             702 MB | :white_check_mark: worked well |
+|    3,000 |         1 GB | `-Xmx512M`     | 1 CPU   | 1 CPU / 1 GB     |             754 MB | :white_check_mark: worked well |
+|    5,000 |       1.5 GB | `-Xmx768M`     | 1 CPU   | 1 CPU / 1 GB     |             991 MB | :white_check_mark: worked well |
 
 ### What "worked well" means
 
@@ -57,22 +57,22 @@ were at most 5 seconds.
 
 | What we checked                                                                    | Limit                                                     | Worst result in the tests above        |
 |------------------------------------------------------------------------------------|-----------------------------------------------------------|----------------------------------------|
-| How late the checks ran (compared to their interval), for every monitor type       | p99 at most 5 seconds (10% of the interval above 50 s)    | 2.4 seconds (Docker monitors), all other types below 1.5 seconds |
+| How late the checks ran (compared to their interval), for every monitor type       | p99 at most 5 seconds (10% of the interval above 50 s)    | 2.1 seconds (Docker monitors), all other types below 0.7 seconds |
 | Skipped checks                                                                     | at most 1 out of 100                                      | none                                   |
 | Monitors that were not checked at all                                              | none                                                      | none                                   |
 | Healthy targets reported as down                                                   | none                                                      | none                                   |
 | Failing targets not reported as down in time                                       | none                                                      | none                                   |
-| Pages of the web interface and API requests                                        | p95 at most 2 seconds, none above 10 seconds, no errors   | less than 1.6 seconds                  |
-| The dashboard, the status pages and the statistics of the API, which add up the history of many monitors | p95 at most 5 seconds, none above 15 seconds, no errors | 2.0 seconds |
-| Heartbeats of push monitors                                                        | p99 at most 1 second, no errors                           | 0.2 seconds                            |
+| Pages of the web interface and API requests                                        | p95 at most 2 seconds, none above 10 seconds, no errors   | less than 0.9 seconds                  |
+| The dashboard, the status pages and the statistics of the API, which add up the history of many monitors | p95 at most 5 seconds, none above 15 seconds, no errors | 2.1 seconds |
+| Heartbeats of push monitors                                                        | p99 at most 1 second, no errors                           | 0.1 seconds                            |
 | Database connection timeouts                                                       | none                                                      | none                                   |
 | _Kuvasz_ stopped or restarted                                                      | never                                                     | never                                  |
 
 We also tested 3,000 monitors with three other kinds of setups: mostly HTTP monitors, mostly Docker monitors, and
 mostly ping, TCP and DNS monitors. All of them worked well with 1 GB of memory, and used about the same amount of it
-(857 to 870 MB).
+(740 to 790 MB).
 
-CPU was never the problem: even with 5,000 monitors, _Kuvasz_ used about a third of its CPU on average. The database
+CPU was never the problem: even with 5,000 monitors, _Kuvasz_ used a bit more than a quarter of its CPU on average. The database
 needed even less: less than a fifth of its CPU on average (with short peaks to about 60%), and less than 400 MB of
 memory.
 
@@ -86,7 +86,7 @@ How much space it needs depends on **how often your monitors are checked**, not 
 every check takes about **200 bytes** on the disk, and a check of a Docker monitor about **330 bytes**.
 
 The [heartbeat history](../management/push-monitors.md#heartbeat-history) of the push monitors (if you turn it on) is
-kept for the same number of days. Each heartbeat is stored like a check, so a push monitor needs about as much space
+kept for the same number of days. Each heartbeat takes about **210 bytes**, so a push monitor needs about as much space
 as a monitor that is checked as often as the heartbeats arrive.
 
 The uptime events (when a monitor went up or down) need very little space, even if you keep them for a year.
@@ -134,7 +134,7 @@ Here, 1 MB is 1,000,000 bytes, and 1 GB is 1,000 MB. The same calculation for on
 | 5 minutes      | 0.06 MB  | 0.46 MB          | 1.8 MB  | 5.2 MB  |
 | 15 minutes     | 0.02 MB  | 0.15 MB          | 0.6 MB  | 1.7 MB  |
 
-- **Push monitors** don't have such a history.
+- **Push monitors** store their heartbeats only if you turn on their heartbeat history (it's off by default).
 - HTTP monitors don't store anything for a failed check, so a monitor that is down needs less.
 
 ### Where the numbers come from
@@ -256,8 +256,8 @@ use for a few days.
 
 ## Good to know
 
-- **Restarts on small machines**: on our test machine, _Kuvasz_ needed about 50 seconds to start with 0.5 CPU and 500
-  monitors, and 20 to 35 seconds with 1 CPU and more monitors. On a slower machine, it takes longer. Its CPU is busy
+- **Restarts on small machines**: on our test machine, _Kuvasz_ needed about 25 seconds to start with 0.5 CPU and 500
+  monitors, and 9 to 21 seconds with 1 CPU and more monitors. On a slower machine, it takes longer. Its CPU is busy
   while it starts, so if you set a
   [response time threshold](../management/http-monitors.md#response-time-threshold) on your HTTP monitors, such a
   monitor might be reported as down right after a restart.
@@ -271,17 +271,18 @@ use for a few days.
 
 ## How we tested
 
-We ran _Kuvasz_ 4.6.0 with test sets of 500 to 5,000 monitors. The sets mixed every monitor type (about half of them
+We ran _Kuvasz_ 4.10.0 with test sets of 500 to 5,000 monitors. The sets mixed every monitor type (about half of them
 HTTP monitors, the rest push, ping, TCP, DNS and Docker monitors), and we repeated the 3,000-monitor test with three
 other mixes. Some of the monitored targets were slow, some were down, and some changed between up and down, like in
-real life. There was one status page with 50 monitors. During the tests, 5 virtual users used the web interface and
-the API at the same time.
+real life. Some push monitors kept a heartbeat history, and some of the other monitors used meta values in their
+targets. There was one status page with 50 monitors. During the tests, 5 virtual users used the web interface and the
+API at the same time.
 
 Before every test, we filled the database with 30 days of history of the monitors, as if they had been running for a
 month, and the virtual users looked at the last 30 days on the dashboard, the incidents, the status pages and in the
 API, and at the last 24 hours on the charts of the monitors. The history was like in real life too: most monitors were up all the
 time, with a 10-minute outage every two weeks, a few were down, and a few went up and down for 2 hours twice a week.
-With 5,000 monitors and 30 days, the database was about 23 GB.
+With 5,000 monitors and 30 days, the database was about 24 GB.
 
 We measured the disk space separately, with the tables of _Kuvasz_ filled with the same kind of history of 1,000
 monitors.
@@ -293,10 +294,10 @@ monitors.
 | Processor            | Apple M1 Pro (64-bit ARM), 10 cores: 8 performance cores and 2 efficiency cores               |
 | Memory               | 16 GB                                                                                        |
 | Disk                 | SSD                                                                                          |
-| Operating system     | macOS 26                                                                                     |
-| Docker               | Docker Desktop 29.8, with 8 CPUs and about 10 GB of memory                                   |
-| _Kuvasz_             | 4.6.0 (`linux/arm64`), Java 25                                                               |
-| Database             | PostgreSQL 18 (`postgres:18-alpine`), `shared_buffers` set to a quarter of its memory         |
+| Operating system     | macOS 27                                                                                     |
+| Docker               | Docker 29.10 (Docker Desktop), with 8 CPUs and about 10 GB of memory                         |
+| _Kuvasz_             | 4.10.0 (`linux/arm64`), Java 25                                                              |
+| Database             | PostgreSQL 19 (`postgres:19-trixie`), `shared_buffers` set to a quarter of its memory         |
 
 _Kuvasz_, the database and the monitored test targets all ran on this computer, each in its own container, with its
 own CPU and memory limits (the numbers in the tables above). The containers couldn't use swap.

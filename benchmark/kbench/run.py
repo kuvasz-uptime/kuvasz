@@ -12,7 +12,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from kbench import analyze, backfill, generate, uiload
+from kbench import analyze, backfill, generate, schema, uiload
 from kbench.analyze import Window
 from kbench.collect import Collector
 from kbench.stack import (KUVASZ_CONTAINER, ROOT, Stack, StackSettings, container_running, container_state, db,
@@ -36,6 +36,7 @@ class Block:
     history_days: int = 0  # days of uptime events and metrics loaded before the step (knee and uiload blocks)
     ui_period: str | None = None  # the period the UI users pick on the dashboard and the charts (uiload blocks)
     db_pool_size: int = 10  # the database connections of Kuvasz
+    without_features: tuple[str, ...] = ()  # features of the monitor set to turn off (e.g. for an older image)
 
     @classmethod
     def from_config(cls, config: dict, defaults: dict, scales: tuple[int, ...]) -> "Block":
@@ -50,6 +51,7 @@ class Block:
             history_days=config.get("history_days", 0),
             ui_period=config.get("ui_period"),
             db_pool_size=config.get("db_pool_size", 10),
+            without_features=tuple(config.get("without_features", ())),
         )
 
 
@@ -99,6 +101,15 @@ def monitor_ids_of(conn, per_type: int = MONITORS_OPENED_PER_TYPE) -> dict[str, 
     return ids
 
 
+def push_history_ids_of(conn, push_ids: list[int]) -> list[int]:
+    """The ones of the given push monitors that have a heartbeat history."""
+    if "push" not in schema.history_tables(conn):
+        return []
+    return [row[0] for row in conn.execute(
+        "SELECT id FROM push_monitor WHERE heartbeat_history_enabled AND id = ANY(%s) ORDER BY id", (push_ids,)
+    ).fetchall()]
+
+
 def first_status_page(conn) -> tuple[int, str] | None:
     return conn.execute("SELECT id, slug FROM status_page ORDER BY id LIMIT 1").fetchone()
 
@@ -116,6 +127,7 @@ class StepRun:
         self.ui_load: subprocess.Popen | None = None
         self.http_monitor_id: int | None = None
         self.monitor_ids: dict[str, list[int]] = {}
+        self.push_history_ids: list[int] = []
         self.status_page: tuple[int, str] | None = None
         self.step_start = 0.0
         self.startup_seconds: float | None = None
@@ -132,6 +144,7 @@ class StepRun:
         with db() as conn:
             self.http_monitor_id = first_monitor_id(conn)
             self.monitor_ids = monitor_ids_of(conn)
+            self.push_history_ids = push_history_ids_of(conn, self.monitor_ids.get("push", []))
             self.status_page = first_status_page(conn)
         self.pusher = subprocess.Popen(
             [sys.executable, "-m", "kbench.pusher", "--pushers", str(self.pushers_file),
@@ -149,6 +162,8 @@ class StepRun:
         if self.monitor_ids:
             command += ["--monitor-ids",
                         ",".join(f"{t}={':'.join(map(str, ids))}" for t, ids in self.monitor_ids.items())]
+        if self.push_history_ids:
+            command += ["--push-history-ids", ":".join(map(str, self.push_history_ids))]
         if self.status_page is not None:
             command += ["--status-page-id", str(self.status_page[0]), "--status-page-slug", self.status_page[1]]
         if period:
@@ -213,7 +228,7 @@ class Runner:
         if step_dir.exists():
             shutil.rmtree(step_dir)  # a re-run step must not keep the files of the previous run
         step_dir.mkdir(parents=True)
-        summary = generate.write_step(GENERATED_DIR, block.mix, scale)
+        summary = generate.write_step(GENERATED_DIR, block.mix, scale, without_features=block.without_features)
         for name in ("summary.json", "expectations.json"):
             shutil.copy(GENERATED_DIR / name, step_dir / name)
         expectations = json.loads((GENERATED_DIR / "expectations.json").read_text())
@@ -243,7 +258,7 @@ class Runner:
         stack = Stack(dataclasses.replace(stack.settings, gc_log_dir=step_dir / "gc"), self.profiles)
         log(f"{block.name}: N={scale} ({summary['stub_monitors']} monitors, {summary['checks_per_second']} checks/s)")
         run = StepRun(stack, step_dir, expectations, GENERATED_DIR / "pushers.json")
-        metrics = {"block": block.name, "scale": scale, "summary": summary,
+        metrics = {"block": block.name, "scale": scale, "summary": summary, "kuvasz_tag": self.kuvasz_tag,
                    "settings": dataclasses.asdict(block) | {"scales": None}}
 
         try:
@@ -304,7 +319,7 @@ class Runner:
     def load_history(self, block: Block, block_dir: Path, stack: Stack, scale: int):
         """Imports the monitor set with a short start of Kuvasz, then loads the history of the monitors into the
         database. The database gets more resources for the load, then it's restarted with the ones of the profile."""
-        generate.write_step(GENERATED_DIR, block.mix, scale)
+        generate.write_step(GENERATED_DIR, block.mix, scale, without_features=block.without_features)
         expectations = json.loads((GENERATED_DIR / "expectations.json").read_text())
         log(f"{block.name}: importing the monitors to load {block.history_days} days of history")
         result = backfill.load_into(stack, expectations, block.history_days,
@@ -334,6 +349,7 @@ class Runner:
         log(f"{block.name}: N={scale} ({summary['stub_monitors']} monitors)")
         run = StepRun(stack, step_dir, expectations, GENERATED_DIR / "pushers.json")
         metrics = {"block": block.name, "scale": scale, "summary": summary, "kind": "storm",
+                   "kuvasz_tag": self.kuvasz_tag,
                    "settings": dataclasses.asdict(block) | {"scales": None}}
         group_b = {n for n, e in expectations.items() if e["group"] == "b"}
 
@@ -393,6 +409,7 @@ class Runner:
         failed = [s["scale"] for s in steps if not s["passed"]]
         result = {
             "block": dataclasses.asdict(block),
+            "kuvasz_tag": self.kuvasz_tag,
             "steps": steps,
             "last_pass": max(passed) if passed else None,
             "first_fail": min(failed) if failed else None,
@@ -484,6 +501,7 @@ def main():
                                             "its other steps are kept, the re-run ones are replaced")
         p.add_argument("--mix", default=defaults["mix"])
         p.add_argument("--heap", default=defaults["heap"], choices=sorted(profiles["heap_modes"]))
+        generate.add_without_features_argument(p)
         p.add_argument("--db-pool-size", type=int, default=10, help="the database connections of Kuvasz")
         if kind == "ramp":
             p.add_argument("--ladder", default=",".join(map(str, defaults["ladder"])))
@@ -514,7 +532,7 @@ def main():
         name = args.block_name or f"{args.command}-{args.profile}-{args.heap}"
         block = Block(name, args.command, args.profile, args.mix, args.heap, scales,
                       getattr(args, "users", 0), getattr(args, "history_days", 0), getattr(args, "ui_period", None),
-                      args.db_pool_size)
+                      args.db_pool_size, args.without_features)
         result = runner.run_block(block)
         log(f"{block.name}: last pass N={result['last_pass']}, first fail N={result['first_fail']}")
 

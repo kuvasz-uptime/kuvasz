@@ -1,4 +1,10 @@
-## 4.10.0 <small>2026-xx-xx</small> { id="4.10.0" data-toc-label="4.10.0" }
+## 4.10.0 <small>2026-12-10</small> { id="4.10.0" data-toc-label="4.10.0" }
+
+!!! question "Make your voice heard!"
+
+    There is a **short questionnaire about Kuvasz** in general, which you can fill out anonymously. It takes only a few minutes, and your feedback is highly appreciated as it helps me to focus on the most important features and improvements in the future. You can find it [**here**](https://forms.gle/Lb1q6CmW8eUgVbNr9).
+
+    _Thanks, Adam_
 
 ### Features
 
@@ -32,12 +38,6 @@
 - **The YAML backups left temporary files behind**: every time you downloaded a YAML backup, a copy of it stayed in the `/tmp` folder of _Kuvasz_. These files are deleted now as soon as the backup is downloaded.
 
 ## 4.9.0 <small>2026-11-29</small> { id="4.9.0" data-toc-label="4.9.0" }
-
-!!! question "Make your voice heard!"
-
-    There is a **short questionnaire about Kuvasz** in general, which you can fill out anonymously. It takes only a few minutes, and your feedback is highly appreciated as it helps me to focus on the most important features and improvements in the future. You can find it [**here**](https://forms.gle/Lb1q6CmW8eUgVbNr9).
-
-    _Thanks, Adam_
 
 !!! warning "Only for the Helm chart with its bundled database"
 

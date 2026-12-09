@@ -17,6 +17,9 @@ BASE_SET_SIZE = 100
 TYPES = ("http", "push", "tcp", "icmp", "dns", "docker")
 YAML_KEYS = {t: f"{t}-monitors" for t in TYPES}
 
+# The field of each type that can be a template of the meta values
+TARGET_FIELDS = {"http": "url", "tcp": "host", "icmp": "host", "dns": "host", "docker": "container"}
+
 GROUP_HOSTS = {
     "a": {"http": "172.31.89.10", "dns": "172.31.89.20"},
     "b": {"http": "172.31.89.11", "dns": "172.31.89.21"},
@@ -55,6 +58,8 @@ _STREAM_PRIMES = {
     "feature_5": 29,
     "feature_6": 31,
     "grace": 37,
+    "heartbeat_history": 41,
+    "meta_values": 43,
 }
 
 
@@ -89,7 +94,8 @@ class Monitor:
         return EXPECTED_STATUS[self.behavior]
 
 
-def load_mix(mix: str) -> dict:
+def load_mix(mix: str, without_features: tuple[str, ...] = ()) -> dict:
+    """The features listed in without_features are turned off, e.g. because the image under test doesn't have them yet."""
     distributions = yaml.safe_load((CONFIG_DIR / "distributions.yml").read_text())
     mix_config = yaml.safe_load((CONFIG_DIR / "mixes" / f"{mix}.yml").read_text())
     merged = {**distributions, **mix_config}
@@ -98,6 +104,9 @@ def load_mix(mix: str) -> dict:
     unknown = set(merged["types"]) - set(TYPES)
     if unknown:
         raise ValueError(f"Unknown monitor types in mix '{mix}': {unknown}")
+    if unknown := set(without_features) - set(merged["features"]):
+        raise ValueError(f"Unknown features: {sorted(unknown)}")
+    merged["features"] = {name: 0 if name in without_features else share for name, share in merged["features"].items()}
     return merged
 
 
@@ -136,6 +145,8 @@ def build_monitor(monitor_type: str, k: int, mix: dict) -> Monitor:
     config = {"name": name, **config, "failure-count-threshold": threshold}
     if stream("integration", k) < features["integration"] / 100:
         config["integrations"] = [WEBHOOK_INTEGRATION]
+    if monitor_type in TARGET_FIELDS and stream("meta_values", k) < features["meta_values"] / 100:
+        config = with_templated_target(monitor_type, config, GROUP_HOSTS[group]["http"])
 
     if monitor_type in ("push", "docker") or behavior == "timeout":
         group = None  # these targets are not part of a target group
@@ -143,6 +154,16 @@ def build_monitor(monitor_type: str, k: int, mix: dict) -> Monitor:
         push["name"] = name
         push["behavior"] = behavior
     return Monitor(name, monitor_type, behavior, interval, threshold, group, config, push)
+
+
+def with_templated_target(monitor_type: str, config: dict, http_host: str) -> dict:
+    """The same target, rendered from the meta values of the monitor. The meta values must not be shared between the
+    monitors: PyYAML would write them as aliases, and Kuvasz doesn't start with more than 50 of them."""
+    field_name = TARGET_FIELDS[monitor_type]
+    # The host of a URL only, so the monitors share a few templates, like the ones that share their settings in a YAML
+    value = http_host if monitor_type == "http" else config[field_name]
+    target = config[field_name].replace(value, "{{ metaValues.target }}")
+    return {**config, field_name: target, "meta-values": {"target": value, "environment": "bench"}}
 
 
 def flap_period(interval: int) -> int:
@@ -185,6 +206,8 @@ def _push(k, behavior, interval, group, features):
         "grace-period": grace,
         "category": "jobs",
     }
+    if stream("heartbeat_history", k) < features["push_heartbeat_history"] / 100:
+        config["heartbeat-history-enabled"] = True
     return config, {"secret": secret, "interval": interval, "grace": grace}
 
 
@@ -326,8 +349,9 @@ def build_expectations(monitors: list[Monitor], real_slice: dict | None) -> dict
     return expectations
 
 
-def write_step(out_dir: Path, mix_name: str, scale: int, with_real_slice: bool = True) -> dict:
-    mix = load_mix(mix_name)
+def write_step(out_dir: Path, mix_name: str, scale: int, with_real_slice: bool = True,
+               without_features: tuple[str, ...] = ()) -> dict:
+    mix = load_mix(mix_name, without_features)
     monitors = generate(mix, scale)
     real_slice = load_real_slice() if with_real_slice else None
     names = [m.name for m in monitors] + [
@@ -369,14 +393,26 @@ def summarize(monitors: list[Monitor], mix_name: str, scale: int, real_slice_siz
     }
 
 
+def parse_features(value: str) -> tuple[str, ...]:
+    return tuple(name.strip() for name in value.split(",") if name.strip())
+
+
+def add_without_features_argument(parser: argparse.ArgumentParser):
+    parser.add_argument("--without-features", type=parse_features, default=(),
+                        help="comma-separated features of config/distributions.yml to turn off, e.g. the ones an older "
+                             "image doesn't have yet")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mix", default="balanced")
     parser.add_argument("--scale", type=int, default=1, help=f"multiplier of the {BASE_SET_SIZE}-monitor base set")
     parser.add_argument("--out", type=Path, default=ROOT / "generated")
     parser.add_argument("--no-real-slice", action="store_true", help="leave out the real internet targets")
+    add_without_features_argument(parser)
     args = parser.parse_args()
-    summary = write_step(args.out, args.mix, args.scale, with_real_slice=not args.no_real_slice)
+    summary = write_step(args.out, args.mix, args.scale, with_real_slice=not args.no_real_slice,
+                         without_features=args.without_features)
     print(json.dumps(summary, indent=1))
 
 
