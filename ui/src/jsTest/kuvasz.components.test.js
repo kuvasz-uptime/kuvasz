@@ -2467,6 +2467,34 @@ test('TCP populateFrom copies a source and falls back to defaults', () => {
     assert.equal(form.metricsHistoryEnabled, true);
 });
 
+test('DNS populateFrom copies the DNS-specific settings into the request body and falls back to defaults', () => {
+    const form = upsertDnsMonitorForm(null, {}, 'category-select', false, 0);
+    const matchers = [{recordType: 'NS', matchType: 'EXACT', value: 'ns1.example.com'}];
+
+    form.populateFrom({
+        name: 'Src', host: 'example.com', resolverHost: 'a.gtld-servers.net', resolverPort: 5353, transport: 'TCP',
+        recordMatchers: matchers, expectedResponseCode: 'NOERROR', includeAllSections: true,
+        driftDetectionEnabled: true, driftRecordTypes: ['NS'],
+    });
+    const body = form.typeRequestBody();
+    assert.equal(body.resolverHost, 'a.gtld-servers.net');
+    assert.equal(body.resolverPort, 5353);
+    assert.equal(body.transport, 'TCP');
+    assert.deepEqual(body.recordMatchers, matchers);
+    assert.equal(body.includeAllSections, true);
+    assert.equal(body.driftDetectionEnabled, true);
+    assert.deepEqual(body.driftRecordTypes, ['NS']);
+
+    form.populateFrom(null);
+    assert.equal(form.resolverHost, '');
+    assert.equal(form.resolverPort, 53);
+    assert.equal(form.transport, 'UDP');
+    assert.deepEqual(form.recordMatchers, []);
+    assert.equal(form.includeAllSections, false);
+    assert.equal(form.driftDetectionEnabled, false);
+    assert.equal(form.typeRequestBody().includeAllSections, false);
+});
+
 // --------- DNS: metrics block ---------
 
 test('dnsMetricsBlock.transformData preserves null latency and has no packet-loss series', () => {

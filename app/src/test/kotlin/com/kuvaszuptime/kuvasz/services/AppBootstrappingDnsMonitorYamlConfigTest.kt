@@ -108,6 +108,7 @@ class AppBootstrappingDnsMonitorYamlConfigTest : StringSpec({
             secondMonitor.name shouldBe "test2"
             secondMonitor.metaValuesAsMap() shouldContainExactly mapOf("env" to "production")
             secondMonitor.ignoreConnectivityCheck shouldBe MonitorDefaults.IGNORE_CONNECTIVITY_CHECK
+            secondMonitor.includeAllSections shouldBe DnsMonitorDefaults.INCLUDE_ALL_SECTIONS
             secondMonitor.host shouldBe "kuvasz-uptime.dev"
             secondMonitor.uptimeCheckInterval shouldBe 60
             secondMonitor.enabled shouldBe DnsMonitorDefaults.MONITOR_ENABLED
@@ -130,6 +131,7 @@ class AppBootstrappingDnsMonitorYamlConfigTest : StringSpec({
             thirdMonitor.resolverPort shouldBe 5353
             thirdMonitor.transport shouldBe DnsTransport.TCP
             thirdMonitor.expectedResponseCode shouldBe DnsResponseCode.NXDOMAIN
+            thirdMonitor.includeAllSections shouldBe true
             thirdMonitor.driftDetectionEnabled shouldBe true
             thirdMonitor.driftRecordTypes.toList() shouldBe listOf(DnsRecordType.NS, DnsRecordType.MX)
             thirdMonitor.uptimeCheckInterval shouldBe 120

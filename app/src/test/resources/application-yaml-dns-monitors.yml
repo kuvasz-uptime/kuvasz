@@ -29,6 +29,7 @@ dns-monitors:
     resolver-port: 5353
     transport: TCP
     expected-response-code: NXDOMAIN
+    include-all-sections: true
     drift-detection-enabled: true
     drift-record-types:
       - NS

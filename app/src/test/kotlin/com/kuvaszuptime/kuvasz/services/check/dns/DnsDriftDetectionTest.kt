@@ -58,6 +58,7 @@ class DnsDriftDetectionTest(
                 resolverPort = monitor.resolverPort,
                 transport = monitor.transport,
                 timeoutMs = monitor.timeoutMs,
+                includeAllSections = monitor.includeAllSections,
                 driftRecordTypes = any(),
             )
         } returnsMany results.toList()
@@ -278,6 +279,20 @@ class DnsDriftDetectionTest(
                 monitorRepository.returningUpdate(
                     monitorRepository.findById(monitor.id, null).shouldNotBeNull()
                         .setMetaValues(mapOf("zone" to "example.org").toJsonNode())
+                )
+
+                then("the snapshot is dropped so it re-seeds on the next check") {
+                    snapshotRepository.getSnapshot(monitor.id).shouldBeNull()
+                }
+            }
+
+            `when`("the monitor starts reading every section of the responses") {
+                val monitor = createDnsMonitor(monitorRepository, driftDetectionEnabled = true)
+                snapshotRepository.upsert(monitor.id, mapOf(DnsRecordType.A to listOf("1.2.3.4")))
+
+                monitorRepository.returningUpdate(
+                    monitorRepository.findById(monitor.id, null).shouldNotBeNull()
+                        .setIncludeAllSections(true)
                 )
 
                 then("the snapshot is dropped so it re-seeds on the next check") {

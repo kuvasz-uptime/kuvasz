@@ -188,6 +188,11 @@ public class DnsMonitor extends TableImpl<DnsMonitorRecord> {
      */
     public final TableField<DnsMonitorRecord, JsonNode> META_VALUES = createField(DSL.name("meta_values"), SQLDataType.JSONB.nullable(false).defaultValue(DSL.field(DSL.raw("'{}'::jsonb"), SQLDataType.JSONB)), this, "", new JSONBtoJacksonConverter<JsonNode>(JsonNode.class));
 
+    /**
+     * The column <code>kuvasz.dns_monitor.include_all_sections</code>.
+     */
+    public final TableField<DnsMonitorRecord, Boolean> INCLUDE_ALL_SECTIONS = createField(DSL.name("include_all_sections"), SQLDataType.BOOLEAN.nullable(false).defaultValue(DSL.field(DSL.raw("false"), SQLDataType.BOOLEAN)), this, "");
+
     private DnsMonitor(Name alias, Table<DnsMonitorRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
     }

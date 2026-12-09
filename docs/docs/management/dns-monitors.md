@@ -30,6 +30,7 @@
           match-type: "CONTAINS"
           value: "v=spf1"
       expected-response-code: "NOERROR" # (8)!
+      include-all-sections: false # (21)!
       drift-detection-enabled: false # (9)!
       drift-record-types: # (10)!
         - "NS"
@@ -65,6 +66,7 @@
       18. **Ignore connectivity check**: Whether the monitor should keep being checked even while _Kuvasz_ considers its own outbound connectivity lost. Defaults to false.
       19. **Display name**: An optional name that is shown instead of the name, e.g. on the status pages and in the notifications. It doesn't have to be unique, and you can change it without losing the history of the monitor.
       20. **Meta values**: Your own values for the monitor (e.g. its customer or environment), which its host can use, e.g. `{{ metaValues.environment }}`, and so can the templates of your webhooks. Keys can only contain letters, digits and underscores. Defaults to empty.
+      21. **Include all sections**: Whether the record matchers and drift detection also read the AUTHORITY and ADDITIONAL sections of the response, not only the ANSWER section, e.g. to check the delegation of a domain and its glue records. Defaults to false.
 
 === "API (expert)"
 
@@ -323,6 +325,7 @@ The returned records and the values of your `EXACT` and `CONTAINS` matchers go t
     - `SOA` → `{mname} {rname} {serial} {refresh} {retry} {expire} {minimum}`
 - A **trailing dot is stripped** from the end of the value, so `mail.example.com.` and `mail.example.com` are the same thing. Note that this only applies to the very end: in a multi-field type where a name is *not* the last field - the `mname` and `rname` of an `SOA` - the dot after the name stays, so match those with `CONTAINS` rather than spelling out the whole record.
 - Everything is **lowercased**, since DNS names are case-insensitive.
+- `AAAA` records are written with **every group of the address spelled out** (`2001:db8:0:0:0:0:0:1`). An `EXACT` matcher also accepts the **short form** that `dig` prints (`2001:db8::1`), as both forms are the same address. `CONTAINS` and `REGEX` matchers are compared with the long form.
 - **Double quotes are removed** and **internal whitespace is collapsed** to single spaces.
 - `TXT` records are **rejoined from their 255-byte chunks** into the single logical value they represent. This matters for long records: a DKIM key or a long SPF record is split into chunks on the wire, and comparing them chunk by chunk would make any assertion on them impossible. In _Kuvasz_ you simply assert on the whole value.
 
@@ -435,6 +438,51 @@ The **DNS response code** the resolver is expected to return. The monitor is DOW
 
     This is what makes **negative monitoring** possible: point a monitor at a name that must *not* exist (a decommissioned host, or a wildcard that shouldn't be there) with `expected-response-code: "NXDOMAIN"`, and you'll be notified as soon as it starts resolving.
 
+### Include all sections
+
+<!-- md:version 4.10.0 -->
+<!-- md:default `false` -->
+<!-- md:type boolean -->
+<!-- md:yaml_prop `include-all-sections` -->
+
+Whether the [record matchers](#record-matchers) and [drift detection](#drift-detection) should also read the **AUTHORITY** and **ADDITIONAL** sections of the response, not only the **ANSWER** section.
+
+By default, only the ANSWER section is read, which holds the records of the name you asked for. Some answers keep the records you care about somewhere else, though. The most common case is a **delegation**: if you ask a nameserver of the parent zone (e.g. `e.gtld-servers.net` for the `com.` zone) about `google.com`, it doesn't answer the question itself. Instead, it points to the nameservers that can answer it. This kind of answer is called a **referral**:
+
+- the ANSWER section is **empty**,
+- the **NS records** of the delegation are in the AUTHORITY section,
+- the IPv4 and IPv6 addresses of these nameservers (the **glue records**) are in the ADDITIONAL section.
+
+When this setting is on, the records of these sections are checked as well. This way you can make sure that the parent zone sends visitors of your domain to the right nameservers, at the right addresses ([#614](https://github.com/kuvasz-uptime/kuvasz/issues/614)).
+
+```yaml title="Checking the delegation of google.com in the com. zone"
+dns-monitors:
+  - name: "google.com delegation"
+    host: "google.com"
+    uptime-check-interval: 300
+    resolver-host: "e.gtld-servers.net"
+    include-all-sections: true
+    record-matchers:
+      - record-type: "NS"
+        match-type: "EXACT"
+        value: "ns1.google.com"
+      - record-type: "A"
+        match-type: "EXACT"
+        value: "216.239.32.10"
+      - record-type: "AAAA"
+        match-type: "EXACT"
+        value: "2001:4860:4802:32::a"
+```
+
+Some things to know:
+
+- The records of a type are **grouped together, no matter which name they belong to**. In the example above, the `A` matcher passes if *any* of the nameservers has the address `216.239.32.10`. It can't tell which nameserver the address belongs to. The `NS` matcher is what checks the names of the nameservers. For the same reason, a value that shows up more than once (e.g. the same address for two names) is **listed only once**.
+- This is also why it's **off by default**. A nameserver that answers a question directly can also put the addresses of its own nameservers in the ADDITIONAL section. An `A` matcher could then pass because of the address of a nameserver, even if the record of your host is wrong. What a nameserver puts in these sections can also change from one answer to the next, so [drift detection](#drift-detection) could send notifications when nothing has changed. Turn it on only for the monitors that need it, typically the ones that ask a nameserver of the parent zone.
+- It **doesn't send more queries**. The same queries are sent, only more of their answers is read, so it doesn't make the checks slower.
+- Only the glue records of the nameservers **inside the delegated zone** (like `ns1.google.com` for `google.com`) must always be in the answer. The addresses of nameservers in another zone may be left out when the answer is too large, so a matcher on them can fail from time to time.
+- When the name you ask about **has no records of a type**, the answer can still carry the `SOA` record of its zone in the AUTHORITY section. So if you ask about `www.example.com`, an `SOA` matcher or [drift detection](#drift-detection) watching `SOA` checks the `SOA` of `example.com`. Its serial number changes every time the zone is edited, so drift detection would send a notification on every edit. Watch `SOA` only on the top of the zone (e.g. `example.com`).
+- Turning it on or off **discards the stored baseline** of [drift detection](#drift-detection), as the records it compares change.
+
 ## Drift detection
 
 ### Drift detection enabled
@@ -453,7 +501,7 @@ Some important properties of this mechanism:
 - Drift is evaluated **independently of the up/down status**. A monitor can be perfectly UP and still report drift - which is exactly the point, since a hijacked delegation or an accidental record change resolves just fine.
 - Drift **never marks a monitor DOWN** and **never creates an incident**. It is a notification-only event, similar in spirit to the HTTP redirect notification.
 - The **first successful check is silent**: it only seeds the baseline, since there is nothing to compare against yet.
-- If you change what the monitor queries or watches (e.g. its host, its resolver, its record matchers, or its [meta values](#meta-values), which its host can use), the stored baseline is **discarded**, and the next check seeds a new one silently.
+- If you change what the monitor queries or watches (e.g. its host, its resolver, its record matchers, whether it [includes all sections](#include-all-sections), or its [meta values](#meta-values), which its host can use), the stored baseline is **discarded**, and the next check seeds a new one silently.
 - A check that **failed or returned a non-`NOERROR` response** is never compared, because an empty answer section would otherwise look like every watched record having disappeared at once. This means drift detection is effectively inert on a monitor whose [expected response code](#expected-response-code) is not `NOERROR`: such a monitor is UP exactly when there are no records to compare.
 - Record order **doesn't matter**: answer sets are sorted before comparison, so a resolver rotating its round-robin answers won't trigger a notification.
 

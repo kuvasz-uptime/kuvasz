@@ -41,6 +41,12 @@ data class DnsMonitorCreateDto(
     )
     override val expectedResponseCode: DnsResponseCode = DnsResponseCode.NOERROR,
     @param:Schema(
+        description = DnsMonitorDocs.INCLUDE_ALL_SECTIONS,
+        required = false,
+        defaultValue = DnsMonitorDefaults.INCLUDE_ALL_SECTIONS.toString()
+    )
+    override val includeAllSections: Boolean = DnsMonitorDefaults.INCLUDE_ALL_SECTIONS,
+    @param:Schema(
         description = DnsMonitorDocs.DRIFT_DETECTION_ENABLED,
         required = false,
         defaultValue = DnsMonitorDefaults.DRIFT_DETECTION_ENABLED.toString()

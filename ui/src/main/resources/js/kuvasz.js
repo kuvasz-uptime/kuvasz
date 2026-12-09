@@ -2388,6 +2388,7 @@ const upsertDnsMonitorForm = (monitor, errorMessages, categorySelectId, isNameLo
         this.transport = source?.transport || 'UDP';
         this.recordMatchers = source?.recordMatchers ? JSON.parse(JSON.stringify(source.recordMatchers)) : [];
         this.expectedResponseCode = source?.expectedResponseCode || 'NOERROR';
+        this.includeAllSections = source?.includeAllSections ?? false;
         this.driftDetectionEnabled = source?.driftDetectionEnabled ?? false;
         this.driftRecordTypes = source?.driftRecordTypes ? [...source.driftRecordTypes] : [];
         this.uptimeCheckInterval = source?.uptimeCheckInterval || 60;
@@ -2489,6 +2490,7 @@ const upsertDnsMonitorForm = (monitor, errorMessages, categorySelectId, isNameLo
             transport: this.transport,
             recordMatchers: this.recordMatchers,
             expectedResponseCode: this.expectedResponseCode,
+            includeAllSections: this.includeAllSections,
             driftDetectionEnabled: this.driftDetectionEnabled,
             driftRecordTypes: this.driftRecordTypes,
             uptimeCheckInterval: this.uptimeCheckInterval,

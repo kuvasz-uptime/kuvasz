@@ -373,6 +373,21 @@ public class DnsMonitorRecord extends UpdatableRecordImpl<DnsMonitorRecord> impl
         return (JsonNode) get(22);
     }
 
+    /**
+     * Setter for <code>kuvasz.dns_monitor.include_all_sections</code>.
+     */
+    public DnsMonitorRecord setIncludeAllSections(Boolean value) {
+        set(23, value);
+        return this;
+    }
+
+    /**
+     * Getter for <code>kuvasz.dns_monitor.include_all_sections</code>.
+     */
+    public Boolean getIncludeAllSections() {
+        return (Boolean) get(23);
+    }
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -396,7 +411,7 @@ public class DnsMonitorRecord extends UpdatableRecordImpl<DnsMonitorRecord> impl
     /**
      * Create a detached, initialised DnsMonitorRecord
      */
-    public DnsMonitorRecord(Long id, String name, String host, String resolverHost, Integer resolverPort, DnsTransport transport, JsonNode recordMatchers, DnsResponseCode expectedResponseCode, Boolean driftDetectionEnabled, DnsRecordType[] driftRecordTypes, Integer uptimeCheckInterval, Integer timeoutMs, Integer latencyThresholdMs, Long failureCountThreshold, Boolean enabled, Boolean metricsHistoryEnabled, IntegrationID[] integrations, OffsetDateTime createdAt, OffsetDateTime updatedAt, String category, Boolean ignoreConnectivityCheck, String displayName, JsonNode metaValues) {
+    public DnsMonitorRecord(Long id, String name, String host, String resolverHost, Integer resolverPort, DnsTransport transport, JsonNode recordMatchers, DnsResponseCode expectedResponseCode, Boolean driftDetectionEnabled, DnsRecordType[] driftRecordTypes, Integer uptimeCheckInterval, Integer timeoutMs, Integer latencyThresholdMs, Long failureCountThreshold, Boolean enabled, Boolean metricsHistoryEnabled, IntegrationID[] integrations, OffsetDateTime createdAt, OffsetDateTime updatedAt, String category, Boolean ignoreConnectivityCheck, String displayName, JsonNode metaValues, Boolean includeAllSections) {
         super(DnsMonitor.DNS_MONITOR);
 
         setId(id);
@@ -422,6 +437,7 @@ public class DnsMonitorRecord extends UpdatableRecordImpl<DnsMonitorRecord> impl
         setIgnoreConnectivityCheck(ignoreConnectivityCheck);
         setDisplayName(displayName);
         setMetaValues(metaValues);
+        setIncludeAllSections(includeAllSections);
         resetTouchedOnNotNull();
     }
 
@@ -455,6 +471,7 @@ public class DnsMonitorRecord extends UpdatableRecordImpl<DnsMonitorRecord> impl
             setIgnoreConnectivityCheck(value.getIgnoreConnectivityCheck());
             setDisplayName(value.getDisplayName());
             setMetaValues(value.getMetaValues());
+            setIncludeAllSections(value.getIncludeAllSections());
             resetTouchedOnNotNull();
         }
     }

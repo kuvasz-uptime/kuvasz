@@ -4666,6 +4666,15 @@ components:
           allOf:
           - $ref: "#/components/schemas/DnsResponseCode"
           default: NOERROR
+        includeAllSections:
+          type: boolean
+          description: "Whether the record matchers and drift detection should also\
+            \ read the AUTHORITY and ADDITIONAL sections of the response, not only\
+            \ the ANSWER section. This is how a referral from a parent zone's nameserver\
+            \ can be checked, e.g. the delegation's NS records and their glue A/AAAA\
+            \ records. The records of a type are pooled regardless of the name they\
+            \ belong to. Defaults to false."
+          default: false
         driftDetectionEnabled:
           type: boolean
           description: Whether to emit a notification (without changing the UP/DOWN
@@ -4769,6 +4778,7 @@ components:
       - id
       - ignoreConnectivityCheck
       - inMaintenance
+      - includeAllSections
       - integrations
       - lastUptimeCheck
       - latencyThresholdMs
@@ -4841,6 +4851,14 @@ components:
             \ matchers to be empty."
           allOf:
           - $ref: "#/components/schemas/DnsResponseCode"
+        includeAllSections:
+          type: boolean
+          description: "Whether the record matchers and drift detection should also\
+            \ read the AUTHORITY and ADDITIONAL sections of the response, not only\
+            \ the ANSWER section. This is how a referral from a parent zone's nameserver\
+            \ can be checked, e.g. the delegation's NS records and their glue A/AAAA\
+            \ records. The records of a type are pooled regardless of the name they\
+            \ belong to. Defaults to false."
         driftDetectionEnabled:
           type: boolean
           description: Whether to emit a notification (without changing the UP/DOWN
@@ -4987,6 +5005,7 @@ components:
       - host
       - id
       - ignoreConnectivityCheck
+      - includeAllSections
       - integrations
       - latencyThresholdMs
       - metaValues
@@ -5051,6 +5070,14 @@ components:
             \ matchers to be empty."
           allOf:
           - $ref: "#/components/schemas/DnsResponseCode"
+        includeAllSections:
+          type: boolean
+          description: "Whether the record matchers and drift detection should also\
+            \ read the AUTHORITY and ADDITIONAL sections of the response, not only\
+            \ the ANSWER section. This is how a referral from a parent zone's nameserver\
+            \ can be checked, e.g. the delegation's NS records and their glue A/AAAA\
+            \ records. The records of a type are pooled regardless of the name they\
+            \ belong to. Defaults to false."
         driftDetectionEnabled:
           type: boolean
           description: Whether to emit a notification (without changing the UP/DOWN
@@ -5240,6 +5267,15 @@ components:
             \ matchers to be empty."
           allOf:
           - $ref: "#/components/schemas/DnsResponseCode"
+        includeAllSections:
+          type: boolean
+          description: "Whether the record matchers and drift detection should also\
+            \ read the AUTHORITY and ADDITIONAL sections of the response, not only\
+            \ the ANSWER section. This is how a referral from a parent zone's nameserver\
+            \ can be checked, e.g. the delegation's NS records and their glue A/AAAA\
+            \ records. The records of a type are pooled regardless of the name they\
+            \ belong to. Defaults to false."
+          nullable: false
         driftDetectionEnabled:
           type: boolean
           description: Whether to emit a notification (without changing the UP/DOWN

@@ -60,6 +60,10 @@ data class DnsMonitorUpdateDto(
     @get:NotNull
     override val expectedResponseCode: DnsResponseCode?,
 
+    @param:Schema(description = DnsMonitorDocs.INCLUDE_ALL_SECTIONS, required = false, nullable = false)
+    @get:NotNull
+    val includeAllSections: Boolean?,
+
     @param:Schema(description = DnsMonitorDocs.DRIFT_DETECTION_ENABLED, required = false, nullable = false)
     @get:NotNull
     val driftDetectionEnabled: Boolean?,

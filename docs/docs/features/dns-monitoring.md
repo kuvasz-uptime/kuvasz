@@ -23,6 +23,8 @@ Instead of a single expected value, a DNS monitor holds a **list of record match
 
 This model covers the everyday cases without any extra configuration: `CONTAINS` is enough for an SPF or DKIM fragment inside a long `TXT` record, two `EXACT` matchers express *"both of these IPs must be present"*, and [`REGEX`](../management/dns-monitors.md#regex-patterns) - using the **Java / Kotlin regular expression syntax** - handles everything else.
 
+By default, the matchers check the records of the name you asked for. If you want to check how a **parent zone delegates your domain**, i.e. its `NS` records and the addresses of your nameservers (the glue records), turn on [**include all sections**](../management/dns-monitors.md#include-all-sections) and point the monitor at a nameserver of the parent zone.
+
 ![DNS assertions](../images/features/dns_monitor_settings.webp){ loading=lazy }
 
 ### Drift detection
@@ -40,6 +42,7 @@ It is **opt-in per monitor**, because plenty of answer sets legitimately rotate 
 - an optional custom nameserver (host + port) instead of the system resolver
 - the transport to use (`UDP` with automatic TCP fallback, or forced `TCP`)
 - record matchers (record type + match type + value, all ANDed)
+- whether the matchers also read the AUTHORITY and ADDITIONAL sections of the answer (e.g. for delegation and glue records)
 - the expected DNS response code (`NOERROR`, `NXDOMAIN`, `SERVFAIL`, `REFUSED`)
 - check timeout budget, shared by every query of a check (1-30000 milliseconds)
 - optional resolution-latency threshold that triggers a DOWN event

@@ -221,6 +221,7 @@ class DnsMonitorRepository(
                 .set(DNS_MONITOR.TRANSPORT, updatedMonitor.transport)
                 .set(DNS_MONITOR.RECORD_MATCHERS, updatedMonitor.recordMatchers)
                 .set(DNS_MONITOR.EXPECTED_RESPONSE_CODE, updatedMonitor.expectedResponseCode)
+                .set(DNS_MONITOR.INCLUDE_ALL_SECTIONS, updatedMonitor.includeAllSections)
                 .set(DNS_MONITOR.DRIFT_DETECTION_ENABLED, updatedMonitor.driftDetectionEnabled)
                 .set(DNS_MONITOR.DRIFT_RECORD_TYPES, updatedMonitor.driftRecordTypes)
                 .set(DNS_MONITOR.UPTIME_CHECK_INTERVAL, updatedMonitor.uptimeCheckInterval)
@@ -283,6 +284,7 @@ class DnsMonitorRepository(
             DNS_MONITOR.TRANSPORT.`as`(DnsMonitorDetailsDto::transport.name),
             DNS_MONITOR.RECORD_MATCHERS.`as`(DnsMonitorDetailsDto::recordMatchers.name).convert(matcherListConverter),
             DNS_MONITOR.EXPECTED_RESPONSE_CODE.`as`(DnsMonitorDetailsDto::expectedResponseCode.name),
+            DNS_MONITOR.INCLUDE_ALL_SECTIONS.`as`(DnsMonitorDetailsDto::includeAllSections.name),
             DNS_MONITOR.DRIFT_DETECTION_ENABLED.`as`(DnsMonitorDetailsDto::driftDetectionEnabled.name),
             DNS_MONITOR.DRIFT_RECORD_TYPES.`as`(DnsMonitorDetailsDto::driftRecordTypes.name),
             DNS_MONITOR.UPTIME_CHECK_INTERVAL.`as`(DnsMonitorDetailsDto::uptimeCheckInterval.name),

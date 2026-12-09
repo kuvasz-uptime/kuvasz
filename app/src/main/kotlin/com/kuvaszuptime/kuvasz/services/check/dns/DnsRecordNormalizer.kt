@@ -3,6 +3,11 @@ package com.kuvaszuptime.kuvasz.services.check.dns
 import com.kuvaszuptime.kuvasz.models.dto.monitor.dns.DnsSnapshotRecords
 import com.kuvaszuptime.kuvasz.models.monitor.dns.DnsMatchType
 import com.kuvaszuptime.kuvasz.models.monitor.dns.DnsRecordMatcher
+import com.kuvaszuptime.kuvasz.models.monitor.dns.DnsRecordType
+import org.xbill.DNS.AAAARecord
+import org.xbill.DNS.Address
+import org.xbill.DNS.DClass
+import org.xbill.DNS.Name
 import org.xbill.DNS.Record
 import org.xbill.DNS.TXTRecord
 
@@ -49,7 +54,7 @@ object DnsRecordNormalizer {
     private fun DnsRecordMatcher.isSatisfiedBy(candidates: List<String>): Boolean =
         when (matchType) {
             DnsMatchType.EXACT -> {
-                val normalizedValue = normalizeValue(value)
+                val normalizedValue = normalizeExactValue(recordType, value)
                 candidates.any { it == normalizedValue }
             }
             DnsMatchType.CONTAINS -> {
@@ -61,6 +66,24 @@ object DnsRecordNormalizer {
                 candidates.any { regex.containsMatchIn(it) }
             }
         }
+
+    /**
+     * dnsjava renders an AAAA record in its full form (`2001:db8:0:0:0:0:0:1`), while `dig` prints the compressed one
+     * (`2001:db8::1`). An IPv6 address in an EXACT matcher is rendered the same way as the records, so that both forms
+     * match. Any other value is normalized as usual.
+     */
+    private fun normalizeExactValue(recordType: DnsRecordType, value: String): String {
+        val ipv6Address = if (recordType == DnsRecordType.AAAA) {
+            Address.toByteArray(value.trim(), Address.IPv6)
+        } else {
+            null
+        }
+        return if (ipv6Address != null) {
+            normalize(AAAARecord(Name.root, DClass.IN, 0, ipv6Address))
+        } else {
+            normalizeValue(value)
+        }
+    }
 
     private fun canonicalize(raw: String): String =
         raw.replace("\"", "").trim().replace(WHITESPACE, " ").removeSuffix(".").lowercase()

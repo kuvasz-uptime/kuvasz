@@ -470,6 +470,7 @@ fun createDnsMonitor(
     transport: DnsTransport = DnsTransport.UDP,
     recordMatchers: List<DnsRecordMatcher> = emptyList(),
     expectedResponseCode: DnsResponseCode = DnsResponseCode.NOERROR,
+    includeAllSections: Boolean = false,
     driftDetectionEnabled: Boolean = false,
     driftRecordTypes: List<DnsRecordType> = emptyList(),
     monitorName: String = randomClientSecret(),
@@ -493,6 +494,7 @@ fun createDnsMonitor(
         .setTransport(transport)
         .setRecordMatchers(recordMatchers.toJsonNode())
         .setExpectedResponseCode(expectedResponseCode)
+        .setIncludeAllSections(includeAllSections)
         .setDriftDetectionEnabled(driftDetectionEnabled)
         .setDriftRecordTypes(driftRecordTypes.toTypedArray())
         .setUptimeCheckInterval(uptimeCheckInterval)

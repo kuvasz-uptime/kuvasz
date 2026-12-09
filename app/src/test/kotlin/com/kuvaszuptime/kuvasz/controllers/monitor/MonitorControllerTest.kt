@@ -15,6 +15,7 @@ import com.kuvaszuptime.kuvasz.models.ServiceError
 import com.kuvaszuptime.kuvasz.models.dto.ValidationMessages
 import com.kuvaszuptime.kuvasz.models.dto.importing.MonitorImportResultDto
 import com.kuvaszuptime.kuvasz.models.dto.monitor.MonitorDefaults
+import com.kuvaszuptime.kuvasz.models.dto.monitor.dns.DnsMonitorDefaults
 import com.kuvaszuptime.kuvasz.models.dto.monitor.dns.DnsMonitorExportDto
 import com.kuvaszuptime.kuvasz.models.dto.monitor.docker.DockerMonitorExportDto
 import com.kuvaszuptime.kuvasz.models.dto.monitor.http.HttpMonitorDefaults
@@ -268,6 +269,7 @@ class MonitorControllerTest(
                     transport = DnsTransport.TCP,
                     recordMatchers = listOf(DnsRecordMatcher(DnsRecordType.A, DnsMatchType.EXACT, "1.2.3.4")),
                     expectedResponseCode = DnsResponseCode.NXDOMAIN,
+                    includeAllSections = true,
                     driftDetectionEnabled = true,
                     driftRecordTypes = listOf(DnsRecordType.NS, DnsRecordType.MX),
                     timeoutMs = 10000,
@@ -462,6 +464,7 @@ class MonitorControllerTest(
                         firstMonitor.enabled shouldBe dnsMonitor.enabled
                         firstMonitor.ignoreConnectivityCheck shouldBe dnsMonitor.ignoreConnectivityCheck
                         firstMonitor.metricsHistoryEnabled shouldBe dnsMonitor.metricsHistoryEnabled
+                        firstMonitor.includeAllSections shouldBe false
                         firstMonitor.integrations shouldContainExactlyInAnyOrder setOf(
                             IntegrationID(IntegrationType.SLACK, "global"),
                             IntegrationID(IntegrationType.EMAIL, "global"),
@@ -475,6 +478,7 @@ class MonitorControllerTest(
                         secondMonitor.transport shouldBe DnsTransport.TCP
                         secondMonitor.recordMatchers shouldBe dnsMonitor2.recordMatchersAsList()
                         secondMonitor.expectedResponseCode shouldBe DnsResponseCode.NXDOMAIN
+                        secondMonitor.includeAllSections shouldBe true
                         secondMonitor.driftDetectionEnabled shouldBe true
                         secondMonitor.driftRecordTypes shouldContainExactly listOf(DnsRecordType.NS, DnsRecordType.MX)
                         secondMonitor.uptimeCheckInterval shouldBe dnsMonitor2.uptimeCheckInterval
@@ -731,6 +735,54 @@ class MonitorControllerTest(
                 }
             }
 
+            `when`("a DNS monitor in the uploaded YAML has no include all sections setting") {
+                val exportedContent = buildYamlImportContent(
+                    dnsMonitors = listOf(
+                        DnsMonitorExportDto(
+                            name = "legacy-dns",
+                            host = "example.com",
+                            resolverHost = null,
+                            resolverPort = 53,
+                            transport = DnsTransport.UDP,
+                            recordMatchers = emptyList(),
+                            expectedResponseCode = DnsResponseCode.NOERROR,
+                            includeAllSections = true,
+                            driftDetectionEnabled = false,
+                            driftRecordTypes = emptyList(),
+                            uptimeCheckInterval = 60,
+                            timeoutMs = 5000,
+                            latencyThresholdMs = null,
+                            failureCountThreshold = 1,
+                            enabled = true,
+                            integrations = emptySet(),
+                            metricsHistoryEnabled = true,
+                        )
+                    )
+                )
+                // Simulating a backup that was exported before the setting was introduced
+                val legacyContent = yamlMapper.readTree(exportedContent).also { root ->
+                    root["dns-monitors"].forEach { monitor ->
+                        (monitor as ObjectNode).remove("include-all-sections").shouldNotBeNull()
+                    }
+                }.let { yamlMapper.writeValueAsBytes(it) }
+
+                val multipartBody = MultipartBody.builder()
+                    .addPart("file", "monitors.yml", MediaType.APPLICATION_YAML_TYPE, legacyContent)
+                    .build()
+
+                val request = HttpRequest.POST("/api/v2/monitors/import/yaml?dryRun=false", multipartBody)
+                    .contentType(MediaType.MULTIPART_FORM_DATA_TYPE)
+                    .accept(MediaType.APPLICATION_JSON_TYPE)
+
+                then("it should import the monitor with the default value of the setting") {
+                    val response = client.exchange(request, MonitorImportResultDto::class.java).awaitFirst()
+
+                    response.status shouldBe HttpStatus.OK
+                    dnsMonitorRepository.findByName("legacy-dns").shouldNotBeNull()
+                        .includeAllSections shouldBe DnsMonitorDefaults.INCLUDE_ALL_SECTIONS
+                }
+            }
+
             `when`("an HTTP monitor in the uploaded YAML is checked through a configured proxy") {
                 val yamlContent = buildYamlImportContent(
                     httpMonitors = listOf(proxiedExportDto(name = "proxied-http", proxy = "office-network"))
@@ -964,6 +1016,7 @@ class MonitorControllerTest(
                             transport = DnsTransport.TCP,
                             recordMatchers = listOf(DnsRecordMatcher(DnsRecordType.A, DnsMatchType.EXACT, "1.2.3.4")),
                             expectedResponseCode = DnsResponseCode.NOERROR,
+                            includeAllSections = true,
                             driftDetectionEnabled = true,
                             driftRecordTypes = listOf(DnsRecordType.NS),
                             uptimeCheckInterval = 60,
@@ -1011,6 +1064,7 @@ class MonitorControllerTest(
                     val importedDns = dnsMonitorRepository.findByName("multi-dns").shouldNotBeNull()
                     importedDns.transport shouldBe DnsTransport.TCP
                     importedDns.resolverPort shouldBe 5353
+                    importedDns.includeAllSections shouldBe true
                     importedDns.driftDetectionEnabled shouldBe true
                     importedDns.driftRecordTypes.toList() shouldContainExactly listOf(DnsRecordType.NS)
                     importedDns.recordMatchersAsList() shouldContainExactly

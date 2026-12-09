@@ -20,6 +20,7 @@ class DnsMonitorImportAdapter(dto: DnsMonitorExportDto) : DnsMonitorCreator {
     override val transport: DnsTransport = dto.transport
     override val recordMatchers: List<DnsRecordMatcher> = dto.recordMatchers
     override val expectedResponseCode: DnsResponseCode = dto.expectedResponseCode
+    override val includeAllSections: Boolean = dto.includeAllSections
     override val driftDetectionEnabled: Boolean = dto.driftDetectionEnabled
     override val driftRecordTypes: List<DnsRecordType> = dto.driftRecordTypes
     override val uptimeCheckInterval: Int = dto.uptimeCheckInterval
