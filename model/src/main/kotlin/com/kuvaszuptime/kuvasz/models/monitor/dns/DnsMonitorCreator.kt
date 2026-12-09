@@ -40,6 +40,7 @@ interface DnsMonitorCreator : DnsResponseCodeMatchers, MonitorCreator<DnsMonitor
     override val recordMatchers: List<DnsRecordMatcher>?
 
     override val expectedResponseCode: DnsResponseCode
+    val includeAllSections: Boolean
     val driftDetectionEnabled: Boolean
     val driftRecordTypes: List<DnsRecordType>?
 
@@ -73,6 +74,7 @@ interface DnsMonitorCreator : DnsResponseCodeMatchers, MonitorCreator<DnsMonitor
             .setTransport(transport)
             .setRecordMatchers(recordMatchers.orEmpty().distinct().toJsonNode())
             .setExpectedResponseCode(expectedResponseCode)
+            .setIncludeAllSections(includeAllSections)
             .setDriftDetectionEnabled(driftDetectionEnabled)
             .setDriftRecordTypes(driftRecordTypes.orEmpty().distinct().toTypedArray())
             .setUptimeCheckInterval(uptimeCheckInterval)

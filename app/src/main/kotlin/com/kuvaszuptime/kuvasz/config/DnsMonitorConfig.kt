@@ -41,6 +41,9 @@ interface DnsMonitorConfig : DnsMonitorCreator, MonitorConfig {
     @get:Bindable(defaultValue = DnsMonitorDefaults.EXPECTED_RESPONSE_CODE)
     override val expectedResponseCode: DnsResponseCode
 
+    @get:Bindable(defaultValue = DnsMonitorDefaults.INCLUDE_ALL_SECTIONS.toString())
+    override val includeAllSections: Boolean
+
     @get:Bindable(defaultValue = DnsMonitorDefaults.DRIFT_DETECTION_ENABLED.toString())
     override val driftDetectionEnabled: Boolean
 

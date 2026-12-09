@@ -55,6 +55,7 @@ class DnsUptimeChecker(
                 resolverPort = monitor.resolverPort,
                 transport = monitor.transport,
                 timeoutMs = monitor.timeoutMs,
+                includeAllSections = monitor.includeAllSections,
                 driftRecordTypes = driftWatchTypes,
             )
         } catch (ex: InvalidMonitorTargetException) {

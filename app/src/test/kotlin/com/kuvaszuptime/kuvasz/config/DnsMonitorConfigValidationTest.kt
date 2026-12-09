@@ -148,6 +148,7 @@ class DnsMonitorConfigDefaultValuesTest(applicationContext: ApplicationContext) 
                 monitorConfig.resolverPort shouldBe DnsMonitorDefaults.RESOLVER_PORT
                 monitorConfig.transport shouldBe DnsTransport.UDP
                 monitorConfig.expectedResponseCode shouldBe DnsResponseCode.NOERROR
+                monitorConfig.includeAllSections shouldBe DnsMonitorDefaults.INCLUDE_ALL_SECTIONS
                 monitorConfig.driftDetectionEnabled shouldBe DnsMonitorDefaults.DRIFT_DETECTION_ENABLED
                 monitorConfig.driftRecordTypes.shouldBeNull()
                 monitorConfig.recordMatchers.shouldBeNull()

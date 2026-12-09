@@ -132,6 +132,7 @@ class MonitorRoundTripE2ETest(
                         DnsRecordMatcher(DnsRecordType.TXT, DnsMatchType.REGEX, "v=spf1.*"),
                     ),
                     expectedResponseCode = DnsResponseCode.NOERROR,
+                    includeAllSections = true,
                     driftDetectionEnabled = true,
                     driftRecordTypes = listOf(DnsRecordType.NS, DnsRecordType.MX),
                     category = "roundtrip-category",
@@ -255,6 +256,8 @@ class MonitorRoundTripE2ETest(
                     restoredDns.transport shouldBe dnsMonitor.transport
                     restoredDns.recordMatchersAsList() shouldBe dnsMonitor.recordMatchersAsList()
                     restoredDns.expectedResponseCode shouldBe dnsMonitor.expectedResponseCode
+                    // Not the default value, so a field lost during the round trip would show up here
+                    restoredDns.includeAllSections shouldBe true
                     restoredDns.driftDetectionEnabled shouldBe dnsMonitor.driftDetectionEnabled
                     restoredDns.driftRecordTypes.toList() shouldBe dnsMonitor.driftRecordTypes.toList()
                     restoredDns.uptimeCheckInterval shouldBe dnsMonitor.uptimeCheckInterval

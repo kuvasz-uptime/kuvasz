@@ -20,6 +20,7 @@ import com.kuvaszuptime.kuvasz.mocks.createStatusPage
 import com.kuvaszuptime.kuvasz.models.MonitorType
 import com.kuvaszuptime.kuvasz.models.dto.ValidationMessages
 import com.kuvaszuptime.kuvasz.models.dto.monitor.MonitorDefaults
+import com.kuvaszuptime.kuvasz.models.dto.monitor.dns.DnsMonitorDefaults
 import com.kuvaszuptime.kuvasz.models.monitor.MonitorID
 import com.kuvaszuptime.kuvasz.models.monitor.dns.DnsMatchType
 import com.kuvaszuptime.kuvasz.models.monitor.dns.DnsRecordMatcher
@@ -96,6 +97,7 @@ class DnsMonitorToolsTest(
                     host = "{{ metaValues.env }}.example.com",
                     transport = DnsTransport.TCP,
                     recordMatchers = listOf(DnsRecordMatcher(DnsRecordType.A, DnsMatchType.EXACT, "1.2.3.4")),
+                    includeAllSections = true,
                 )
                 val response = callToolWithMcpClient(GET_DNS_MONITOR_DETAILS, mapOf("monitorId" to monitor.id))
 
@@ -112,6 +114,7 @@ class DnsMonitorToolsTest(
                     details.resolvedHost shouldBe "mcp.example.com"
                     details.transport shouldBe DnsTransport.TCP
                     details.recordMatchers.forOne { it.value shouldBe "1.2.3.4" }
+                    details.includeAllSections shouldBe true
 
                     response.contentAs<DnsMonitorDetailsSchema>() shouldBe details
                 }
@@ -190,6 +193,7 @@ class DnsMonitorToolsTest(
                         host shouldBe "example.com"
                         uptimeCheckInterval shouldBe 60
                         transport shouldBe DnsTransport.UDP
+                        includeAllSections shouldBe DnsMonitorDefaults.INCLUDE_ALL_SECTIONS
                         enabled shouldBe true
 
                         ignoreConnectivityCheck shouldBe MonitorDefaults.IGNORE_CONNECTIVITY_CHECK
@@ -265,6 +269,7 @@ class DnsMonitorToolsTest(
                         "recordMatchers" to listOf(
                             mapOf("recordType" to "A", "matchType" to "EXACT", "value" to "1.2.3.4"),
                         ),
+                        "includeAllSections" to true,
                         "driftDetectionEnabled" to true,
                         "driftRecordTypes" to listOf("NS", "MX"),
                     )
@@ -276,6 +281,7 @@ class DnsMonitorToolsTest(
                     with(response.structuredContentAs<DnsMonitorSchema>().shouldNotBeNull()) {
                         transport shouldBe DnsTransport.TCP
                         recordMatchers.forOne { it.value shouldBe "1.2.3.4" }
+                        includeAllSections shouldBe true
                         driftDetectionEnabled shouldBe true
                         driftRecordTypes shouldBe listOf(DnsRecordType.NS, DnsRecordType.MX)
                     }

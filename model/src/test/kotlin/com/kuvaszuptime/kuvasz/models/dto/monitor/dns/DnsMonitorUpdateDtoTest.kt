@@ -28,6 +28,7 @@ class DnsMonitorUpdateDtoTest(validator: DefaultValidator) : BehaviorSpec({
         transport = DnsTransport.UDP,
         recordMatchers = recordMatchers,
         expectedResponseCode = expectedResponseCode,
+        includeAllSections = false,
         driftDetectionEnabled = false,
         driftRecordTypes = emptyList(),
         uptimeCheckInterval = 60,
@@ -97,6 +98,17 @@ class DnsMonitorUpdateDtoTest(validator: DefaultValidator) : BehaviorSpec({
 
             then("bean validation should NOT signal an error") {
                 validator.validate(dto).shouldBeEmpty()
+            }
+        }
+
+        `when`("includeAllSections is explicitly null") {
+            val dto = validUpdateDto().copy(includeAllSections = null)
+
+            then("bean validation should signal an error") {
+                validator.validate(dto).shouldHaveSingleError(
+                    propertyPath = "includeAllSections",
+                    message = "must not be null"
+                )
             }
         }
 

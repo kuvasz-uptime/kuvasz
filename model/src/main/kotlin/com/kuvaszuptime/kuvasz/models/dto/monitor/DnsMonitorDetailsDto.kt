@@ -33,6 +33,8 @@ data class DnsMonitorDetailsDto(
     val recordMatchers: List<DnsRecordMatcher>,
     @param:Schema(description = DnsMonitorDocs.EXPECTED_RESPONSE_CODE, required = true)
     val expectedResponseCode: DnsResponseCode,
+    @param:Schema(description = DnsMonitorDocs.INCLUDE_ALL_SECTIONS, required = true)
+    val includeAllSections: Boolean,
     @param:Schema(description = DnsMonitorDocs.DRIFT_DETECTION_ENABLED, required = true)
     val driftDetectionEnabled: Boolean,
     @param:Schema(description = DnsMonitorDocs.DRIFT_RECORD_TYPES, required = true)

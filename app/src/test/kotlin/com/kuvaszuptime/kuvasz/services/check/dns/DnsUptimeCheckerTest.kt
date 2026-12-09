@@ -54,6 +54,7 @@ class DnsUptimeCheckerTest(
                 resolverPort = monitor.resolverPort,
                 transport = monitor.transport,
                 timeoutMs = monitor.timeoutMs,
+                includeAllSections = monitor.includeAllSections,
             )
         } returns result
     }
@@ -252,6 +253,43 @@ class DnsUptimeCheckerTest(
                 uptimeChecker.check(monitor)
 
                 then("an UP event should be dispatched") {
+                    upSubscriber.awaitCount(1)
+                    upSubscriber.values().shouldHaveSize(1)
+                }
+            }
+
+            `when`("a monitor that includes all sections checks a delegation on a parent zone's nameserver") {
+                val monitor = createDnsMonitor(
+                    monitorRepository,
+                    includeAllSections = true,
+                    recordMatchers = listOf(
+                        DnsRecordMatcher(DnsRecordType.NS, DnsMatchType.EXACT, "ns1.example.com"),
+                        DnsRecordMatcher(DnsRecordType.A, DnsMatchType.EXACT, "192.0.2.1"),
+                        DnsRecordMatcher(DnsRecordType.AAAA, DnsMatchType.EXACT, "2001:db8::1"),
+                    ),
+                )
+                getMock(resolveExecutor).stub(
+                    monitor,
+                    DnsCheckResult(
+                        records = mapOf(
+                            DnsRecordType.NS to listOf("ns1.example.com", "ns2.example.com"),
+                            DnsRecordType.A to listOf("192.0.2.1", "192.0.2.2"),
+                            DnsRecordType.AAAA to listOf("2001:db8:0:0:0:0:0:1", "2001:db8:0:0:0:0:0:2"),
+                        ),
+                        responseCode = DnsResponseCode.NOERROR,
+                        latencyMs = 10,
+                        error = null,
+                    ),
+                )
+
+                val upSubscriber = TestSubscriber<DnsMonitorUpEvent>()
+                eventDispatcher.subscribeToDnsMonitorUpEvents { it.forwardToSubscriber(upSubscriber) }
+
+                uptimeChecker.check(monitor)
+
+                // The stub only answers a call with includeAllSections = true, so reaching UP also proves the flag
+                // is passed to the executor
+                then("the delegation and its glue records satisfy the matchers, and an UP event is dispatched") {
                     upSubscriber.awaitCount(1)
                     upSubscriber.values().shouldHaveSize(1)
                 }

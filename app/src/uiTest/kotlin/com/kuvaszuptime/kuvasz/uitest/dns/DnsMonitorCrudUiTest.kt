@@ -121,6 +121,27 @@ class DnsMonitorCrudUiTest(private val dnsMonitorRepository: DnsMonitorRepositor
             assertThat(reopened.driftRecordTypeCheckbox("MX")).not().isChecked()
         }
 
+        "reading every section of the responses can be turned on and off" {
+            val page = newPage()
+            val list = DnsMonitorListPage(page)
+            list.navigate()
+
+            val name = "DNS Delegation Monitor"
+            val modal = list.openCreateModal().setName(name).setHost("example.com")
+            assertThat(modal.openAssertionSettings().includeAllSectionsToggle).not().isChecked()
+            modal.setIncludeAllSections(true).save()
+            page.waitForURL("**/dns-monitors/*")
+            dnsMonitorRepository.findByName(name).shouldNotBeNull().includeAllSections shouldBe true
+
+            val details = DnsMonitorDetailsPage(page)
+            val reopened = details.openConfigureModal().openAssertionSettings()
+            assertThat(reopened.includeAllSectionsToggle).isChecked()
+
+            // Saving an update reloads the same URL, so the navigation request is what tells that the save is done
+            page.waitForRequest({ it.isNavigationRequest }) { reopened.setIncludeAllSections(false).save() }
+            dnsMonitorRepository.findByName(name).shouldNotBeNull().includeAllSections shouldBe false
+        }
+
         "a DNS monitor can be cloned from the list, pre-filling a fresh create form" {
             val page = newPage()
             val list = DnsMonitorListPage(page)

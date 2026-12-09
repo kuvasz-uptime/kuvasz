@@ -304,6 +304,7 @@ class DnsMonitorCreateDtoDefaultsTest : BehaviorSpec({
             dto.transport shouldBe DnsTransport.UDP
             dto.recordMatchers shouldBe emptyList()
             dto.expectedResponseCode shouldBe DnsResponseCode.NOERROR
+            dto.includeAllSections shouldBe DnsMonitorDefaults.INCLUDE_ALL_SECTIONS
             dto.driftDetectionEnabled shouldBe DnsMonitorDefaults.DRIFT_DETECTION_ENABLED
             dto.timeoutMs shouldBe DnsMonitorDefaults.TIMEOUT_MS
             dto.latencyThresholdMs shouldBe null

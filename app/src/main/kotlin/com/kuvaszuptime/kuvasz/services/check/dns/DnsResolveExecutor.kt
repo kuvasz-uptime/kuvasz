@@ -22,7 +22,8 @@ import java.time.Duration
 /**
  * The result of resolving a name for a DNS monitor.
  *
- * @param records the normalized answer records, keyed by the queried [DnsRecordType]. The values are sorted: the order
+ * @param records the normalized records, keyed by the queried [DnsRecordType]: the ANSWER section's records, plus the
+ * AUTHORITY and ADDITIONAL sections' when the monitor includes all sections. The values are sorted: the order
  * of the records within an RRset is not significant, and resolvers routinely rotate it between responses (round-robin),
  * so a stable order is what makes two answer sets comparable for drift detection.
  * @param responseCode the (first non-NOERROR, else NOERROR) response code observed across the *assertion* queries, or
@@ -65,6 +66,7 @@ class DnsResolveExecutor(private val resolverFactory: DnsResolverFactory) {
         resolverPort: Int,
         transport: DnsTransport,
         timeoutMs: Int,
+        includeAllSections: Boolean,
         driftRecordTypes: Set<DnsRecordType> = emptySet(),
     ): DnsCheckResult {
         val assertionTypes = recordTypes.ifEmpty { setOf(DnsRecordType.A) }
@@ -89,6 +91,7 @@ class DnsResolveExecutor(private val resolverFactory: DnsResolverFactory) {
             driftOnlyTypes = driftRecordTypes - assertionTypes,
             start = start,
             timeoutMs = timeoutMs,
+            sections = if (includeAllSections) ALL_SECTIONS else ANSWER_SECTION_ONLY,
         )
     }
 
@@ -98,6 +101,7 @@ class DnsResolveExecutor(private val resolverFactory: DnsResolverFactory) {
         driftOnlyTypes: Set<DnsRecordType>,
         start: Long,
         timeoutMs: Int,
+        sections: List<Int>,
     ): DnsCheckResult {
         val records = mutableMapOf<DnsRecordType, List<String>>()
         var problemResponseCode: DnsResponseCode? = null
@@ -118,7 +122,7 @@ class DnsResolveExecutor(private val resolverFactory: DnsResolverFactory) {
             if (problemResponseCode == null && rcode != DnsResponseCode.NOERROR) {
                 problemResponseCode = rcode
             }
-            records[type] = response.answersOf(type)
+            records[type] = response.recordsOf(type, sections)
         }
 
         val latencyMs = elapsedMsSince(latencyStart)
@@ -134,7 +138,7 @@ class DnsResolveExecutor(private val resolverFactory: DnsResolverFactory) {
                 // apart from "this type is genuinely absent" -- treat it as missing data rather than as a removal.
                 val dnsResponseCode = response.rcode.toDnsResponseCode()
                 if (dnsResponseCode == DnsResponseCode.NOERROR) {
-                    records[type] = response.answersOf(type)
+                    records[type] = response.recordsOf(type, sections)
                 } else {
                     logger.warn(
                         "Drift lookup of $type for [$host] resulted in [$dnsResponseCode], skipping drift " +
@@ -170,12 +174,18 @@ class DnsResolveExecutor(private val resolverFactory: DnsResolverFactory) {
         return send(queryFor(host, type.toDnsJavaType()))
     }
 
-    private fun Message.answersOf(type: DnsRecordType): List<String> {
+    private fun Message.recordsOf(type: DnsRecordType, sections: List<Int>): List<String> {
         val dnsType = type.toDnsJavaType()
-        return getSection(Section.ANSWER)
+        val values = sections
+            .flatMap { getSection(it) }
             .filter { it.type == dnsType }
             .map { DnsRecordNormalizer.normalize(it) }
-            .sorted()
+        // The values are pooled without the name they belong to, so the same value can come from several records:
+        // the same record in more than one section (e.g. NS in both ANSWER and AUTHORITY), or the same address under
+        // different names. It is listed once. The ANSWER-only path is left untouched to keep its results as they were.
+        val readsOtherSections = sections.any { it != Section.ANSWER }
+        val uniqueValues = if (readsOtherSections) values.distinct() else values
+        return uniqueValues.sorted()
     }
 
     private fun queryFor(host: String, dnsType: Int): Message =
@@ -189,6 +199,8 @@ class DnsResolveExecutor(private val resolverFactory: DnsResolverFactory) {
 
     companion object {
         private const val MIN_QUERY_TIMEOUT_MS = 1
+        private val ANSWER_SECTION_ONLY = listOf(Section.ANSWER)
+        private val ALL_SECTIONS = listOf(Section.ANSWER, Section.AUTHORITY, Section.ADDITIONAL)
         private val logger = loggerFor<DnsResolveExecutor>()
     }
 }

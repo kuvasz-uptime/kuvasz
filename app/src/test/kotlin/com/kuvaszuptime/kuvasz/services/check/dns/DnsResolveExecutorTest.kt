@@ -2,11 +2,14 @@ package com.kuvaszuptime.kuvasz.services.check.dns
 
 import com.kuvaszuptime.kuvasz.jooq.enums.DnsResponseCode
 import com.kuvaszuptime.kuvasz.jooq.enums.DnsTransport
+import com.kuvaszuptime.kuvasz.models.monitor.dns.DnsMatchType
+import com.kuvaszuptime.kuvasz.models.monitor.dns.DnsRecordMatcher
 import com.kuvaszuptime.kuvasz.models.monitor.dns.DnsRecordType
 import io.kotest.core.annotation.Ignored
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.inspectors.forAll
 import io.kotest.matchers.booleans.shouldBeTrue
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.ints.shouldBeGreaterThanOrEqual
@@ -20,12 +23,14 @@ import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import org.xbill.DNS.AAAARecord
 import org.xbill.DNS.ARecord
 import org.xbill.DNS.CNAMERecord
 import org.xbill.DNS.DClass
 import org.xbill.DNS.Message
 import org.xbill.DNS.NSRecord
 import org.xbill.DNS.Name
+import org.xbill.DNS.OPTRecord
 import org.xbill.DNS.Rcode
 import org.xbill.DNS.Record
 import org.xbill.DNS.Resolver
@@ -43,6 +48,17 @@ private fun response(rcode: Int, vararg answers: Record): Message = Message().ap
     answers.forEach { addRecord(it, Section.ANSWER) }
 }
 
+private fun response(
+    answers: List<Record> = emptyList(),
+    authority: List<Record> = emptyList(),
+    additional: List<Record> = emptyList(),
+): Message = Message().apply {
+    header.rcode = Rcode.NOERROR
+    answers.forEach { addRecord(it, Section.ANSWER) }
+    authority.forEach { addRecord(it, Section.AUTHORITY) }
+    additional.forEach { addRecord(it, Section.ADDITIONAL) }
+}
+
 class DnsResolveExecutorTest : BehaviorSpec({
 
     fun executorReturning(resolver: Resolver): DnsResolveExecutor {
@@ -53,7 +69,37 @@ class DnsResolveExecutorTest : BehaviorSpec({
 
     fun aRecord(ip: String) = ARecord(name("example.com."), DClass.IN, 300, InetAddress.getByName(ip))
     fun cnameRecord(target: String) = CNAMERecord(name("example.com."), DClass.IN, 300, name(target))
-    fun nsRecord(target: String) = NSRecord(name("example.com."), DClass.IN, 300, name(target))
+    fun nsRecord(target: String, ttl: Long = 300) = NSRecord(name("example.com."), DClass.IN, ttl, name(target))
+    fun glueA(owner: String, ip: String) = ARecord(name(owner), DClass.IN, 172800, InetAddress.getByName(ip))
+    fun glueAaaa(owner: String, ip: String) = AAAARecord(name(owner), DClass.IN, 172800, InetAddress.getByName(ip))
+
+    // What a parent zone's nameserver answers for a delegated name: no ANSWER, the delegation's NS records in
+    // AUTHORITY and their glue records in ADDITIONAL (plus the EDNS OPT pseudo-record).
+    fun referral() = response(
+        authority = listOf(nsRecord("ns2.example.com."), nsRecord("ns1.example.com.")),
+        additional = listOf(
+            glueAaaa("ns2.example.com.", "2001:db8::2"),
+            glueA("ns2.example.com.", "192.0.2.2"),
+            glueA("ns1.example.com.", "192.0.2.1"),
+            glueAaaa("ns1.example.com.", "2001:db8::1"),
+            OPTRecord(1232, 0, 0),
+        ),
+    )
+
+    fun DnsResolveExecutor.resolveDelegation(
+        includeAllSections: Boolean,
+        recordTypes: Set<DnsRecordType> = linkedSetOf(DnsRecordType.NS, DnsRecordType.A, DnsRecordType.AAAA),
+        driftRecordTypes: Set<DnsRecordType> = emptySet(),
+    ) = execute(
+        host = "example.com",
+        recordTypes = recordTypes,
+        resolverHost = "a.gtld-servers.net",
+        resolverPort = 53,
+        transport = DnsTransport.UDP,
+        timeoutMs = 5000,
+        includeAllSections = includeAllSections,
+        driftRecordTypes = driftRecordTypes,
+    )
 
     given("a DnsResolveExecutor") {
 
@@ -68,6 +114,7 @@ class DnsResolveExecutorTest : BehaviorSpec({
                 resolverPort = 53,
                 transport = DnsTransport.UDP,
                 timeoutMs = 5000,
+                includeAllSections = false,
             )
 
             then("it returns the normalized A records, NOERROR and a latency reading") {
@@ -93,6 +140,7 @@ class DnsResolveExecutorTest : BehaviorSpec({
                 resolverPort = 53,
                 transport = DnsTransport.UDP,
                 timeoutMs = 5000,
+                includeAllSections = false,
             )
 
             val first = resolve()
@@ -116,6 +164,7 @@ class DnsResolveExecutorTest : BehaviorSpec({
                 resolverPort = 53,
                 transport = DnsTransport.UDP,
                 timeoutMs = 5000,
+                includeAllSections = false,
             )
 
             then("it reports NXDOMAIN with an empty answer set and no error") {
@@ -136,6 +185,7 @@ class DnsResolveExecutorTest : BehaviorSpec({
                 resolverPort = 53,
                 transport = DnsTransport.UDP,
                 timeoutMs = 5000,
+                includeAllSections = false,
             )
 
             then("it maps the rcode to SERVFAIL") {
@@ -154,6 +204,7 @@ class DnsResolveExecutorTest : BehaviorSpec({
                 resolverPort = 53,
                 transport = DnsTransport.UDP,
                 timeoutMs = 5000,
+                includeAllSections = false,
             )
 
             then("it reports the error, a null latency and no response code") {
@@ -175,6 +226,7 @@ class DnsResolveExecutorTest : BehaviorSpec({
                 resolverPort = 53,
                 transport = DnsTransport.UDP,
                 timeoutMs = 5000,
+                includeAllSections = false,
             )
 
             then("it reports the error instead of letting it escape, so the monitor still gets a verdict") {
@@ -199,6 +251,7 @@ class DnsResolveExecutorTest : BehaviorSpec({
                 resolverPort = 53,
                 transport = DnsTransport.UDP,
                 timeoutMs = 5000,
+                includeAllSections = false,
             )
 
             then("it queries and returns the answers for every requested type") {
@@ -222,6 +275,7 @@ class DnsResolveExecutorTest : BehaviorSpec({
                 resolverPort = 53,
                 transport = DnsTransport.UDP,
                 timeoutMs = 5000,
+                includeAllSections = false,
                 driftRecordTypes = setOf(DnsRecordType.A, DnsRecordType.NS),
             )
 
@@ -243,6 +297,7 @@ class DnsResolveExecutorTest : BehaviorSpec({
                 resolverPort = 53,
                 transport = DnsTransport.UDP,
                 timeoutMs = 5000,
+                includeAllSections = false,
                 driftRecordTypes = setOf(DnsRecordType.A),
             )
 
@@ -265,6 +320,7 @@ class DnsResolveExecutorTest : BehaviorSpec({
                 resolverPort = 53,
                 transport = DnsTransport.UDP,
                 timeoutMs = 5000,
+                includeAllSections = false,
                 driftRecordTypes = setOf(DnsRecordType.MX),
             )
 
@@ -290,6 +346,7 @@ class DnsResolveExecutorTest : BehaviorSpec({
                 resolverPort = 53,
                 transport = DnsTransport.UDP,
                 timeoutMs = 5000,
+                includeAllSections = false,
                 driftRecordTypes = setOf(DnsRecordType.MX),
             )
 
@@ -313,6 +370,7 @@ class DnsResolveExecutorTest : BehaviorSpec({
                 resolverPort = 53,
                 transport = DnsTransport.TCP,
                 timeoutMs = 5000,
+                includeAllSections = false,
             )
 
             then("it asks the factory for a resolver with TCP transport") {
@@ -331,6 +389,7 @@ class DnsResolveExecutorTest : BehaviorSpec({
                 resolverPort = 5353,
                 transport = DnsTransport.UDP,
                 timeoutMs = 5000,
+                includeAllSections = false,
             )
 
             then("it applies the port to the resolver") {
@@ -350,10 +409,145 @@ class DnsResolveExecutorTest : BehaviorSpec({
                 resolverPort = 53,
                 transport = DnsTransport.UDP,
                 timeoutMs = 5000,
+                includeAllSections = false,
             )
 
             then("only records of the queried type are kept") {
                 result.records[DnsRecordType.A].shouldNotBeNull().shouldContainExactly("1.2.3.4")
+            }
+        }
+
+        `when`("a parent zone answers with a referral and the monitor reads the ANSWER section only") {
+            val resolver = mockk<Resolver>(relaxed = true)
+            every { resolver.send(any()) } returns referral()
+
+            val result = executorReturning(resolver).resolveDelegation(includeAllSections = false)
+
+            then("the delegation and the glue records are not seen") {
+                verify(exactly = 3) { resolver.send(any()) }
+                result.responseCode shouldBe DnsResponseCode.NOERROR
+                result.records[DnsRecordType.NS].shouldNotBeNull() shouldBe emptyList()
+                result.records[DnsRecordType.A].shouldNotBeNull() shouldBe emptyList()
+                result.records[DnsRecordType.AAAA].shouldNotBeNull() shouldBe emptyList()
+            }
+        }
+
+        `when`("a parent zone answers with a referral and the monitor includes all sections") {
+            val resolver = mockk<Resolver>(relaxed = true)
+            every { resolver.send(any()) } returns referral()
+
+            val result = executorReturning(resolver).resolveDelegation(includeAllSections = true)
+
+            then("the NS records come from AUTHORITY and the glue records from ADDITIONAL, without extra queries") {
+                verify(exactly = 3) { resolver.send(any()) }
+                result.responseCode shouldBe DnsResponseCode.NOERROR
+                result.error.shouldBeNull()
+                result.records[DnsRecordType.NS].shouldNotBeNull()
+                    .shouldContainExactly("ns1.example.com", "ns2.example.com")
+                result.records[DnsRecordType.A].shouldNotBeNull().shouldContainExactly("192.0.2.1", "192.0.2.2")
+                result.records[DnsRecordType.AAAA].shouldNotBeNull()
+                    .shouldContainExactly("2001:db8:0:0:0:0:0:1", "2001:db8:0:0:0:0:0:2")
+            }
+        }
+
+        `when`("a drift-only type is watched on a monitor that includes all sections") {
+            val resolver = mockk<Resolver>(relaxed = true)
+            every { resolver.send(any()) } returns referral()
+
+            val result = executorReturning(resolver).resolveDelegation(
+                includeAllSections = true,
+                recordTypes = setOf(DnsRecordType.NS),
+                driftRecordTypes = setOf(DnsRecordType.NS, DnsRecordType.A),
+            )
+
+            then("the drift-only lookup reads every section too") {
+                verify(exactly = 2) { resolver.send(any()) }
+                result.records[DnsRecordType.A].shouldNotBeNull().shouldContainExactly("192.0.2.1", "192.0.2.2")
+                result.driftRecordsComplete shouldBe true
+            }
+        }
+
+        `when`("the same record is present in more than one section") {
+            val resolver = mockk<Resolver>(relaxed = true)
+            every { resolver.send(any()) } returns response(
+                answers = listOf(nsRecord("ns1.example.com.", ttl = 300)),
+                authority = listOf(nsRecord("ns1.example.com.", ttl = 3600), nsRecord("ns2.example.com.")),
+            )
+
+            val result = executorReturning(resolver).resolveDelegation(
+                includeAllSections = true,
+                recordTypes = setOf(DnsRecordType.NS),
+            )
+
+            then("it is listed only once, regardless of its TTL") {
+                result.records[DnsRecordType.NS].shouldNotBeNull()
+                    .shouldContainExactly("ns1.example.com", "ns2.example.com")
+            }
+        }
+
+        `when`("a monitor that includes all sections gets a direct answer with extra records in other sections") {
+            val resolver = mockk<Resolver>(relaxed = true)
+            every { resolver.send(any()) } returns response(
+                answers = listOf(aRecord("9.9.9.9")),
+                authority = listOf(nsRecord("ns1.example.com.")),
+                additional = listOf(glueA("ns1.example.com.", "1.1.1.1")),
+            )
+
+            val result = executorReturning(resolver).resolveDelegation(
+                includeAllSections = true,
+                recordTypes = setOf(DnsRecordType.A),
+            )
+
+            then("the records of the ANSWER section are kept, and pooled with the others in a sorted list") {
+                result.records[DnsRecordType.A].shouldNotBeNull().shouldContainExactly("1.1.1.1", "9.9.9.9")
+            }
+        }
+
+        `when`("the ANSWER section holds the same record twice and the monitor reads only that section") {
+            val resolver = mockk<Resolver>(relaxed = true)
+            every { resolver.send(any()) } returns response(Rcode.NOERROR, aRecord("1.2.3.4"), aRecord("1.2.3.4"))
+
+            val result = executorReturning(resolver).resolveDelegation(
+                includeAllSections = false,
+                recordTypes = setOf(DnsRecordType.A),
+            )
+
+            then("both are kept, as the ANSWER-only results are left as they were before") {
+                result.records[DnsRecordType.A].shouldNotBeNull().shouldContainExactly("1.2.3.4", "1.2.3.4")
+            }
+        }
+
+        `when`("two different records only look the same after the normalization, in different sections") {
+            val resolver = mockk<Resolver>(relaxed = true)
+            every { resolver.send(any()) } returns response(
+                answers = listOf(TXTRecord(name("example.com."), DClass.IN, 300, "Hello")),
+                authority = listOf(TXTRecord(name("example.com."), DClass.IN, 300, "hello")),
+            )
+
+            val result = executorReturning(resolver).resolveDelegation(
+                includeAllSections = true,
+                recordTypes = setOf(DnsRecordType.TXT),
+            )
+
+            then("the value is listed once") {
+                result.records[DnsRecordType.TXT].shouldNotBeNull().shouldContainExactly("hello")
+            }
+        }
+
+        `when`("the same address belongs to different names, in different sections") {
+            val resolver = mockk<Resolver>(relaxed = true)
+            every { resolver.send(any()) } returns response(
+                answers = listOf(aRecord("1.2.3.4")),
+                additional = listOf(glueA("ns1.example.com.", "1.2.3.4"), glueA("ns2.example.com.", "5.6.7.8")),
+            )
+
+            val result = executorReturning(resolver).resolveDelegation(
+                includeAllSections = true,
+                recordTypes = setOf(DnsRecordType.A),
+            )
+
+            then("the address is listed once, as the values are pooled without their names") {
+                result.records[DnsRecordType.A].shouldNotBeNull().shouldContainExactly("1.2.3.4", "5.6.7.8")
             }
         }
 
@@ -368,6 +562,7 @@ class DnsResolveExecutorTest : BehaviorSpec({
                 resolverPort = 53,
                 transport = DnsTransport.UDP,
                 timeoutMs = 5000,
+                includeAllSections = false,
             )
 
             then("it maps the rcode to REFUSED") {
@@ -386,6 +581,7 @@ class DnsResolveExecutorTest : BehaviorSpec({
                 resolverPort = 53,
                 transport = DnsTransport.UDP,
                 timeoutMs = 5000,
+                includeAllSections = false,
             )
 
             then("it collapses to SERVFAIL") {
@@ -407,6 +603,7 @@ class DnsResolveExecutorTest : BehaviorSpec({
                 resolverPort = 53,
                 transport = DnsTransport.UDP,
                 timeoutMs = 5000,
+                includeAllSections = false,
             )
 
             then("the first non-NOERROR code is reported") {
@@ -428,6 +625,7 @@ class DnsResolveExecutorTest : BehaviorSpec({
                 resolverPort = 53,
                 transport = DnsTransport.UDP,
                 timeoutMs = 5000,
+                includeAllSections = false,
             )
 
             then("the problematic code surfaces over the NOERROR one") {
@@ -447,6 +645,7 @@ class DnsResolveExecutorTest : BehaviorSpec({
                 resolverPort = 53,
                 transport = DnsTransport.UDP,
                 timeoutMs = 5000,
+                includeAllSections = false,
             )
 
             then("it fails the whole check but keeps the answers gathered so far") {
@@ -470,6 +669,7 @@ class DnsResolveExecutorTest : BehaviorSpec({
                 resolverPort = 53,
                 transport = DnsTransport.UDP,
                 timeoutMs = 5000,
+                includeAllSections = false,
             )
 
             then("it asks the factory for a resolver with UDP transport") {
@@ -490,13 +690,14 @@ class DnsResolveExecutorTest : BehaviorSpec({
                 resolverPort = 53,
                 transport = DnsTransport.UDP,
                 timeoutMs = 2000,
+                includeAllSections = false,
             )
 
             then("the factory builds a resolver for that host and transport and the timeout is applied") {
                 verify { factory.create("9.9.9.9", DnsTransport.UDP) }
 
                 val applied = mutableListOf<Duration>()
-                verify { resolver.setTimeout(capture(applied)) }
+                verify { resolver.timeout = capture(applied) }
                 // The budget is what is left of the 2000ms, so the only query gets approximately all of it
                 applied.single().toMillis() shouldBeGreaterThan 1500L
                 applied.single().toMillis() shouldBeLessThanOrEqual 2000L
@@ -514,16 +715,17 @@ class DnsResolveExecutorTest : BehaviorSpec({
                 resolverPort = 53,
                 transport = DnsTransport.UDP,
                 timeoutMs = 2000,
+                includeAllSections = false,
                 driftRecordTypes = setOf(DnsRecordType.NS),
             )
 
             then("every query draws from the one budget instead of getting the full timeout each") {
                 val applied = mutableListOf<Duration>()
-                verify(exactly = 4) { resolver.setTimeout(capture(applied)) }
+                verify(exactly = 4) { resolver.timeout = capture(applied) }
 
                 applied.forAll { it.toMillis() shouldBeLessThanOrEqual 2000L }
                 // Monotonically shrinking: each query is handed only what the previous ones left over
-                applied.zipWithNext().forAll { (earlier, later) ->
+                applied.zipWithNext().forAll { [earlier, later] ->
                     later.toMillis() shouldBeLessThanOrEqual earlier.toMillis()
                 }
             }
@@ -543,6 +745,7 @@ class DnsResolveExecutorTest : BehaviorSpec({
                 resolverPort = 53,
                 transport = DnsTransport.UDP,
                 timeoutMs = 30,
+                includeAllSections = false,
                 driftRecordTypes = emptySet(),
             )
 
@@ -565,6 +768,25 @@ class DnsResolveExecutorLiveTest : BehaviorSpec({
 
     val executor = DnsResolveExecutor(DnsResolverFactory())
 
+    // The delegation of google.com in the com. zone, as reported in #614
+    fun resolveGoogleDelegation(includeAllSections: Boolean, transport: DnsTransport = DnsTransport.UDP) =
+        executor.execute(
+            host = "google.com",
+            recordTypes = linkedSetOf(DnsRecordType.NS, DnsRecordType.A, DnsRecordType.AAAA),
+            resolverHost = "e.gtld-servers.net",
+            resolverPort = 53,
+            transport = transport,
+            timeoutMs = 5000,
+            includeAllSections = includeAllSections,
+        )
+
+    val issueMatchers = listOf(
+        DnsRecordMatcher(DnsRecordType.NS, DnsMatchType.EXACT, "ns1.google.com"),
+        DnsRecordMatcher(DnsRecordType.A, DnsMatchType.EXACT, "216.239.34.10"),
+        DnsRecordMatcher(DnsRecordType.AAAA, DnsMatchType.EXACT, "2001:4860:4802:34::a"),
+    )
+    val googleNameservers = listOf("ns1.google.com", "ns2.google.com", "ns3.google.com", "ns4.google.com")
+
     given("real DNS resolution over the system resolver") {
 
         `when`("resolving a stable A name") {
@@ -575,6 +797,7 @@ class DnsResolveExecutorLiveTest : BehaviorSpec({
                 resolverPort = 53,
                 transport = DnsTransport.UDP,
                 timeoutMs = 5000,
+                includeAllSections = false,
             )
 
             then("it returns Cloudflare's well-known address with NOERROR and a latency reading") {
@@ -593,6 +816,7 @@ class DnsResolveExecutorLiveTest : BehaviorSpec({
                 resolverPort = 53,
                 transport = DnsTransport.UDP,
                 timeoutMs = 5000,
+                includeAllSections = false,
             )
 
             then("an SPF record is present among the TXT answers") {
@@ -605,21 +829,61 @@ class DnsResolveExecutorLiveTest : BehaviorSpec({
         // ("NXDOMAIN hijacking"), which you cannot route around.
     }
 
+    given("real DNS resolution of a delegation at a nameserver of the parent zone") {
+
+        `when`("the monitor reads only the ANSWER section") {
+            (val records, val responseCode, val error) = resolveGoogleDelegation(includeAllSections = false)
+
+            then("the referral has an empty ANSWER section, so the matchers of the issue fail") {
+                error.shouldBeNull()
+                responseCode shouldBe DnsResponseCode.NOERROR
+                records[DnsRecordType.NS].shouldNotBeNull().shouldBeEmpty()
+                records[DnsRecordType.A].shouldNotBeNull().shouldBeEmpty()
+                records[DnsRecordType.AAAA].shouldNotBeNull().shouldBeEmpty()
+                DnsRecordNormalizer.evaluate(issueMatchers, records).matched shouldBe false
+            }
+        }
+
+        `when`("the monitor includes all sections") {
+            (val records, val responseCode, val error) = resolveGoogleDelegation(includeAllSections = true)
+
+            then("the delegation and its glue records are read, and the matchers of the issue pass") {
+                error.shouldBeNull()
+                responseCode shouldBe DnsResponseCode.NOERROR
+                records[DnsRecordType.NS].shouldNotBeNull() shouldContainExactly googleNameservers
+                records[DnsRecordType.A].shouldNotBeNull() shouldContain "216.239.34.10"
+                records[DnsRecordType.AAAA].shouldNotBeNull() shouldContain "2001:4860:4802:34:0:0:0:a"
+                DnsRecordNormalizer.evaluate(issueMatchers, records).matched shouldBe true
+            }
+        }
+
+        `when`("the monitor includes all sections and forces TCP") {
+            (val records, val error) = resolveGoogleDelegation(includeAllSections = true, transport = DnsTransport.TCP)
+
+            then("the same delegation is read over TCP") {
+                error.shouldBeNull()
+                records[DnsRecordType.NS].shouldNotBeNull() shouldContainExactly googleNameservers
+                DnsRecordNormalizer.evaluate(issueMatchers, records).matched shouldBe true
+            }
+        }
+    }
+
     given("real DNS resolution against a custom resolver over forced TCP") {
 
         `when`("querying Cloudflare's resolver directly") {
-            val result = executor.execute(
+            (val records, val error) = executor.execute(
                 host = "one.one.one.one",
                 recordTypes = setOf(DnsRecordType.A),
                 resolverHost = "1.1.1.1",
                 resolverPort = 53,
                 transport = DnsTransport.TCP,
                 timeoutMs = 5000,
+                includeAllSections = false,
             )
 
             then("it still resolves to the well-known address") {
-                result.error.shouldBeNull()
-                result.records[DnsRecordType.A].shouldNotBeNull() shouldContain "1.1.1.1"
+                error.shouldBeNull()
+                records[DnsRecordType.A].shouldNotBeNull() shouldContain "1.1.1.1"
             }
         }
     }

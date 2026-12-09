@@ -11,6 +11,7 @@ import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import org.xbill.DNS.AAAARecord
 import org.xbill.DNS.ARecord
+import org.xbill.DNS.Address
 import org.xbill.DNS.CAARecord
 import org.xbill.DNS.CNAMERecord
 import org.xbill.DNS.DClass
@@ -231,6 +232,74 @@ class DnsRecordNormalizerTest : BehaviorSpec({
 
             then("the assertion fails") {
                 DnsRecordNormalizer.evaluate(matchers, records).matched.shouldBeFalse()
+            }
+        }
+
+        // dnsjava renders AAAA records in full, while dig prints the compressed form, and both must work in a matcher
+        val aaaaRecords = mapOf(
+            DnsRecordType.AAAA to listOf(DnsRecordNormalizer.normalize(aaaa("2001:4860:4802:34::a"))),
+        )
+        listOf(
+            Triple("in the compressed form dig prints", "2001:4860:4802:34::a", true),
+            Triple("in the full form", "2001:4860:4802:34:0:0:0:a", true),
+            Triple("in upper case with surrounding whitespace", "  2001:4860:4802:34::A ", true),
+            Triple("with leading zeros in its groups", "2001:4860:4802:0034::000a", true),
+            Triple("of a different address", "2001:4860:4802:36::a", false),
+            Triple("that is not an IPv6 address", "not-an-address", false),
+        ).forEach { (label, value, shouldMatch) ->
+            `when`("an EXACT AAAA matcher holds a value $label") {
+                val matchers = listOf(DnsRecordMatcher(DnsRecordType.AAAA, DnsMatchType.EXACT, value))
+
+                then("the assertion ${if (shouldMatch) "passes" else "fails"}") {
+                    DnsRecordNormalizer.evaluate(matchers, aaaaRecords).matched shouldBe shouldMatch
+                }
+            }
+        }
+
+        `when`("a CONTAINS AAAA matcher holds a part of the full form") {
+            val matchers = listOf(DnsRecordMatcher(DnsRecordType.AAAA, DnsMatchType.CONTAINS, "4802:34:0:0"))
+
+            then("the value is compared as it is written, and it passes") {
+                DnsRecordNormalizer.evaluate(matchers, aaaaRecords).matched.shouldBeTrue()
+            }
+        }
+
+        `when`("a CONTAINS AAAA matcher holds the whole address in the compressed form") {
+            val matchers = listOf(DnsRecordMatcher(DnsRecordType.AAAA, DnsMatchType.CONTAINS, "2001:4860:4802:34::a"))
+
+            then("only EXACT matchers accept the compressed form, so the assertion fails") {
+                DnsRecordNormalizer.evaluate(matchers, aaaaRecords).matched.shouldBeFalse()
+            }
+        }
+
+        // An AAAA record can carry an IPv4-mapped address, which dnsjava renders with the IPv4 part as a dotted quad
+        val mappedAaaaRecords = mapOf(
+            DnsRecordType.AAAA to listOf(
+                DnsRecordNormalizer.normalize(
+                    AAAARecord(ORIGIN, DClass.IN, TTL, Address.toByteArray("::ffff:192.0.2.1", Address.IPv6))
+                )
+            ),
+        )
+        listOf(
+            "::ffff:192.0.2.1",
+            "0:0:0:0:0:ffff:192.0.2.1",
+            "::ffff:c000:201",
+        ).forEach { value ->
+            `when`("an EXACT AAAA matcher holds the IPv4-mapped address written as $value") {
+                val matchers = listOf(DnsRecordMatcher(DnsRecordType.AAAA, DnsMatchType.EXACT, value))
+
+                then("the assertion passes") {
+                    DnsRecordNormalizer.evaluate(matchers, mappedAaaaRecords).matched.shouldBeTrue()
+                }
+            }
+        }
+
+        `when`("an EXACT matcher of another record type holds an IPv6 address in the compressed form") {
+            val txtRecords = mapOf(DnsRecordType.TXT to listOf(DnsRecordNormalizer.normalize(txt("2001:db8::1"))))
+            val matchers = listOf(DnsRecordMatcher(DnsRecordType.TXT, DnsMatchType.EXACT, "2001:db8::1"))
+
+            then("only AAAA values are rewritten to the full form, so the text is compared as it is and it passes") {
+                DnsRecordNormalizer.evaluate(matchers, txtRecords).matched.shouldBeTrue()
             }
         }
 

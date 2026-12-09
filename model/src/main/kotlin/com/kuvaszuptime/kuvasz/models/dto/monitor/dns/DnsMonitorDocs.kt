@@ -18,6 +18,11 @@ object DnsMonitorDocs {
     const val EXPECTED_RESPONSE_CODE =
         "The DNS response code the check expects: NOERROR (default), NXDOMAIN, SERVFAIL or REFUSED. A non-NOERROR " +
             "value requires the record matchers to be empty."
+    const val INCLUDE_ALL_SECTIONS =
+        "Whether the record matchers and drift detection should also read the AUTHORITY and ADDITIONAL sections " +
+            "of the response, not only the ANSWER section. This is how a referral from a parent zone's nameserver " +
+            "can be checked, e.g. the delegation's NS records and their glue A/AAAA records. The records of a type " +
+            "are pooled regardless of the name they belong to. Defaults to false."
     const val DRIFT_DETECTION_ENABLED =
         "Whether to emit a notification (without changing the UP/DOWN state) when the resolved record set changes " +
             "between checks"

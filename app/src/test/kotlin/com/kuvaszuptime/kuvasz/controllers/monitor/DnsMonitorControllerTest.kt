@@ -294,6 +294,7 @@ class DnsMonitorControllerTest(
                     resolverPort = 5353,
                     transport = DnsTransport.TCP,
                     recordMatchers = matchers,
+                    includeAllSections = true,
                     driftDetectionEnabled = true,
                     driftRecordTypes = listOf(DnsRecordType.NS, DnsRecordType.MX),
                 )
@@ -310,6 +311,7 @@ class DnsMonitorControllerTest(
                     created.resolverPort shouldBe 5353
                     created.transport shouldBe DnsTransport.TCP
                     created.expectedResponseCode shouldBe DnsResponseCode.NOERROR
+                    created.includeAllSections shouldBe true
                     created.driftDetectionEnabled shouldBe true
                     created.driftRecordTypes.toList() shouldBe listOf(DnsRecordType.NS, DnsRecordType.MX)
                     created.recordMatchersAsList() shouldBe matchers
@@ -322,6 +324,7 @@ class DnsMonitorControllerTest(
                     details.driftRecordTypes shouldBe listOf(DnsRecordType.NS, DnsRecordType.MX)
                     details.transport shouldBe DnsTransport.TCP
                     details.resolverPort shouldBe 5353
+                    details.includeAllSections shouldBe true
                 }
             }
 
@@ -391,6 +394,7 @@ class DnsMonitorControllerTest(
                     createdMonitor.shouldNotBeNull()
                     createdMonitor.host shouldBe "127.0.0.1"
                     createdMonitor.uptimeCheckInterval shouldBe 60L
+                    createdMonitor.includeAllSections shouldBe false
                 }
 
                 then("it should schedule checks for the monitor") {
@@ -597,6 +601,7 @@ class DnsMonitorControllerTest(
                     .put("resolverHost", "8.8.8.8")
                     .put("resolverPort", 5353)
                     .put("transport", DnsTransport.TCP.name)
+                    .put("includeAllSections", true)
                     .put("category", "New category")
                 updateNode.replace("recordMatchers", mapper.valueToTree(newMatchers))
                 updateNode.replace("driftRecordTypes", mapper.valueToTree(listOf(DnsRecordType.NS, DnsRecordType.MX)))
@@ -608,6 +613,7 @@ class DnsMonitorControllerTest(
                     persisted.resolverHost shouldBe "8.8.8.8"
                     persisted.resolverPort shouldBe 5353
                     persisted.transport shouldBe DnsTransport.TCP
+                    persisted.includeAllSections shouldBe true
                     persisted.driftRecordTypes.toList() shouldBe listOf(DnsRecordType.NS, DnsRecordType.MX)
                     persisted.recordMatchersAsList() shouldBe newMatchers
                     persisted.category shouldBe "New category"
@@ -647,6 +653,24 @@ class DnsMonitorControllerTest(
                 then("it should persist the new expected response code") {
                     monitorRepository.findById(monitor.id, null)
                         .shouldNotBeNull().expectedResponseCode shouldBe DnsResponseCode.NXDOMAIN
+                }
+            }
+
+            `when`("includeAllSections is explicitly set to null") {
+                val monitor = createDnsMonitor(monitorRepository, includeAllSections = true)
+
+                val updateNode = mapper.createObjectNode().putNull("includeAllSections")
+                val ex = shouldThrow<HttpClientResponseException> {
+                    client.exchange(
+                        HttpRequest.PATCH("/api/v2/dns-monitors/${monitor.id}", updateNode).header("X-Api-Key", "test"),
+                        String::class.java
+                    ).awaitFirst()
+                }
+
+                then("it should return a 400 with a validation error and keep the stored value") {
+                    ex.status shouldBe HttpStatus.BAD_REQUEST
+                    ex.response.getBodyAs<String>() shouldContain "includeAllSections: must not be null"
+                    monitorRepository.findById(monitor.id, null).shouldNotBeNull().includeAllSections shouldBe true
                 }
             }
 

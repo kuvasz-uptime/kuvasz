@@ -96,6 +96,15 @@ internal fun FlowContent.dnsMonitorCreateUpdateModal(
                     classes(MB_3)
                     recordMatchersTable(isReadOnly = isReadOnlyMode)
                 }
+                div {
+                    classes(MB_3)
+                    toggleSwitch(
+                        propName = "includeAllSections",
+                        label = Messages.dnsIncludeAllSectionsLabel(),
+                        description = Messages.dnsIncludeAllSectionsDescription(),
+                        isDisabled = isReadOnlyMode,
+                    )
+                }
                 // Expected response code
                 div {
                     classes(MB_3)

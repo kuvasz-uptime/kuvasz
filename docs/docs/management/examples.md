@@ -1207,6 +1207,7 @@ dns-monitors:
         match-type: "CONTAINS"
         value: "v=spf1"
     expected-response-code: "NOERROR"
+    include-all-sections: false
     drift-detection-enabled: true
     drift-record-types:
       - "NS"

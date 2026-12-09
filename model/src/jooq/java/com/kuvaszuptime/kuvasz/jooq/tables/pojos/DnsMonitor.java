@@ -47,6 +47,7 @@ public class DnsMonitor implements Serializable {
     private Boolean ignoreConnectivityCheck;
     private String displayName;
     private JsonNode metaValues;
+    private Boolean includeAllSections;
 
     public DnsMonitor() {}
 
@@ -74,6 +75,7 @@ public class DnsMonitor implements Serializable {
         this.ignoreConnectivityCheck = value.ignoreConnectivityCheck;
         this.displayName = value.displayName;
         this.metaValues = value.metaValues;
+        this.includeAllSections = value.includeAllSections;
     }
 
     public DnsMonitor(
@@ -99,7 +101,8 @@ public class DnsMonitor implements Serializable {
         String category,
         Boolean ignoreConnectivityCheck,
         String displayName,
-        JsonNode metaValues
+        JsonNode metaValues,
+        Boolean includeAllSections
     ) {
         this.id = id;
         this.name = name;
@@ -124,6 +127,7 @@ public class DnsMonitor implements Serializable {
         this.ignoreConnectivityCheck = ignoreConnectivityCheck;
         this.displayName = displayName;
         this.metaValues = metaValues;
+        this.includeAllSections = includeAllSections;
     }
 
     /**
@@ -471,6 +475,21 @@ public class DnsMonitor implements Serializable {
         return this;
     }
 
+    /**
+     * Getter for <code>kuvasz.dns_monitor.include_all_sections</code>.
+     */
+    public Boolean getIncludeAllSections() {
+        return this.includeAllSections;
+    }
+
+    /**
+     * Setter for <code>kuvasz.dns_monitor.include_all_sections</code>.
+     */
+    public DnsMonitor setIncludeAllSections(Boolean includeAllSections) {
+        this.includeAllSections = includeAllSections;
+        return this;
+    }
+
     @Override
     public boolean equals(Object obj) {
         if (this == obj)
@@ -618,6 +637,12 @@ public class DnsMonitor implements Serializable {
         }
         else if (!this.metaValues.equals(other.metaValues))
             return false;
+        if (this.includeAllSections == null) {
+            if (other.includeAllSections != null)
+                return false;
+        }
+        else if (!this.includeAllSections.equals(other.includeAllSections))
+            return false;
         return true;
     }
 
@@ -648,6 +673,7 @@ public class DnsMonitor implements Serializable {
         result = prime * result + ((this.ignoreConnectivityCheck == null) ? 0 : this.ignoreConnectivityCheck.hashCode());
         result = prime * result + ((this.displayName == null) ? 0 : this.displayName.hashCode());
         result = prime * result + ((this.metaValues == null) ? 0 : this.metaValues.hashCode());
+        result = prime * result + ((this.includeAllSections == null) ? 0 : this.includeAllSections.hashCode());
         return result;
     }
 
@@ -678,6 +704,7 @@ public class DnsMonitor implements Serializable {
         sb.append(", ").append(ignoreConnectivityCheck);
         sb.append(", ").append(displayName);
         sb.append(", ").append(metaValues);
+        sb.append(", ").append(includeAllSections);
 
         sb.append(")");
         return sb.toString();

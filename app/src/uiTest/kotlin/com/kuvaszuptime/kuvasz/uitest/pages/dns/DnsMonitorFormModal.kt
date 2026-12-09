@@ -110,6 +110,14 @@ class DnsMonitorFormModal(page: Page) : ModalView(page) {
         return this
     }
 
+    val includeAllSectionsToggle: Locator get() = modal.locator("input[name='includeAllSections']")
+
+    fun setIncludeAllSections(enabled: Boolean): DnsMonitorFormModal {
+        openAssertionSettings()
+        includeAllSectionsToggle.setChecked(enabled)
+        return this
+    }
+
     val driftDetectionToggle: Locator get() = modal.locator("input[name='driftDetectionEnabled']")
 
     // The record-type checkboxes live in an `x-if` block that Alpine only renders while drift detection is on.
