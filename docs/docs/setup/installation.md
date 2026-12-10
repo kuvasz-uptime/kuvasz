@@ -265,3 +265,27 @@ If you use another container orchestration system (e.g. _Kubernetes without Helm
 #### Cloudzy
 
 _Kuvasz_ is available as a one-click deployment on [Cloudzy](https://cloudzy.com/marketplace/kuvasz-uptime/), which allows you to get started with Kuvasz in just a few minutes without worrying about the underlying infrastructure. You can choose from various server configurations and locations to best suit your needs.
+
+#### Floo
+
+_Kuvasz_ can be deployed on [Floo](https://getfloo.com), a platform that runs production web apps with managed _PostgreSQL_, sign-in, scheduled jobs, file storage, secrets, and logs, managed through its [MCP server](https://getfloo.com/docs/guides/mcp) and API. Your agent can provision the app and its database, set the secrets below, and deploy the official `kuvaszmonitoring/kuvasz:latest` image for you, so there is no server to set up or maintain yourself.
+
+To deploy _Kuvasz_ on Floo:
+
+1. Create an app on Floo from the `kuvaszmonitoring/kuvasz:latest` image, exposing port `8080`, and provision a managed _PostgreSQL_ database (version 14 or newer, as noted above) for it.
+2. Set the following environment variables on the app, using the connection details of the managed database and your own credentials:
+
+    | Variable            | Value                                              |
+    |---------------------|----------------------------------------------------|
+    | `DATABASE_HOST`     | Host of the Floo managed _PostgreSQL_ database     |
+    | `DATABASE_PORT`     | Port of the database (usually `5432`)              |
+    | `DATABASE_NAME`     | Name of the database                               |
+    | `DATABASE_USER`     | Database user                                      |
+    | `DATABASE_PASSWORD` | Database password                                  |
+    | `ADMIN_USER`        | Your admin username (change the default!)          |
+    | `ADMIN_PASSWORD`    | Your admin password, at least 12 characters        |
+    | `TZ`                | Your timezone, e.g. `UTC` (optional, recommended)  |
+
+3. Deploy the app and open its Floo URL. You should see the login page, where you can sign in with the `ADMIN_USER` and `ADMIN_PASSWORD` you set. The `GET /api/v2/health` endpoint described above works as the health check for the deployment.
+
+As with the other deployment methods, you can start with an empty `kuvasz.yml` configuration and set up your [**integrations**](../management/integrations.md) and monitors afterwards through the Web UI, the REST API, or the YAML configuration. To update _Kuvasz_, bump the image tag and redeploy, as described in [Keeping _Kuvasz_ up-to-date](#keeping-kuvasz-up-to-date).
