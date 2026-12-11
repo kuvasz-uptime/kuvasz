@@ -1,8 +1,32 @@
 package com.kuvaszuptime.kuvasz.models.statuspage
 
 import com.kuvaszuptime.kuvasz.jooq.enums.UptimeStatus
+import com.kuvaszuptime.kuvasz.models.dto.OpenApiExtensions
 import com.kuvaszuptime.kuvasz.models.dto.statuspage.StatusPageMonitorDetailsDto
+import io.swagger.v3.oas.annotations.extensions.Extension
+import io.swagger.v3.oas.annotations.extensions.ExtensionProperty
+import io.swagger.v3.oas.annotations.media.Schema
 
+@Schema(
+    extensions = [
+        Extension(
+            properties = [
+                ExtensionProperty(
+                    name = OpenApiExtensions.ENUM_DESCRIPTIONS,
+                    parseValue = true,
+                    value = """{
+                        "OPERATIONAL": "Every monitor is up",
+                        "PARTIAL_OUTAGE": "Some monitors are down, the others are up",
+                        "MAJOR_OUTAGE": "Every monitor is down",
+                        "PARTIAL_MAINTENANCE": "No monitor is down, and some of them are in maintenance",
+                        "MAINTENANCE": "Every monitor is in maintenance",
+                        "PENDING": "There are no monitors, or the status of some of them isn't known yet"
+                    }""",
+                ),
+            ],
+        ),
+    ],
+)
 enum class SystemStatus {
     OPERATIONAL,
     PARTIAL_OUTAGE,

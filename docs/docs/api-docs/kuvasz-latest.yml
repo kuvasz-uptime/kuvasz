@@ -1,29 +1,111 @@
 openapi: 3.0.1
 info:
   title: Kuvasz Uptime
-  description: "Kuvasz Uptime is an open-source, self-hostable uptime monitoring and\
-    \ status page service."
+  description: |-
+    Kuvasz Uptime is an open-source, self-hostable uptime monitoring and status page service. This page describes its REST API.
+
+    ## Authentication
+
+    Unless you turned authentication off, every request needs the API key of your instance (except the `GET /api/v2/health` endpoint). Send it in one of these two ways:
+
+    - in the `X-API-KEY` header, e.g. `X-API-KEY: YourApiKey`
+    - as a Bearer token, e.g. `Authorization: Bearer YourApiKey`
+
+    The MCP server has an API key of its own, see the [MCP server](https://kuvasz-uptime.dev/features/mcp-server/) page.
+
+    ## Pages
+
+    The lists of the `/api/v3` endpoints come page by page. Choose the page with `page` (the first one is 1) and its size with `size`. Every response tells the total number of items and pages.
+
+    The lists of the `/api/v2` endpoints return everything at once. They are deprecated, please use the `/api/v3` endpoints instead.
+
+    ## Webhooks
+
+    The payload that a webhook integration sends by default is described in the **Webhooks** section. You can replace it with your own template, see the [webhook docs](https://kuvasz-uptime.dev/management/integrations/#webhooks).
   contact:
     name: Official Documentation
     url: https://kuvasz-uptime.dev
+  license:
+    name: AGPL-3.0
+    url: https://github.com/kuvasz-uptime/kuvasz/blob/main/LICENSE
   version: latest
   x-logo:
     url: https://github.com/kuvasz-uptime/kuvasz/raw/main/docs/docs/images/kuvasz-banner-light.webp
+    altText: Kuvasz Uptime
+externalDocs:
+  description: Kuvasz Uptime documentation
+  url: https://kuvasz-uptime.dev
 tags:
 - name: Monitors
+  description: Operations that cover the monitors of every type at once.
+  externalDocs:
+    url: https://kuvasz-uptime.dev/management/managing-monitors/
 - name: HTTP monitors
+  description: Monitors that send HTTP(S) requests to a URL and check the response.
+    They can check the SSL certificate of the site too.
+  externalDocs:
+    url: https://kuvasz-uptime.dev/features/http-monitoring/
 - name: Push monitors
+  description: "Monitors that wait for your services, scripts or cron jobs to report\
+    \ in. If a report (a heartbeat) doesn't arrive in time, the monitor goes down."
+  externalDocs:
+    url: https://kuvasz-uptime.dev/features/push-monitoring/
 - name: ICMP monitors
+  description: Monitors that ping a host.
+  externalDocs:
+    url: https://kuvasz-uptime.dev/features/icmp-monitoring/
 - name: TCP monitors
+  description: Monitors that check if a port of a host accepts TCP connections.
+  externalDocs:
+    url: https://kuvasz-uptime.dev/features/tcp-monitoring/
 - name: DNS monitors
+  description: Monitors that look up the DNS records of a domain and compare them
+    with the expected values.
+  externalDocs:
+    url: https://kuvasz-uptime.dev/features/dns-monitoring/
 - name: Docker monitors
+  description: Monitors that check if a container is running on one of your Docker
+    hosts.
+  externalDocs:
+    url: https://kuvasz-uptime.dev/features/docker-monitoring/
 - name: Incidents
+  description: "The problems the monitors found, for example a site that went down,\
+    \ or an SSL certificate that is about to expire. Notes can be added to them."
+  externalDocs:
+    url: https://kuvasz-uptime.dev/features/incidents/
 - name: Integrations
+  description: "The channels that send the notifications, like email, Slack or webhooks.\
+    \ They are set up in the configuration file, so the API can list and test them,\
+    \ but not change them."
+  externalDocs:
+    url: https://kuvasz-uptime.dev/features/notifications/
 - name: Docker hosts
+  description: "The Docker hosts that the Docker monitors can use. They are set up\
+    \ in the configuration file, so the API can only list them."
+  externalDocs:
+    url: https://kuvasz-uptime.dev/management/docker-hosts/
 - name: Proxies
+  description: "The proxies that HTTP and TCP monitors can send their checks through.\
+    \ They are set up in the configuration file, so the API can only list them."
+  externalDocs:
+    url: https://kuvasz-uptime.dev/management/proxies/
 - name: Maintenance windows
+  description: "Planned downtime. While a maintenance window is active, the affected\
+    \ checks are paused and they don't send false alerts."
+  externalDocs:
+    url: https://kuvasz-uptime.dev/features/maintenance-windows/
 - name: Status pages
+  description: Pages that show the status of the chosen monitors to your users.
+  externalDocs:
+    url: https://kuvasz-uptime.dev/features/status-pages/
 - name: Settings
+  description: The current settings of your instance.
+  externalDocs:
+    url: https://kuvasz-uptime.dev/setup/configuration/
+- name: Management
+  description: The health check and the Prometheus metrics of your instance.
+  externalDocs:
+    url: https://kuvasz-uptime.dev/management/metrics-exporters/
 paths:
   /api/v2/dns-monitors:
     get:
@@ -4570,6 +4652,10 @@ components:
       - EXACT
       - CONTAINS
       - REGEX
+      x-enumDescriptions:
+        EXACT: A record is exactly the same as the value
+        CONTAINS: A record contains the value
+        REGEX: A record matches the value as a Java regular expression
     DnsMetricsLogDto:
       required:
       - createdAt
@@ -8190,6 +8276,10 @@ components:
       - ALL
       - PUBLIC
       - NONE
+      x-enumDescriptions:
+        ALL: "Every note, including the private ones"
+        PUBLIC: "Only the public notes, the ones your users see on the status pages"
+        NONE: No notes
     IncidentNoteUpdateDto:
       type: object
       properties:
@@ -11334,6 +11424,14 @@ components:
       - PARTIAL_MAINTENANCE
       - MAINTENANCE
       - PENDING
+      x-enumDescriptions:
+        OPERATIONAL: Every monitor is up
+        PARTIAL_OUTAGE: "Some monitors are down, the others are up"
+        MAJOR_OUTAGE: Every monitor is down
+        PARTIAL_MAINTENANCE: "No monitor is down, and some of them are in maintenance"
+        MAINTENANCE: Every monitor is in maintenance
+        PENDING: "There are no monitors, or the status of some of them isn't known\
+          \ yet"
     TcpMetricsLogDto:
       required:
       - createdAt
@@ -12163,3 +12261,54 @@ components:
     bearerAuth:
       type: http
       scheme: bearer
+x-tagGroups:
+- name: Monitors
+  tags:
+  - Monitors
+  - HTTP monitors
+  - Push monitors
+  - ICMP monitors
+  - TCP monitors
+  - DNS monitors
+  - Docker monitors
+- name: Incidents & alerting
+  tags:
+  - Incidents
+  - Integrations
+  - Maintenance windows
+- name: Status pages
+  tags:
+  - Status pages
+- name: Infrastructure
+  tags:
+  - Docker hosts
+  - Proxies
+- name: Administration
+  tags:
+  - Settings
+  - Management
+x-webhooks:
+  genericWebhook:
+    post:
+      tags:
+      - Integrations
+      summary: Webhook notification
+      description: |
+        The default payload that a webhook integration sends when an event happens, e.g. a monitor goes down.
+
+        - The HTTP method is `POST` by default, but it can be changed to `PUT`, `PATCH` or `GET`.
+        - The `Content-Type` header is `application/json` by default. You can add more headers, or override it.
+        - You can replace the whole payload with your own template.
+
+        For maintenance events, `monitorId` is `0` and the other monitor fields are empty strings, because a maintenance window isn't tied to a single monitor.
+
+        See the [webhook docs](https://kuvasz-uptime.dev/management/integrations/#webhooks) for every option.
+      operationId: genericWebhook
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GenericWebhookMessage"
+      responses:
+        "2XX":
+          description: The receiver accepted the notification

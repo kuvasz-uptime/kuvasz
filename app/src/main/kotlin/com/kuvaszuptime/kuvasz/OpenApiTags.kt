@@ -9,6 +9,7 @@ object OpenApiTags {
     const val DOCKER_MONITORS = "Docker monitors"
     const val INCIDENTS = "Incidents"
     const val INTEGRATIONS = "Integrations"
+    const val MANAGEMENT = "Management"
     const val MAINTENANCE_WINDOWS = "Maintenance windows"
     const val MONITORS = "Monitors"
     const val PROXIES = "Proxies"

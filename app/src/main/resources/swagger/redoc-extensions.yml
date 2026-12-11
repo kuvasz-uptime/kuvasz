@@ -1,0 +1,58 @@
+# Redoc-specific extensions, merged into the generated spec (see micronaut.openapi.additional.files in build.gradle.kts)
+openapi: 3.0.1
+info:
+  title: kuvasz
+  version: latest
+paths: { }
+# Redoc hides every tag that isn't listed in a group
+x-tagGroups:
+  - name: Monitors
+    tags:
+      - Monitors
+      - HTTP monitors
+      - Push monitors
+      - ICMP monitors
+      - TCP monitors
+      - DNS monitors
+      - Docker monitors
+  - name: Incidents & alerting
+    tags:
+      - Incidents
+      - Integrations
+      - Maintenance windows
+  - name: Status pages
+    tags:
+      - Status pages
+  - name: Infrastructure
+    tags:
+      - Docker hosts
+      - Proxies
+  - name: Administration
+    tags:
+      - Settings
+      - Management
+x-webhooks:
+  genericWebhook:
+    post:
+      tags:
+        - Integrations
+      summary: Webhook notification
+      description: |
+        The default payload that a webhook integration sends when an event happens, e.g. a monitor goes down.
+
+        - The HTTP method is `POST` by default, but it can be changed to `PUT`, `PATCH` or `GET`.
+        - The `Content-Type` header is `application/json` by default. You can add more headers, or override it.
+        - You can replace the whole payload with your own template.
+
+        For maintenance events, `monitorId` is `0` and the other monitor fields are empty strings, because a maintenance window isn't tied to a single monitor.
+
+        See the [webhook docs](https://kuvasz-uptime.dev/management/integrations/#webhooks) for every option.
+      operationId: genericWebhook
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GenericWebhookMessage"
+      responses:
+        "2XX":
+          description: The receiver accepted the notification
