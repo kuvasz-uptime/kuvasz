@@ -100,6 +100,7 @@ hooks:
   - overrides/hooks/shortcodes.py
   - overrides/hooks/image_dimensions.py
   - overrides/hooks/katex.py
+  - overrides/hooks/home_links.py
 extra_javascript:
   - javascripts/katex.js
   - vendor/katex/katex.min.js
@@ -108,7 +109,8 @@ extra_css:
   - stylesheets/custom.css
   - vendor/katex/katex.min.css
 nav:
-  - Introduction: index.md
+  - Home: index.md
+  - Introduction: introduction.md
   - Live demo: demo.md
   - Features:
       - HTTP monitoring: features/http-monitoring.md

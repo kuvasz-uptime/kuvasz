@@ -1,12 +1,16 @@
 package com.kuvaszuptime.kuvasz.models.handlers
 
 import com.kuvaszuptime.kuvasz.models.dto.IntegrationValidationMessages
+import com.kuvaszuptime.kuvasz.models.dto.OpenApiExtensions
 import com.kuvaszuptime.kuvasz.models.dto.Validation
 import com.kuvaszuptime.kuvasz.validation.NotBlankEntries
 import com.kuvaszuptime.kuvasz.validation.ValidHeaderNames
 import io.micronaut.context.annotation.EachProperty
 import io.micronaut.core.annotation.Introspected
 import io.micronaut.core.bind.annotation.Bindable
+import io.swagger.v3.oas.annotations.extensions.Extension
+import io.swagger.v3.oas.annotations.extensions.ExtensionProperty
+import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.constraints.Max
 import jakarta.validation.constraints.Min
 import jakarta.validation.constraints.NotBlank
@@ -222,6 +226,23 @@ interface WebhookNotificationConfig : IntegrationConfig {
     }
 }
 
+@Schema(
+    extensions = [
+        Extension(
+            properties = [
+                ExtensionProperty(
+                    name = OpenApiExtensions.ENUM_DESCRIPTIONS,
+                    parseValue = true,
+                    value = """{
+                        "ALL": "Every note, including the private ones",
+                        "PUBLIC": "Only the public notes, the ones your users see on the status pages",
+                        "NONE": "No notes"
+                    }""",
+                ),
+            ],
+        ),
+    ],
+)
 enum class IncidentNoteMirroring {
     ALL,
     PUBLIC,

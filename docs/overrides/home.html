@@ -1,0 +1,186 @@
+{% extends "main.html" %}
+
+{# extrahead comes after extra_css, so these rules can override custom.css without !important wars #}
+{% block extrahead %}
+  {{ super() }}
+  <link rel="stylesheet" href="{{ 'stylesheets/home.css' | url }}">
+  {# The root used to be the introduction page: keep the old links to its sections (e.g. the comparison) working #}
+  <script>
+    (function () {
+      var anchors = [
+        "highlights",
+        "kuvasz-vs-uptimerobot",
+        "dont-miss-out-on-the-latest-updates",
+        "where-does-the-name-come-from",
+        "do-you-like-it"
+      ];
+      var anchor = location.hash.slice(1);
+      if (anchors.indexOf(anchor) !== -1) {
+        location.replace("{{ 'introduction/' | url }}#" + anchor);
+      }
+    })();
+  </script>
+{% endblock %}
+
+{# The hero lives in the tabs block, because that's the only full-width slot between the header and the md-grid #}
+{% block tabs %}
+  <section class="kz-hero">
+    <div class="kz-hero__inner md-grid md-typeset">
+      <p class="kz-hero__pill">Open source · Self-hosted · Since 2020</p>
+      <h1 class="kz-hero__title">The developer- and cloud-friendly uptime monitor</h1>
+      <p class="kz-hero__lead">
+        Watch your websites, APIs, servers and containers, and <strong>easily scale to thousands of monitors</strong>.
+        Manage them in the UI, through the API, or even as code in a YAML file. Get alerted when something goes down,
+        and keep your users informed with status pages.
+      </p>
+      <div class="kz-hero__actions">
+        <a href="{{ 'setup/installation/' | url }}" class="kz-button kz-button--primary">
+          {% include ".icons/material/rocket-launch.svg" %}
+          Get started
+        </a>
+        <a href="{{ 'demo/' | url }}" class="kz-button kz-button--secondary">
+          {% include ".icons/material/play-circle.svg" %}
+          Live demo
+        </a>
+        <a href="{{ 'introduction/' | url }}" class="kz-button kz-button--ghost">
+          {% include ".icons/material/book-open-variant.svg" %}
+          Read the docs
+        </a>
+      </div>
+      <figure class="kz-hero__shot">
+        <div class="kz-browser">
+          <div class="kz-browser__bar" aria-hidden="true"><span></span><span></span><span></span></div>
+          {# Explicit dimensions, because the image_dimensions hook only sees the page content, not the template #}
+          <img src="{{ 'images/ui/dashboard.webp' | url }}" width="1860" height="1177" alt="The Kuvasz dashboard"
+               fetchpriority="high">
+        </div>
+      </figure>
+    </div>
+  </section>
+{% endblock %}
+
+{% block content %}
+  {% set monitor_types = [
+    {"name": "HTTP(S)", "text": "Status codes, keywords, headers and response times", "icon": "material/web", "url": "features/http-monitoring/"},
+    {"name": "SSL", "text": "Certificate validity and expiry", "icon": "material/lock-check", "url": "features/ssl-monitoring/"},
+    {"name": "Push", "text": "Cron jobs and heartbeats that report in", "icon": "material/heart-pulse", "url": "features/push-monitoring/"},
+    {"name": "Ping", "text": "Reachability over ICMP", "icon": "material/access-point", "url": "features/icmp-monitoring/"},
+    {"name": "TCP", "text": "Open ports of any service", "icon": "material/lan-connect", "url": "features/tcp-monitoring/"},
+    {"name": "DNS", "text": "Records, delegations and drift", "icon": "material/dns", "url": "features/dns-monitoring/"},
+    {"name": "Docker", "text": "Container state, health and restarts", "icon": "material/docker", "url": "features/docker-monitoring/"},
+  ] %}
+  {% set features = [
+    {"name": "Notifications", "text": "Email, Slack, Discord, Telegram, Microsoft Teams, Pushover, PagerDuty, Apprise and custom webhooks, set per monitor.", "icon": "material/bell-ring", "url": "features/notifications/"},
+    {"name": "Status pages", "text": "Public or private status pages with your own branding, to keep your users or your team informed.", "icon": "material/bullhorn", "url": "features/status-pages/"},
+    {"name": "Maintenance windows", "text": "Plan downtime by hand, on a cron schedule or as a one-off, without false alerts.", "icon": "material/calendar-clock", "url": "features/maintenance-windows/"},
+    {"name": "Incidents", "text": "Every outage in one place, with notes, filters and CSV export.", "icon": "material/alert-decagram", "url": "features/incidents/"},
+    {"name": "REST API", "text": "Manage monitors, read their status and history from your own tools.", "icon": "material/api", "url": "features/api/"},
+    {"name": "MCP server", "text": "Ask Claude, Cursor or any MCP client about your monitors, or let it manage them.", "icon": "material/robot", "url": "features/mcp-server/"},
+    {"name": "Metrics exporters", "text": "Send your metrics to Prometheus or any OpenTelemetry-compatible tool.", "icon": "material/chart-line", "url": "management/metrics-exporters/"},
+    {"name": "Home Assistant", "text": "An official integration for dashboards and automations in your smart home.", "icon": "material/home-assistant", "url": "home-assistant/"},
+    {"name": "Your way of working", "text": "Click through the UI, call the API, or keep everything in a single YAML file.", "icon": "material/file-cog", "url": "features/flexibility/"},
+  ] %}
+  {% set stats = [
+    {"value": "5 s", "label": "Shortest check interval", "icon": "material/timer-outline"},
+    {"value": "∞", "label": "Monitors, from 5 to 5,000+", "icon": "material/radar"},
+    {"value": "€0", "label": "Free and open source (AGPL-3.0)", "icon": "material/scale-balance"},
+    {"value": "1", "label": "Container, plus PostgreSQL", "icon": "material/package-variant-closed"},
+  ] %}
+  {% set community = [
+    {"name": "GitHub", "icon": "fontawesome/brands/github", "url": "https://github.com/kuvasz-uptime/kuvasz"},
+    {"name": "Docker Hub", "icon": "fontawesome/brands/docker", "url": "https://hub.docker.com/r/kuvaszmonitoring/kuvasz"},
+    {"name": "X", "icon": "fontawesome/brands/x-twitter", "url": "https://x.com/KuvaszUptime"},
+    {"name": "Mastodon", "icon": "fontawesome/brands/mastodon", "url": "https://techhub.social/@KuvaszUptime", "rel": "me"},
+    {"name": "Feedback", "icon": "material/message-text", "url": "https://forms.gle/tLEem28oFVCJmhHW9"},
+  ] %}
+
+  <section class="kz-section">
+    <p class="kz-section__eyebrow">Monitors</p>
+    <h2 class="kz-section__title">Watch everything you run</h2>
+    <div class="kz-types">
+      {% for type in monitor_types %}
+        <a class="kz-type" href="{{ type.url | url }}">
+          <span class="kz-icon">{% include ".icons/" ~ type.icon ~ ".svg" %}</span>
+          <strong>{{ type.name }}</strong>
+          <span>{{ type.text }}</span>
+        </a>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="kz-section">
+    <p class="kz-section__eyebrow">Features</p>
+    <h2 class="kz-section__title">More than just checks</h2>
+    <div class="kz-features">
+      {% for feature in features %}
+        <a class="kz-card" href="{{ feature.url | url }}">
+          <span class="kz-icon">{% include ".icons/" ~ feature.icon ~ ".svg" %}</span>
+          <strong>{{ feature.name }}</strong>
+          <span>{{ feature.text }}</span>
+          <span class="kz-card__more">Learn more {% include ".icons/material/arrow-right.svg" %}</span>
+        </a>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="kz-section">
+    <p class="kz-section__eyebrow">Why Kuvasz</p>
+    <h2 class="kz-section__title">No limits, no subscription</h2>
+    <div class="kz-stats">
+      {% for stat in stats %}
+        <div class="kz-stat">
+          <span class="kz-icon">{% include ".icons/" ~ stat.icon ~ ".svg" %}</span>
+          <strong class="kz-stat__value">{{ stat.value }}</strong>
+          <span>{{ stat.label }}</span>
+        </div>
+      {% endfor %}
+    </div>
+    <div class="kz-since">
+      <span class="kz-icon kz-icon--large">{% include ".icons/material/history.svg" %}</span>
+      <div>
+        <h3>Here since 2020, long before vibe coding was a thing</h3>
+        <p>
+          Kuvasz started in July 2020, years before AI could write an app in an afternoon. More than 70 releases
+          later, it stands on a stable, well-tested base, and every new feature is built on top of it. Your alerts
+          deserve a tool that will still be here next year.
+        </p>
+      </div>
+    </div>
+    <p class="kz-section__links">
+      <a href="{{ 'introduction/#kuvasz-vs-uptimerobot' | url }}">See the full comparison with UptimeRobot</a>
+      <a href="{{ 'setup/sizing/' | url }}">Read the sizing guide</a>
+    </p>
+  </section>
+
+  <section class="kz-section kz-quickstart">
+    <p class="kz-section__eyebrow">Quick start</p>
+    <h2 class="kz-section__title">Up and running in a minute</h2>
+    {# The same markup as a fenced code block, so the theme highlights it and adds its copy button #}
+    <div class="language-shell highlight"><pre><span></span><code>curl<span class="w"> </span>-fsSL<span class="w"> </span>https://raw.githubusercontent.com/kuvasz-uptime/kuvasz/refs/heads/main/docker-examples/install.sh<span class="w"> </span><span class="p">|</span><span class="w"> </span>bash</code></pre></div>
+    <p>
+      The script asks a few questions, then starts <em>Kuvasz</em> and its database with <em>Docker Compose</em>. Do you
+      prefer to set things up by hand, or to use <em>Kubernetes</em>? See the
+      <a href="{{ 'setup/installation/' | url }}"><strong>deployment guide</strong></a>.
+    </p>
+  </section>
+
+  <section class="kz-section kz-community">
+    <h2 class="kz-section__title">Join the pack</h2>
+    <p class="kz-section__lead">
+      Follow the project to hear about new features first. Kuvasz is free, and it takes a lot of time to build and
+      maintain: if it helps you, please think about <a href="{{ 'sponsoring/' | url }}">sponsoring it</a>.
+    </p>
+    <div class="kz-community__links">
+      {% for link in community %}
+        <a class="kz-chip" href="{{ link.url }}"{% if link.rel %} rel="{{ link.rel }}"{% endif %}>
+          {% include ".icons/" ~ link.icon ~ ".svg" %}
+          {{ link.name }}
+        </a>
+      {% endfor %}
+      <a class="kz-chip kz-chip--heart" href="{{ 'sponsoring/' | url }}">
+        {% include ".icons/material/heart.svg" %}
+        Sponsor
+      </a>
+    </div>
+  </section>
+{% endblock %}
