@@ -6,7 +6,13 @@ info:
 
     ## Authentication
 
-    Unless you turned authentication off, every request needs the API key of your instance (except the `GET /api/v2/health` endpoint). Send it in one of these two ways:
+    Unless you turned authentication off, every request needs the API key of your instance, except these:
+
+    - `GET /api/v2/health`
+    - the push heartbeat endpoints (`/api/v2/push-monitors/heartbeats/{clientSecret}`): the client secret of the monitor in their URL authenticates them, so your scripts and cron jobs don't need the API key
+    - `GET /api/v2/status-pages/{statusPageId}/details` of public status pages
+
+    Send the API key in one of these two ways:
 
     - in the `X-API-KEY` header, e.g. `X-API-KEY: YourApiKey`
     - as a Bearer token, e.g. `Authorization: Bearer YourApiKey`

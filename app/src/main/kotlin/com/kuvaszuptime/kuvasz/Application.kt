@@ -26,8 +26,12 @@ private const val API_DESCRIPTION =
     "Kuvasz Uptime is an open-source, self-hostable uptime monitoring and status page service. " +
         "This page describes its REST API.\n\n" +
         "## Authentication\n\n" +
-        "Unless you turned authentication off, every request needs the API key of your instance " +
-        "(except the `GET /api/v2/health` endpoint). Send it in one of these two ways:\n\n" +
+        "Unless you turned authentication off, every request needs the API key of your instance, except these:\n\n" +
+        "- `GET /api/v2/health`\n" +
+        "- the push heartbeat endpoints (`/api/v2/push-monitors/heartbeats/{clientSecret}`): the client secret " +
+        "of the monitor in their URL authenticates them, so your scripts and cron jobs don't need the API key\n" +
+        "- `GET /api/v2/status-pages/{statusPageId}/details` of public status pages\n\n" +
+        "Send the API key in one of these two ways:\n\n" +
         "- in the `X-API-KEY` header, e.g. `X-API-KEY: YourApiKey`\n" +
         "- as a Bearer token, e.g. `Authorization: Bearer YourApiKey`\n\n" +
         "The MCP server has an API key of its own, see the [MCP server]($DOCS_URL/features/mcp-server/) page.\n\n" +
