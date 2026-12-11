@@ -1,0 +1,526 @@
+/* Landing page only, loaded by overrides/home.html */
+
+:root {
+  /* Both the header and the hero use a horizontal gradient: its color only depends on x, so they join without a seam */
+  --kz-hero-gradient: linear-gradient(
+    90deg,
+    var(--kuvasz-grad-start) 0%,
+    var(--kuvasz-grad-mid)   60%,
+    var(--kuvasz-grad-end)   100%
+  );
+  --kz-shot-width: min(100vw - 2.4rem, 52rem);
+}
+
+.md-header {
+  background: var(--kz-hero-gradient) !important;
+  box-shadow: none;
+}
+
+/* Hero */
+.kz-hero {
+  position: relative;
+  isolation: isolate;
+  padding: 3.2rem 0 2.5rem;
+  color: #fff;
+  text-align: center;
+}
+
+/* The gradient stops around the middle of the screenshot. 0.29 ≈ 45% of the image's 1177/1860 aspect ratio */
+.kz-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 calc(2.5rem + 0.29 * var(--kz-shot-width)) 0;
+  z-index: -1;
+  background:
+    radial-gradient(ellipse 40% 50% at 85% 45%, rgba(255, 255, 255, 0.14), transparent 70%),
+    radial-gradient(ellipse 35% 45% at 10% 75%, rgba(167, 139, 250, 0.35), transparent 70%),
+    var(--kz-hero-gradient);
+}
+
+.kz-hero__inner {
+  padding: 0 1.2rem;
+}
+
+.md-typeset .kz-hero__pill {
+  display: inline-block;
+  margin: 0 0 1.2rem;
+  padding: 0.25rem 0.8rem;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.md-typeset .kz-hero__title {
+  max-width: 18em;
+  margin: 0 auto 0.8rem;
+  color: #fff;
+  font-size: clamp(1.5rem, 4.2vw, 2.6rem);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.md-typeset .kz-hero__lead strong {
+  background: linear-gradient(90deg, #fde68a, #f9a8d4);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.md-typeset .kz-hero__lead {
+  max-width: 34rem;
+  margin: 0 auto 1.6rem;
+  color: rgba(255, 255, 255, 0.86);
+  font-size: clamp(0.8rem, 1.6vw, 0.95rem);
+  line-height: 1.6;
+}
+
+.kz-hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem;
+  margin-bottom: 2.4rem;
+}
+
+/* Buttons */
+.md-typeset .kz-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.6rem 1.1rem;
+  border: 1px solid transparent;
+  border-radius: 0.5rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+.md-typeset .kz-button svg {
+  width: 1.1em;
+  height: 1.1em;
+  fill: currentColor;
+}
+
+.md-typeset .kz-button:hover {
+  transform: translateY(-2px);
+}
+
+.md-typeset .kz-button--primary,
+.md-typeset .kz-button--primary:hover {
+  background: #fff;
+  color: var(--kuvasz-grad-start);
+  box-shadow: 0 6px 20px rgba(30, 27, 75, 0.25);
+}
+
+.md-typeset .kz-button--primary:hover {
+  box-shadow: 0 10px 28px rgba(30, 27, 75, 0.35);
+}
+
+.md-typeset .kz-button--secondary,
+.md-typeset .kz-button--secondary:hover {
+  border-color: rgba(255, 255, 255, 0.45);
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+
+.md-typeset .kz-button--secondary:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.md-typeset .kz-button--ghost,
+.md-typeset .kz-button--ghost:hover {
+  color: #fff;
+}
+
+.md-typeset .kz-button--ghost:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+/* Screenshot in a browser frame */
+.md-typeset .kz-hero__shot {
+  width: var(--kz-shot-width);
+  max-width: none;
+  margin: 0 auto;
+}
+
+.kz-browser {
+  overflow: hidden;
+  border: 1px solid rgba(99, 102, 241, 0.25);
+  border-radius: 0.7rem;
+  background: var(--md-default-bg-color);
+  box-shadow: 0 30px 80px rgba(30, 27, 75, 0.35);
+}
+
+.kz-browser__bar {
+  display: flex;
+  gap: 0.35rem;
+  padding: 0.45rem 0.6rem;
+  background: #eef0f6;
+}
+
+[data-md-color-scheme="slate"] .kz-browser__bar {
+  background: #262a3d;
+}
+
+.kz-browser__bar span {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: #ff5f57;
+}
+
+.kz-browser__bar span:nth-child(2) {
+  background: #febc2e;
+}
+
+.kz-browser__bar span:nth-child(3) {
+  background: #28c840;
+}
+
+.md-typeset .kz-browser img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* Sections */
+.kz-section {
+  margin: 1rem 0 4rem;
+}
+
+.md-typeset .kz-section__eyebrow {
+  margin: 0 0 0.3rem;
+  color: var(--md-accent-fg-color);
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.md-typeset .kz-section__title {
+  margin: 0 0 1.6rem;
+  color: var(--md-default-fg-color);
+  font-size: clamp(1.2rem, 2.6vw, 1.6rem);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  text-align: center;
+}
+
+.md-typeset .kz-section__lead {
+  max-width: 34rem;
+  margin: -0.8rem auto 1.4rem;
+  color: var(--md-default-fg-color--light);
+  text-align: center;
+}
+
+.md-typeset .kz-section__links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4rem 1.6rem;
+  margin-top: 1.4rem;
+  font-weight: 700;
+}
+
+.md-typeset .kz-section__links a::after {
+  content: " →";
+}
+
+/* Shared tile look, the same border and hover lift as the grid cards in custom.css */
+:root {
+  --kz-border: rgba(99, 102, 241, 0.2);
+}
+
+[data-md-color-scheme="slate"] {
+  --kz-border: rgba(129, 140, 248, 0.18);
+}
+
+.md-typeset .kz-type,
+.md-typeset .kz-card,
+.md-typeset .kz-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  border: 1px solid var(--kz-border);
+  border-radius: 0.7rem;
+  background: var(--md-default-bg-color);
+  color: var(--md-default-fg-color--light);
+  font-size: 0.7rem;
+  line-height: 1.5;
+}
+
+.md-typeset .kz-type,
+.md-typeset .kz-type:is(:hover, :focus),
+.md-typeset .kz-card,
+.md-typeset .kz-card:is(:hover, :focus) {
+  color: var(--md-default-fg-color--light);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.md-typeset .kz-type:is(:hover, :focus-visible),
+.md-typeset .kz-card:is(:hover, :focus-visible) {
+  transform: translateY(-3px);
+  border-color: var(--md-accent-fg-color);
+  box-shadow: 0 8px 30px rgba(99, 102, 241, 0.18);
+}
+
+.md-typeset :is(.kz-type, .kz-card, .kz-stat) strong {
+  color: var(--md-default-fg-color);
+  font-size: 0.8rem;
+}
+
+.kz-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  margin-bottom: 0.2rem;
+  border-radius: 0.6rem;
+  background: linear-gradient(135deg, var(--kuvasz-grad-start), var(--kuvasz-grad-end));
+  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.25);
+}
+
+.kz-icon svg {
+  width: 1.2rem;
+  height: 1.2rem;
+  fill: #fff;
+}
+
+/* Flex instead of grid, so the last, incomplete row is centered */
+.kz-types,
+.kz-features {
+  --kz-columns: 7;
+  --kz-gap: 0.6rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--kz-gap);
+}
+
+.kz-types > *,
+.kz-features > * {
+  flex: 0 0 calc((100% - (var(--kz-columns) - 1) * var(--kz-gap)) / var(--kz-columns));
+}
+
+/* Monitor types */
+.md-typeset .kz-type {
+  align-items: center;
+  padding: 1rem 0.6rem;
+  text-align: center;
+}
+
+/* Features */
+.kz-features {
+  --kz-columns: 3;
+  --kz-gap: 1rem;
+}
+
+.md-typeset .kz-card {
+  padding: 1.2rem;
+}
+
+.md-typeset .kz-card__more {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  margin-top: auto;
+  padding-top: 0.4rem;
+  color: var(--md-accent-fg-color);
+  font-weight: 700;
+}
+
+.kz-card__more svg {
+  width: 1em;
+  height: 1em;
+  fill: currentColor;
+  transition: transform 0.2s ease;
+}
+
+.kz-card:is(:hover, :focus-visible) .kz-card__more svg {
+  transform: translateX(3px);
+}
+
+/* Stats */
+.kz-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1rem;
+}
+
+.md-typeset .kz-stat {
+  align-items: center;
+  padding: 1.4rem 1rem;
+  text-align: center;
+}
+
+.md-typeset .kz-stat strong.kz-stat__value {
+  background: linear-gradient(135deg, var(--kuvasz-grad-start), var(--kuvasz-grad-end));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font-size: 2rem;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+[data-md-color-scheme="slate"] .md-typeset .kz-stat strong.kz-stat__value {
+  background-image: linear-gradient(135deg, var(--md-primary-fg-color--light), var(--md-accent-fg-color));
+}
+
+/* Since 2020 */
+.kz-since {
+  display: flex;
+  align-items: center;
+  gap: 1.6rem;
+  margin-top: 1rem;
+  padding: 1.4rem 1.6rem;
+  border: 1px solid var(--kz-border);
+  border-radius: 0.7rem;
+  background:
+    radial-gradient(ellipse 50% 120% at 0% 50%, var(--md-accent-fg-color--transparent), transparent 70%),
+    var(--md-default-bg-color);
+}
+
+.kz-icon--large {
+  width: 3.4rem;
+  height: 3.4rem;
+  margin-bottom: 0;
+  border-radius: 0.9rem;
+}
+
+.kz-icon--large svg {
+  width: 2rem;
+  height: 2rem;
+}
+
+.md-typeset .kz-since h3 {
+  margin: 0 0 0.3rem;
+  color: var(--md-default-fg-color);
+  font-size: 0.9rem;
+  font-weight: 800;
+}
+
+.md-typeset .kz-since p {
+  margin: 0;
+  color: var(--md-default-fg-color--light);
+  font-size: 0.75rem;
+  line-height: 1.6;
+}
+
+/* Quick start */
+.kz-quickstart {
+  max-width: 44rem;
+  margin-right: auto;
+  margin-left: auto;
+}
+
+/* Community */
+.kz-community {
+  padding: 2.4rem 1.2rem;
+  border: 1px solid var(--kz-border);
+  border-radius: 1rem;
+  background:
+    radial-gradient(ellipse 60% 80% at 50% 0%, var(--md-accent-fg-color--transparent), transparent 70%),
+    var(--md-default-bg-color);
+}
+
+.kz-community__links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem;
+}
+
+.md-typeset .kz-chip,
+.md-typeset .kz-chip:is(:hover, :focus) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.9rem;
+  border: 1px solid var(--kz-border);
+  border-radius: 999px;
+  background: var(--md-default-bg-color);
+  color: var(--md-default-fg-color);
+  font-size: 0.75rem;
+  font-weight: 700;
+  transition: border-color 0.2s ease, color 0.2s ease;
+}
+
+.md-typeset .kz-chip:is(:hover, :focus-visible) {
+  border-color: var(--md-accent-fg-color);
+  color: var(--md-accent-fg-color);
+}
+
+.kz-chip svg {
+  width: 1.1em;
+  height: 1.1em;
+  fill: currentColor;
+}
+
+.md-typeset .kz-chip--heart,
+.md-typeset .kz-chip--heart:is(:hover, :focus) {
+  border-color: rgba(236, 64, 122, 0.4);
+  color: #ec407a;
+}
+
+.kz-chip--heart svg {
+  animation: kz-heart 1000ms infinite;
+}
+
+@keyframes kz-heart {
+  0%, 40%, 80%, 100% {
+    transform: scale(1);
+  }
+
+  20%, 60% {
+    transform: scale(1.15);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kz-chip--heart svg {
+    animation: none;
+  }
+}
+
+@media screen and (max-width: 76.1875em) {
+  .kz-types {
+    --kz-columns: 4;
+  }
+
+  .kz-features {
+    --kz-columns: 2;
+  }
+
+  .kz-stats {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media screen and (max-width: 44.9375em) {
+  .kz-hero {
+    padding-top: 2rem;
+  }
+
+  .kz-types {
+    --kz-columns: 2;
+  }
+
+  .kz-features {
+    --kz-columns: 1;
+  }
+
+  .kz-since {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.6rem;
+  }
+}
