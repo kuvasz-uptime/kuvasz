@@ -2,10 +2,6 @@
 
 _Kuvasz_ ships with a built-in [**Model Context Protocol (MCP)**](https://modelcontextprotocol.io/) server, which exposes your monitoring data and management operations as **tools that AI assistants can call directly**. This lets you query monitor status, view incidents, and create or toggle monitors through natural language — right inside Claude, Cursor, or any MCP-compatible client.
 
-!!! warning "Experimental feature"
-
-    The MCP server is available as an **experimental feature**! The API surface (tool names and schemas) may change in future releases.
-
 ## Enabling the MCP server
 
 The MCP server is **disabled by default**. To enable it, refer to the relevant [configuration](../setup/configuration.md#mcp-server).
