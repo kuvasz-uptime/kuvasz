@@ -41,6 +41,21 @@
   padding: 0 1.2rem;
 }
 
+/* Material hides the header logo on smaller screens, so the hero shows it there instead */
+.md-typeset .kz-hero__logo {
+  display: none;
+  width: 4rem;
+  height: auto;
+  margin: 0 auto 1rem;
+  filter: drop-shadow(0 6px 16px rgba(30, 27, 75, 0.35));
+}
+
+@media screen and (max-width: 76.234375em) {
+  .md-typeset .kz-hero__logo {
+    display: block;
+  }
+}
+
 .md-typeset .kz-hero__pill {
   display: inline-block;
   margin: 0 0 1.2rem;
@@ -141,51 +156,20 @@
   text-underline-offset: 0.25em;
 }
 
-/* Screenshot in a browser frame */
+/* Screenshot */
 .md-typeset .kz-hero__shot {
   width: var(--kz-shot-width);
   max-width: none;
   margin: 0 auto;
 }
 
-.kz-browser {
-  overflow: hidden;
-  border: 1px solid rgba(99, 102, 241, 0.25);
-  border-radius: 0.7rem;
-  background: var(--md-default-bg-color);
-  box-shadow: 0 30px 80px rgba(30, 27, 75, 0.35);
-}
-
-.kz-browser__bar {
-  display: flex;
-  gap: 0.35rem;
-  padding: 0.45rem 0.6rem;
-  background: #eef0f6;
-}
-
-[data-md-color-scheme="slate"] .kz-browser__bar {
-  background: #262a3d;
-}
-
-.kz-browser__bar span {
-  width: 0.5rem;
-  height: 0.5rem;
-  border-radius: 50%;
-  background: #ff5f57;
-}
-
-.kz-browser__bar span:nth-child(2) {
-  background: #febc2e;
-}
-
-.kz-browser__bar span:nth-child(3) {
-  background: #28c840;
-}
-
-.md-typeset .kz-browser img {
+.md-typeset .kz-hero__shot img {
   display: block;
   width: 100%;
   height: auto;
+  border: 1px solid rgba(99, 102, 241, 0.25);
+  border-radius: 0.7rem;
+  box-shadow: 0 30px 80px rgba(30, 27, 75, 0.35);
 }
 
 /* Sections */
