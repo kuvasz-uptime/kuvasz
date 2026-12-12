@@ -26,6 +26,7 @@
 {% block tabs %}
   <section class="kz-hero">
     <div class="kz-hero__inner md-grid md-typeset">
+        <img class="kz-hero__logo" src="{{ 'images/kuvasz-logo.webp' | url }}" width="256" height="256" alt="">
       <p class="kz-hero__pill">Open source · Self-hosted · Since 2020</p>
       <h1 class="kz-hero__title">The developer- and cloud-friendly uptime monitor</h1>
       <p class="kz-hero__lead">
@@ -48,12 +49,9 @@
         </a>
       </div>
       <figure class="kz-hero__shot">
-        <div class="kz-browser">
-          <div class="kz-browser__bar" aria-hidden="true"><span></span><span></span><span></span></div>
           {# Explicit dimensions, because the image_dimensions hook only sees the page content, not the template #}
           <img src="{{ 'images/ui/dashboard.webp' | url }}" width="1860" height="1177" alt="The Kuvasz dashboard"
                fetchpriority="high">
-        </div>
       </figure>
     </div>
   </section>
@@ -74,15 +72,16 @@
     {"name": "Status pages", "text": "Public or private status pages with your own branding, to keep your users or your team informed.", "icon": "material/bullhorn", "url": "features/status-pages/"},
     {"name": "Maintenance windows", "text": "Plan downtime by hand, on a cron schedule or as a one-off, without false alerts.", "icon": "material/calendar-clock", "url": "features/maintenance-windows/"},
     {"name": "Incidents", "text": "Every outage in one place, with notes, filters and CSV export.", "icon": "material/alert-decagram", "url": "features/incidents/"},
-    {"name": "REST API", "text": "Manage monitors, read their status and history from your own tools.", "icon": "material/api", "url": "features/api/"},
     {"name": "MCP server", "text": "Ask Claude, Cursor or any MCP client about your monitors, or let it manage them.", "icon": "material/robot", "url": "features/mcp-server/"},
-    {"name": "Metrics exporters", "text": "Send your metrics to Prometheus or any OpenTelemetry-compatible tool.", "icon": "material/chart-line", "url": "management/metrics-exporters/"},
     {"name": "Home Assistant", "text": "An official integration for dashboards and automations in your smart home.", "icon": "material/home-assistant", "url": "home-assistant/"},
-    {"name": "Your way of working", "text": "Click through the UI, call the API, or keep everything in a single YAML file.", "icon": "material/file-cog", "url": "features/flexibility/"},
+{"name": "Flexibility", "text": "Click through the UI, automate everything with the full REST
+API, or keep it all in a single YAML file. Send your metrics to Prometheus or any OpenTelemetry-compatible tool.", "icon": "material/tune", "url": "features/flexibility/"},
+{"name": "Single sign-on (OIDC)", "text": "Log in through your own OpenID Connect provider.", "icon": "material/shield-account", "url": "setup/configuration/#oidc-authentication-optional"},
+{"name": "Kubernetes", "text": "Deploy to your cluster with the official Helm chart.", "icon": "material/kubernetes", "url": "setup/helm-deployment/"},
   ] %}
   {% set stats = [
     {"value": "5 s", "label": "Shortest check interval", "icon": "material/timer-outline"},
-    {"value": "∞", "label": "Monitors, from 5 to 5,000+", "icon": "material/radar"},
+{"value": "∞", "label": "Monitors, from 1 to 5,000+", "icon": "material/radar"},
     {"value": "€0", "label": "Free and open source (AGPL-3.0)", "icon": "material/scale-balance"},
     {"value": "1", "label": "Container, plus PostgreSQL", "icon": "material/package-variant-closed"},
   ] %}
