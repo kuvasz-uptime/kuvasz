@@ -168,7 +168,7 @@
   width: 100%;
   height: auto;
   border: 1px solid rgba(99, 102, 241, 0.25);
-  border-radius: 0.7rem;
+  border-radius: calc(var(--kz-shot-width) / 75);
   box-shadow: 0 30px 80px rgba(30, 27, 75, 0.35);
 }
 
