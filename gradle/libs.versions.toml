@@ -24,7 +24,7 @@ mockserver = "9.4.1"
 pebble = "4.2.0"
 playwright = "1.65.2"
 shadow = "9.6.1"
-simpleJavaMail = "9.3.10"
+simpleJavaMail = "9.3.11"
 testcontainers = "2.0.5"
 versionCatalogUpdate = "1.1.2"
 
