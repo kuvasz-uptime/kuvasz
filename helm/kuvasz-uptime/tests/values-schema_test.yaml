@@ -1,0 +1,121 @@
+suite: values schema
+templates:
+  - service.yaml
+release:
+  name: t
+  namespace: kuvasz
+chart:
+  version: 1.0.0
+  appVersion: 1.0.0
+tests:
+  - it: should accept keys that the chart doesn't know
+    set:
+      global.someKey: value
+      someOldKey: 1
+    asserts:
+      - hasDocuments:
+          count: 1
+
+  - it: should accept values that are valid in more than one type
+    set:
+      image.tag: 4
+      postgresql.image.tag: 18
+      externalDatabase.port: "5432"
+      auth.oidc.allowedEmails: a@example.com,b@example.com
+      podSecurityContext.fsGroup: 1000640000
+    asserts:
+      - hasDocuments:
+          count: 1
+
+  - it: should accept empty values for the settings without a default
+    set:
+      externalDatabase.host: null
+      externalDatabase.port: null
+      postgresql.auth.existingSecret: null
+    asserts:
+      - hasDocuments:
+          count: 1
+
+  - it: should accept names and IDs that contain only digits
+    set:
+      auth.oidc.clientId: 312345
+      externalDatabase.user: 42
+      externalDatabase.database: 2024
+      postgresql.auth.username: 42
+      postgresql.auth.database: 2024
+    asserts:
+      - hasDocuments:
+          count: 1
+
+  - it: should accept integers in quotes
+    set:
+      service.port: "8080"
+      revisionHistoryLimit: "3"
+      postgresql.securityContext:
+        runAsUser: "999"
+        runAsGroup: "999"
+        fsGroup: "999"
+    asserts:
+      - hasDocuments:
+          count: 1
+
+  - it: should accept empty optional keys in the items of a list
+    set:
+      ingress.hosts:
+        - host: null
+          paths:
+            - path: null
+              pathType: ImplementationSpecific
+      ingress.tls:
+        - hosts: null
+          secretName: null
+      extraHttpRoutes:
+        - name: public
+          annotations: null
+          labels: null
+          parentRefs: null
+          hostnames: null
+          matches: null
+          filters: null
+          timeouts: null
+          extraRules: null
+    asserts:
+      - hasDocuments:
+          count: 1
+
+  - it: should reject a switch that is not a boolean
+    set:
+      auth.enabled: "false"
+    asserts:
+      - failedTemplate:
+          errorPattern: "/auth/enabled': got string, want boolean"
+
+  - it: should reject an unknown Service type
+    set:
+      service.type: Loadbalancer
+    asserts:
+      - failedTemplate:
+          errorPattern: "/service/type': value must be one of"
+
+  - it: should reject a port that is out of range
+    set:
+      service.port: 99999
+    asserts:
+      - failedTemplate:
+          errorPattern: "/service/port': maximum"
+
+  - it: should reject an annotation that is not a text
+    set:
+      ingress.annotations:
+        kubernetes.io/tls-acme: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "got boolean, want null or string"
+
+  - it: should reject environment variables that are not in a list
+    set:
+      extraEnv:
+        FOO: bar
+    asserts:
+      - failedTemplate:
+          errorPattern: "/extraEnv': got object, want array"
