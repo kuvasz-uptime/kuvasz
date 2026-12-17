@@ -1,3 +1,19 @@
+## 4.10.1 <small>2026-12-17</small> { id="4.10.1" data-toc-label="4.10.1" }
+
+### Improvements
+
+- **The Helm chart is on Artifact Hub**: you can find the [**official chart**](https://artifacthub.io/packages/helm/kuvasz-uptime/kuvasz-uptime) on _Artifact Hub_ now, with its documentation, its versions, and the description of its options.
+- **The Helm chart checks your values**: _Helm_ stops with a clear error before an install or an upgrade if one of your values has a wrong type, or isn't one of the possible options. Before, such a mistake could go unnoticed, e.g. `auth.enabled: "false"` (with quotes) left the authentication turned on. If you have a value like this, the upgrade stops until you fix it, and nothing changes in your cluster in the meantime. Options that the chart doesn't know are still ignored. Check the [**Helm deployment guide**](setup/helm-deployment.md#configuration-reference) for the most common mistakes.
+
+### Security
+
+- **Signed Helm chart**: every new version of the chart is signed with _Cosign_, so you can [**check**](setup/helm-deployment.md#verifying-the-signature-of-the-chart) that it was really published by the release workflow of _Kuvasz_.
+
+### Fixes
+
+- **An option of the Helm chart that could never work was removed**: the chart suggested setting `image.platform` on ARM-based systems, but _Kubernetes_ doesn't have such a setting for a container. You don't need it: the image supports both `amd64` and `arm64`, and _Kubernetes_ downloads the right one on its own. If you still have it in your values, it's ignored.
+- **Some templates failed on empty texts**: the `first` and `last` filters stopped a template with an error if their text was empty, e.g. the monitor name in the notification of a maintenance window, or a meta value without a value. Such a webhook wasn't sent, and such a monitor couldn't be saved. They give an empty text now.
+
 ## 4.10.0 <small>2026-12-10</small> { id="4.10.0" data-toc-label="4.10.0" }
 
 !!! question "Make your voice heard!"
