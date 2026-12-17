@@ -5,6 +5,8 @@
 - **The Helm chart is on Artifact Hub**: you can find the [**official chart**](https://artifacthub.io/packages/helm/kuvasz-uptime/kuvasz-uptime) on _Artifact Hub_ now, with its documentation, its versions, and the description of its options.
 - **The Helm chart checks your values**: _Helm_ stops with a clear error before an install or an upgrade if one of your values has a wrong type, or isn't one of the possible options. Before, such a mistake could go unnoticed, e.g. `auth.enabled: "false"` (with quotes) left the authentication turned on. If you have a value like this, the upgrade stops until you fix it, and nothing changes in your cluster in the meantime. Options that the chart doesn't know are still ignored. Check the [**Helm deployment guide**](setup/helm-deployment.md#configuration-reference) for the most common mistakes.
 
+- **Easier to read Web UI**: _Tabler UI_ has been bumped to **1.8.4**, which makes the gray texts (e.g. the headers of the tables, the badges and the help texts under the fields) easier to read, and shows more clearly which element you're on when you move around with the keyboard.
+
 ### Security
 
 - **Signed Helm chart**: every new version of the chart is signed with _Cosign_, so you can [**check**](setup/helm-deployment.md#verifying-the-signature-of-the-chart) that it was really published by the release workflow of _Kuvasz_.
