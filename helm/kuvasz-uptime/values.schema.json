@@ -1,0 +1,540 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Values of the Kuvasz Uptime Helm chart",
+  "type": "object",
+  "properties": {
+    "nameOverride": {
+      "description": "Replaces the name of the chart in the names of the created resources",
+      "type": "string"
+    },
+    "fullnameOverride": {
+      "description": "Replaces the whole generated name of the created resources",
+      "type": "string"
+    },
+    "image": {
+      "description": "The image of Kuvasz",
+      "type": "object",
+      "properties": {
+        "repository": {
+          "description": "Image repository",
+          "type": "string"
+        },
+        "tag": {
+          "description": "Image tag. Defaults to the appVersion of the chart if empty",
+          "type": ["string", "number"]
+        },
+        "pullPolicy": {
+          "description": "Image pull policy",
+          "type": "string",
+          "enum": ["", "Always", "IfNotPresent", "Never"]
+        }
+      }
+    },
+    "imagePullSecrets": {
+      "description": "Secrets for pulling the image from a private registry",
+      "type": "array",
+      "items": { "type": "object" }
+    },
+    "serviceAccount": {
+      "type": "object",
+      "properties": {
+        "create": {
+          "description": "Create a ServiceAccount for Kuvasz",
+          "type": "boolean"
+        },
+        "annotations": {
+          "description": "Annotations of the ServiceAccount",
+          "type": "object",
+          "additionalProperties": { "type": ["string", "null"] }
+        },
+        "name": {
+          "description": "Name of the ServiceAccount. Generated if empty and create is true",
+          "type": "string"
+        }
+      }
+    },
+    "podSecurityContext": {
+      "description": "Pod security context (e.g. fsGroup, supplementalGroups, sysctls)",
+      "type": "object"
+    },
+    "securityContext": {
+      "description": "Container security context",
+      "type": "object"
+    },
+    "podAnnotations": {
+      "description": "Extra annotations of the pod",
+      "type": "object",
+      "additionalProperties": { "type": ["string", "null"] }
+    },
+    "podLabels": {
+      "description": "Extra labels of the pod",
+      "type": "object",
+      "additionalProperties": { "type": ["string", "null"] }
+    },
+    "service": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "description": "Service type",
+          "type": "string",
+          "enum": ["ClusterIP", "NodePort", "LoadBalancer"]
+        },
+        "port": {
+          "description": "Service port",
+          "type": ["integer", "string"],
+          "minimum": 1,
+          "maximum": 65535,
+          "pattern": "^[0-9]+$"
+        },
+        "annotations": {
+          "description": "Annotations of the Service",
+          "type": "object",
+          "additionalProperties": { "type": ["string", "null"] }
+        }
+      }
+    },
+    "ingress": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "description": "Create an Ingress",
+          "type": "boolean"
+        },
+        "className": {
+          "description": "Name of the IngressClass",
+          "type": "string"
+        },
+        "annotations": {
+          "description": "Annotations of the Ingress",
+          "type": "object",
+          "additionalProperties": { "type": ["string", "null"] }
+        },
+        "hosts": {
+          "description": "Hosts of the Ingress, with their paths",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "host": { "type": ["string", "null"] },
+              "paths": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "path": { "type": ["string", "null"] },
+                    "pathType": {
+                      "type": "string",
+                      "enum": ["Exact", "Prefix", "ImplementationSpecific"]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tls": {
+          "description": "TLS settings of the Ingress",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "secretName": { "type": ["string", "null"] },
+              "hosts": {
+                "type": ["array", "null"],
+                "items": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "httpRoute": {
+      "description": "Gateway API HTTPRoute",
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "description": "Create an HTTPRoute",
+          "type": "boolean"
+        },
+        "annotations": {
+          "description": "Annotations of the HTTPRoute",
+          "type": "object",
+          "additionalProperties": { "type": ["string", "null"] }
+        },
+        "labels": {
+          "description": "Extra labels of the HTTPRoute",
+          "type": "object",
+          "additionalProperties": { "type": ["string", "null"] }
+        },
+        "parentRefs": {
+          "description": "Gateways the HTTPRoute is attached to. Defaults to a Gateway named gateway in the release namespace",
+          "type": "array",
+          "items": { "type": "object" }
+        },
+        "hostnames": {
+          "description": "Hostnames matching the HTTPRoute",
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "matches": {
+          "description": "Match rules of the default rule, which sends the requests to the Service of the chart",
+          "type": "array",
+          "items": { "type": "object" }
+        },
+        "filters": {
+          "description": "Filters of the default rule",
+          "type": "array",
+          "items": { "type": "object" }
+        },
+        "timeouts": {
+          "description": "Timeouts of the default rule",
+          "type": "object"
+        },
+        "extraRules": {
+          "description": "Additional rules of the HTTPRoute",
+          "type": "array",
+          "items": { "type": "object" }
+        }
+      }
+    },
+    "extraHttpRoutes": {
+      "description": "Additional HTTPRoutes. They are created even if httpRoute is disabled, and don't inherit anything from it",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "description": "Required and unique. The HTTPRoute is named <fullname>-<name>",
+            "type": ["string", "number"]
+          },
+          "annotations": {
+            "description": "Annotations of the HTTPRoute",
+            "type": ["object", "null"],
+            "additionalProperties": { "type": ["string", "null"] }
+          },
+          "labels": {
+            "description": "Extra labels of the HTTPRoute",
+            "type": ["object", "null"],
+            "additionalProperties": { "type": ["string", "null"] }
+          },
+          "parentRefs": {
+            "description": "Gateways the HTTPRoute is attached to. Defaults to a Gateway named gateway in the release namespace",
+            "type": ["array", "null"],
+            "items": { "type": "object" }
+          },
+          "hostnames": {
+            "description": "Hostnames matching the HTTPRoute",
+            "type": ["array", "null"],
+            "items": { "type": "string" }
+          },
+          "matches": {
+            "description": "Match rules of the default rule. Always set it: without it, the default rule matches every path",
+            "type": ["array", "null"],
+            "items": { "type": "object" }
+          },
+          "filters": {
+            "description": "Filters of the default rule",
+            "type": ["array", "null"],
+            "items": { "type": "object" }
+          },
+          "timeouts": {
+            "description": "Timeouts of the default rule",
+            "type": ["object", "null"]
+          },
+          "extraRules": {
+            "description": "Additional rules of the HTTPRoute",
+            "type": ["array", "null"],
+            "items": { "type": "object" }
+          }
+        }
+      }
+    },
+    "resources": {
+      "description": "Resource limits and requests of Kuvasz",
+      "type": "object"
+    },
+    "nodeSelector": {
+      "description": "Node selector of the pod",
+      "type": "object",
+      "additionalProperties": { "type": ["string", "null"] }
+    },
+    "tolerations": {
+      "description": "Tolerations of the pod",
+      "type": "array",
+      "items": { "type": "object" }
+    },
+    "affinity": {
+      "description": "Affinity of the pod",
+      "type": "object"
+    },
+    "livenessProbe": {
+      "description": "Liveness probe of Kuvasz",
+      "type": "object"
+    },
+    "readinessProbe": {
+      "description": "Readiness probe of Kuvasz",
+      "type": "object"
+    },
+    "timezone": {
+      "description": "Timezone of Kuvasz and the bundled database (e.g. Europe/Budapest)",
+      "type": "string"
+    },
+    "externalAdminSecret": {
+      "description": "Set it to true if you create the admin Secret yourself, so the chart doesn't create one",
+      "type": "boolean"
+    },
+    "auth": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "description": "Enable authentication",
+          "type": "boolean"
+        },
+        "adminUser": {
+          "description": "Admin username. Generated if empty, ignored when OIDC is enabled",
+          "type": "string"
+        },
+        "adminPassword": {
+          "description": "Admin password. Generated if empty, ignored when OIDC is enabled",
+          "type": "string"
+        },
+        "adminApiKey": {
+          "description": "REST API key. Leave it empty to disable the access with an API key",
+          "type": "string"
+        },
+        "adminMcpApiKey": {
+          "description": "API key of the MCP server. Leave it empty to disable the access with an API key",
+          "type": "string"
+        },
+        "oidc": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "description": "Enable OIDC login, which replaces the username/password login form",
+              "type": "boolean"
+            },
+            "issuer": {
+              "description": "OIDC issuer URL",
+              "type": "string"
+            },
+            "clientId": {
+              "description": "OIDC client ID",
+              "type": ["string", "integer"]
+            },
+            "clientSecret": {
+              "description": "OIDC client secret, stored in the admin Secret. Prefer existingSecret in production",
+              "type": "string"
+            },
+            "existingSecret": {
+              "description": "Name of an existing Secret that contains the OIDC client secret",
+              "type": "string"
+            },
+            "existingSecretClientSecretKey": {
+              "description": "Key of the client secret in the existing Secret",
+              "type": "string"
+            },
+            "authorizationServer": {
+              "description": "Optional provider hint: AUTH0, COGNITO, KEYCLOAK, MICROSOFT, OKTA or ORACLE_CLOUD",
+              "type": "string"
+            },
+            "endSessionEnabled": {
+              "description": "Also log out from the OIDC provider when logging out of Kuvasz",
+              "type": "boolean"
+            },
+            "allowedEmails": {
+              "description": "Emails of the allowed users. Every authenticated OIDC user is allowed if empty",
+              "type": ["array", "string"],
+              "items": { "type": "string" }
+            },
+            "requireVerifiedEmail": {
+              "description": "Require a verified email when allowedEmails is set",
+              "type": "boolean"
+            }
+          }
+        }
+      }
+    },
+    "externalDatabase": {
+      "description": "Your own PostgreSQL database, used when postgresql.enabled is false",
+      "type": "object",
+      "properties": {
+        "host": {
+          "description": "Database host",
+          "type": ["string", "null"]
+        },
+        "port": {
+          "description": "Database port",
+          "type": ["integer", "string", "null"],
+          "minimum": 1,
+          "maximum": 65535,
+          "pattern": "^[0-9]+$"
+        },
+        "database": {
+          "description": "Database name",
+          "type": ["string", "null", "integer"]
+        },
+        "user": {
+          "description": "Database user",
+          "type": ["string", "null", "integer"]
+        },
+        "password": {
+          "description": "Database password, ignored if existingSecret is set",
+          "type": ["string", "null"]
+        },
+        "existingSecret": {
+          "description": "Name of an existing Secret that contains the database password",
+          "type": ["string", "null"]
+        },
+        "existingSecretPasswordKey": {
+          "description": "Key of the password in the Secret",
+          "type": "string"
+        }
+      }
+    },
+    "createPostgresqlSecret": {
+      "description": "Create the Secret of the bundled database",
+      "type": "boolean"
+    },
+    "postgresql": {
+      "description": "The bundled PostgreSQL database",
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "description": "Deploy a PostgreSQL database with the chart",
+          "type": "boolean"
+        },
+        "image": {
+          "type": "object",
+          "properties": {
+            "repository": {
+              "description": "Image repository of the database",
+              "type": "string"
+            },
+            "tag": {
+              "description": "Image tag of the database",
+              "type": ["string", "number"]
+            },
+            "pullPolicy": {
+              "description": "Image pull policy of the database",
+              "type": "string",
+              "enum": ["", "Always", "IfNotPresent", "Never"]
+            }
+          }
+        },
+        "auth": {
+          "type": "object",
+          "properties": {
+            "username": {
+              "description": "Database user",
+              "type": ["string", "integer"]
+            },
+            "password": {
+              "description": "Database password. Generated if empty",
+              "type": "string"
+            },
+            "database": {
+              "description": "Database name",
+              "type": ["string", "integer"]
+            },
+            "existingSecret": {
+              "description": "Name of an existing Secret that contains the database password",
+              "type": ["string", "null"]
+            },
+            "existingSecretPasswordKey": {
+              "description": "Key of the password in the Secret",
+              "type": ["string", "null"]
+            }
+          }
+        },
+        "persistence": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "description": "Keep the data of the database in a persistent volume. If false, the data is lost when the pod is deleted",
+              "type": "boolean"
+            },
+            "size": {
+              "description": "Size of the volume (e.g. 8Gi)",
+              "type": ["string", "integer"]
+            },
+            "storageClass": {
+              "description": "Storage class of the volume. The default one of the cluster is used if empty",
+              "type": "string"
+            },
+            "accessMode": {
+              "description": "Access mode of the volume",
+              "type": "string",
+              "enum": ["ReadWriteOnce", "ReadWriteOncePod", "ReadWriteMany"]
+            }
+          }
+        },
+        "resources": {
+          "description": "Resource limits and requests of the database",
+          "type": "object"
+        },
+        "securityContext": {
+          "description": "Security context of the database. The user has to be the postgres user of the image",
+          "type": "object",
+          "properties": {
+            "runAsUser": {
+              "type": ["integer", "string"],
+              "pattern": "^[0-9]+$"
+            },
+            "runAsGroup": {
+              "type": ["integer", "string"],
+              "pattern": "^[0-9]+$"
+            },
+            "fsGroup": {
+              "type": ["integer", "string"],
+              "pattern": "^[0-9]+$"
+            }
+          }
+        },
+        "nodeSelector": {
+          "description": "Node selector of the database pod",
+          "type": "object",
+          "additionalProperties": { "type": ["string", "null"] }
+        },
+        "tolerations": {
+          "description": "Tolerations of the database pod",
+          "type": "array",
+          "items": { "type": "object" }
+        },
+        "affinity": {
+          "description": "Affinity of the database pod",
+          "type": "object"
+        }
+      }
+    },
+    "config": {
+      "type": "object",
+      "properties": {
+        "raw": {
+          "description": "Content of the kuvasz.yml file, as a text",
+          "type": "string"
+        }
+      }
+    },
+    "extraEnv": {
+      "description": "Extra environment variables of Kuvasz",
+      "type": "array",
+      "items": { "type": "object" }
+    },
+    "extraVolumes": {
+      "description": "Extra volumes of the pod",
+      "type": "array",
+      "items": { "type": "object" }
+    },
+    "extraVolumeMounts": {
+      "description": "Extra volume mounts of Kuvasz",
+      "type": "array",
+      "items": { "type": "object" }
+    },
+    "revisionHistoryLimit": {
+      "description": "Number of the old ReplicaSets to keep for a rollback",
+      "type": ["integer", "string"],
+      "minimum": 0,
+      "pattern": "^[0-9]+$"
+    }
+  }
+}

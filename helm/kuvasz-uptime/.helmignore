@@ -23,5 +23,6 @@
 .vscode/
 # Test files
 test-values*.yaml
-README.md
+rendered-*.yaml
+TESTING.md
 tests/

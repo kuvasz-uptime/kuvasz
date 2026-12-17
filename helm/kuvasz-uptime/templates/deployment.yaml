@@ -38,10 +38,6 @@ spec:
             {{- toYaml .Values.securityContext | nindent 12 }}
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
-          {{- if .Values.image.platform }}
-          platform:
-            {{- toYaml .Values.image.platform | nindent 12 }}
-          {{- end }}
           ports:
             - name: http
               containerPort: 8080

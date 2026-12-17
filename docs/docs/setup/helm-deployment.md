@@ -1,5 +1,7 @@
 # Deploy Kuvasz via Helm Chart
 
+[![Artifact Hub](https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/kuvasz-uptime)](https://artifacthub.io/packages/helm/kuvasz-uptime/kuvasz-uptime)
+
 Kuvasz provides an official Helm chart for deploying to Kubernetes clusters. This guide will walk you through the deployment process.
 
 ## Prerequisites
@@ -22,7 +24,7 @@ helm install my-kuvasz oci://ghcr.io/kuvasz-uptime/kuvasz-uptime --version <VERS
 helm install my-kuvasz oci://ghcr.io/kuvasz-uptime/kuvasz-uptime --version <VERSION> -f my-values.yaml
 ```
 
-Replace `<VERSION>` with the desired version (e.g., `3.3.0`). You can find the available versions on the [GitHub releases page](https://github.com/kuvasz-uptime/kuvasz/releases).
+Replace `<VERSION>` with the desired version (e.g., `3.3.0`). You can find the available versions on [Artifact Hub](https://artifacthub.io/packages/helm/kuvasz-uptime/kuvasz-uptime), or on the [GitHub releases page](https://github.com/kuvasz-uptime/kuvasz/releases).
 
 ### 2. Create a values File
 
@@ -116,7 +118,7 @@ externalDatabase:
 
 !!! tip "The bundled database or your own one?"
 
-    The bundled database is a single _PostgreSQL_ instance, which is enough for many setups, and it [**upgrades itself**](#upgrading-the-bundled-postgresql) to a new major version of _PostgreSQL_. However, it has **no backups**, no replicas and no way to restore it to an earlier point in time. If you rely on _Kuvasz_ in production, consider a database that handles these for you: a managed one from your cloud provider, or one created by a _PostgreSQL_ operator in your cluster, like [**CloudNativePG**](https://cloudnative-pg.io/){target="_blank"}. Then connect _Kuvasz_ to it as shown above.
+    The bundled database is a single _PostgreSQL_ instance, which is enough for many setups, and it [**upgrades itself**](#upgrading-the-bundled-postgresql) to a new major version of _PostgreSQL_. However, it has **no backups**, no replicas and no way to restore it to an earlier point in time. If you rely on _Kuvasz_ in production, consider a database that handles these for you: a managed one from your cloud provider, or one created by a _PostgreSQL_ operator in your cluster, like [**CloudNativePG**](https://cloudnative-pg.io/). Then connect _Kuvasz_ to it as shown above.
 
 ### Persistent storage
 
@@ -275,7 +277,7 @@ securityContext:
 
 !!! warning "ICMP monitors on older container runtimes"
 
-    [ICMP monitors](../management/icmp-monitors.md) rely on **unprivileged ICMP sockets**, which are only allowed for the groups covered by the `net.ipv4.ping_group_range` kernel parameter. _containerd_ 2.x allows them for every group by default, but older runtimes (e.g. _containerd_ 1.x) might not, and your ICMP monitors will be **DOWN** with a `ping: permission denied (are you root?)` error. In that case, set the parameter for the pod (it's a [safe sysctl](https://kubernetes.io/docs/tasks/administer-cluster/sysctl-cluster/){target="_blank"}, so it's allowed by default):
+    [ICMP monitors](../management/icmp-monitors.md) rely on **unprivileged ICMP sockets**, which are only allowed for the groups covered by the `net.ipv4.ping_group_range` kernel parameter. _containerd_ 2.x allows them for every group by default, but older runtimes (e.g. _containerd_ 1.x) might not, and your ICMP monitors will be **DOWN** with a `ping: permission denied (are you root?)` error. In that case, set the parameter for the pod (it's a [safe sysctl](https://kubernetes.io/docs/tasks/administer-cluster/sysctl-cluster/), so it's allowed by default):
 
     ```yaml title="values.yaml"
     podSecurityContext:
@@ -419,7 +421,7 @@ helm upgrade kuvasz-uptime oci://ghcr.io/kuvasz-uptime/kuvasz-uptime \
 
 ### Upgrading the bundled PostgreSQL
 
-The bundled database uses the [`pgautoupgrade`](https://github.com/pgautoupgrade/docker-pgautoupgrade){target="_blank"} image. It's the official _PostgreSQL_ image, with one extra: when it starts with a **newer major version** of _PostgreSQL_, it upgrades your existing data automatically. So to upgrade, change only the number in `postgresql.image.tag` (e.g. from `19-trixie` to `20-trixie`), and run `helm upgrade`. When a new version of the chart comes with a newer default tag, `helm upgrade` does the same for you, if you didn't set the tag yourself.
+The bundled database uses the [`pgautoupgrade`](https://github.com/pgautoupgrade/docker-pgautoupgrade) image. It's the official _PostgreSQL_ image, with one extra: when it starts with a **newer major version** of _PostgreSQL_, it upgrades your existing data automatically. So to upgrade, change only the number in `postgresql.image.tag` (e.g. from `19-trixie` to `20-trixie`), and run `helm upgrade`. When a new version of the chart comes with a newer default tag, `helm upgrade` does the same for you, if you didn't set the tag yourself.
 
 Make a **backup** of your database (e.g. a snapshot of its volume) before you do it. The first start of the database takes longer than usual, because it upgrades the data. The chart gives it up to 30 minutes before _Kubernetes_ restarts it, so don't stop it in the meantime.
 
@@ -491,6 +493,29 @@ For a complete list of all available configuration options, you can inspect the 
 ```bash
 helm show values oci://ghcr.io/kuvasz-uptime/kuvasz-uptime --version <VERSION>
 ```
+
+You can also browse them on [Artifact Hub](https://artifacthub.io/packages/helm/kuvasz-uptime/kuvasz-uptime), with a short description of each option.
+
+Helm checks your values before every install and upgrade, and stops with an error if one of them is wrong, so nothing changes in your cluster. The most common mistakes are:
+
+- a switch in quotes: use `enabled: false`, not `enabled: "false"`,
+- an annotation or a label without quotes: use `kubernetes.io/tls-acme: "true"`, not `kubernetes.io/tls-acme: true`,
+- a password or an API key that contains only digits, without quotes: use `adminPassword: "123456789012"`,
+- an empty value of the wrong kind: use `tolerations: []` for a list, not `tolerations: {}`.
+
+Options that the chart doesn't know are ignored, so check the spelling if an option seems to have no effect.
+
+## Verifying the signature of the chart
+
+The chart is signed from version 4.10.1, so you can check that it was really published by the release workflow of _Kuvasz_, and nobody changed it since then. This is optional, and you need [Cosign](https://docs.sigstore.dev/cosign/system_config/installation/) 3 or newer for it:
+
+```bash
+cosign verify ghcr.io/kuvasz-uptime/kuvasz-uptime:<VERSION> \
+  --certificate-identity-regexp '^https://github\.com/kuvasz-uptime/kuvasz/\.github/workflows/helm(-manual)?\.yml@' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+If the signature is valid, the command prints its details. Otherwise, it stops with an error.
 
 ## Troubleshooting
 
