@@ -10,7 +10,20 @@ keywords:
   - status-page
   - alerting
 home: https://kuvasz-uptime.dev
+icon: https://raw.githubusercontent.com/kuvasz-uptime/kuvasz/main/docs/kuvasz_avatar.png
 sources:
   - https://github.com/kuvasz-uptime/kuvasz
 maintainers:
   - name: Kuvasz Team
+annotations:
+  artifacthub.io/category: monitoring-logging
+  artifacthub.io/license: AGPL-3.0
+  artifacthub.io/links: |
+    - name: Documentation
+      url: https://kuvasz-uptime.dev/setup/helm-deployment/
+    - name: Changelog
+      url: https://kuvasz-uptime.dev/changelog/
+    - name: Live demo
+      url: https://demo.kuvasz-uptime.dev
+    - name: support
+      url: https://github.com/kuvasz-uptime/kuvasz/issues

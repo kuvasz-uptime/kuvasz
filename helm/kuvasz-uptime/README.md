@@ -14,10 +14,10 @@ This Helm chart deploys [Kuvasz](https://kuvasz-uptime.dev) - an open-source upt
 
 ```bash
 # Install with default values
-helm install my-kuvasz oci://ghcr.io/kuvasz-uptime/kuvasz-uptime --version 3.3.0
+helm install my-kuvasz oci://ghcr.io/kuvasz-uptime/kuvasz-uptime --version <VERSION>
 
 # Or install with custom values
-helm install my-kuvasz oci://ghcr.io/kuvasz-uptime/kuvasz-uptime --version 3.3.0 -f my-values.yaml
+helm install my-kuvasz oci://ghcr.io/kuvasz-uptime/kuvasz-uptime --version <VERSION> -f my-values.yaml
 ```
 
 ### Using External Database
@@ -59,7 +59,19 @@ postgresql:
     storageClass: ""  # Uses default storage class if empty
 ```
 
+### Verifying the signature
+
+The chart is signed with [Cosign](https://docs.sigstore.dev/cosign/system_config/installation/) from version 4.10.1. You can check that a version was really published by the release workflow of Kuvasz:
+
+```bash
+cosign verify ghcr.io/kuvasz-uptime/kuvasz-uptime:<VERSION> \
+  --certificate-identity-regexp '^https://github\.com/kuvasz-uptime/kuvasz/\.github/workflows/helm(-manual)?\.yml@' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
 ## Configuration
+
+Helm checks your values before every install and upgrade, and stops with an error if one of them has a wrong type (e.g. `"false"` instead of `false`).
 
 The following table lists the most important parameters and their default values:
 
