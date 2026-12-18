@@ -22,6 +22,26 @@ The notable exceptions are the **structured, list-based settings** - [integratio
 
     If you'd like to keep your credentials, webhook URLs and other sensitive settings out of your _YAML_ configuration file, take a look at the [**Keeping secrets out of your configuration file**](../management/examples.md#keeping-secrets-out-of-your-configuration-file) recipe.
 
+## Setting an option in both places
+
+Set each option **in one place only**. If an option is set both in your _YAML_ file and through its environment variable, **the value in the _YAML_ file wins**, and the environment variable is ignored. For example:
+
+- if your _YAML_ file contains `admin-auth.username`, the `ADMIN_USER` environment variable has no effect
+- if your _YAML_ file contains `datasources.default.username` or `datasources.default.password`, the `DATABASE_USER` or `DATABASE_PASSWORD` environment variable has no effect
+- if your _YAML_ file contains `datasources.default.url`, the `DATABASE_HOST`, `DATABASE_PORT` and `DATABASE_NAME` environment variables have no effect, because they are only used to build that URL
+
+The exceptions are the environment variables whose name is **the _YAML_ key itself**, in capital letters, with underscores instead of dots and dashes, e.g. `SMTP_CONFIG_HOST` for `smtp-config.host`, or `MICRONAUT_SECURITY_TOKEN_JWT_SIGNATURES_SECRET_GENERATOR_SECRET` for the [JWT signing secret](#jwt-signing-secret). These **always win** over the _YAML_ file. This is useful if you want to make sure that a value can't be changed from the _YAML_ file, e.g. when the database and the admin credentials are managed by your deployment tool:
+
+```bash
+DATASOURCES_DEFAULT_URL=jdbc:postgresql://localhost:5432/postgres
+DATASOURCES_DEFAULT_USERNAME=change_me
+DATASOURCES_DEFAULT_PASSWORD=change_me
+ADMIN_AUTH_USERNAME=YourSuperSecretUsername
+ADMIN_AUTH_PASSWORD=YourSuperSecretPassword
+```
+
+You can also read any environment variable of your own in your _YAML_ file, e.g. `password: ${MY_DB_PASSWORD}`. The value it gets counts as a value of the _YAML_ file, so the rules above apply to it as well.
+
 ## Authentication
 
 ### Toggling authentication
@@ -376,7 +396,7 @@ This setting only has an effect when the [email allowlist](#oidc-email-allowlist
 
 _Kuvasz_ uses a _PostgreSQL_ database to store its data. You can use an existing _PostgreSQL_ instance, and point _Kuvasz_ to a separate database in it, the only thing you should watch out for is that **the database user has the necessary permissions** to create schemas and tables.
 
-The environment variables below are the **recommended way** to point _Kuvasz_ to your database. If you'd rather keep everything in your _YAML_ file, you can set the underlying `datasources.default.*` properties directly instead - the **host, port and database name** are combined into a single JDBC `url` there:
+The environment variables below are the **recommended way** to point _Kuvasz_ to your database. If you'd rather keep everything in your _YAML_ file, you can set the underlying `datasources.default.*` properties directly instead - the **host, port and database name** are combined into a single JDBC `url` there. The environment variables below are **ignored** for every property you set this way (see [setting an option in both places](#setting-an-option-in-both-places)):
 
 ```yaml title="kuvasz.yml"
 datasources:
