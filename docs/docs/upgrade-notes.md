@@ -1,3 +1,15 @@
+## Upgrade to v4.11.0
+
+!!!tip
+
+    You don't need to change your configuration to upgrade to version 4.11.0. See the [**changelog**](changelog.md#4.11.0) for every change.
+
+### The Web UI can't be embedded in other websites
+
+The pages of the _Web UI_ can only be shown in a frame (`<iframe>`) on _Kuvasz_'s own address now, to protect you against [clickjacking](https://owasp.org/www-community/attacks/Clickjacking). If you embedded the _Web UI_ in another website, e.g. in a dashboard app, it won't load there anymore. The **public status pages are not affected**, you can still embed them anywhere.
+
+If you still need to embed the _Web UI_, make your reverse proxy remove the `X-Frame-Options` and `Content-Security-Policy` headers of its responses.
+
 ## Upgrade to v4.10.0
 
 !!!tip
