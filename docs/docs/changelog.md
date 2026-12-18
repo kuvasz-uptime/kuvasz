@@ -1,3 +1,9 @@
+## 4.11.0 <small>2026-xx-xx</small> { id="4.11.0" data-toc-label="4.11.0" }
+
+### Security
+
+- **Protection against cross-site requests**: a low-severity edge case that only affected the _YAML_ import: another website could make the browser of a logged in user send an import to _Kuvasz_. Such requests are rejected now. Nothing needs to be configured, and API clients are not affected.
+
 ## 4.10.1 <small>2026-12-17</small> { id="4.10.1" data-toc-label="4.10.1" }
 
 ### Improvements

@@ -54,6 +54,8 @@ micronaut:
     token:
       bearer:
         enabled: true
+      cookie:
+        cookie-same-site: Lax
       generator:
         access-token:
           expiration: ${AUTH_MAX_AGE:`86400`}
