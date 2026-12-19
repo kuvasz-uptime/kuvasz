@@ -37,7 +37,7 @@ class IncidentTools(
             "latest started first by default. Defaults to the last 7 days including resolved incidents. " +
             "Optionally filter by monitor ID, monitor name or incident type. An incident is identified by its " +
             "'incidentType' and 'eventId' together, use them with the $GET_INCIDENT_DETAILS tool to get its notes " +
-            "and notified integrations." + ListToolArgs.PAGINATION_NOTE,
+            "and notified integrations." + ListToolArgs.PAGINATION_NOTE + UntrustedText.TOOL_NOTE,
         annotations = Tool.ToolAnnotations(readOnlyHint = true, destructiveHint = false, idempotentHint = false)
     )
     fun listIncidents(
@@ -81,7 +81,7 @@ class IncidentTools(
         name = GET_INCIDENT_DETAILS,
         description = "Get the details of an incident: the incident itself, its notes (ordered by their " +
             "timestamp), the integrations that were notified when it started, and the ones notified when it was " +
-            "resolved (null while it's ongoing).",
+            "resolved (null while it's ongoing)." + UntrustedText.TOOL_NOTE,
         annotations = Tool.ToolAnnotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true)
     )
     fun getIncidentDetails(

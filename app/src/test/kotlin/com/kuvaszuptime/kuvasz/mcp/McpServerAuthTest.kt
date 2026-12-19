@@ -71,7 +71,9 @@ import io.micronaut.http.client.annotation.Client
 import io.micronaut.http.client.exceptions.HttpClientResponseException
 import io.micronaut.test.extensions.kotest5.annotation.MicronautTest
 import io.modelcontextprotocol.spec.McpSchema
+import io.modelcontextprotocol.spec.McpSchema.METHOD_INITIALIZE
 import io.modelcontextprotocol.spec.McpSchema.METHOD_TOOLS_LIST
+import io.modelcontextprotocol.spec.ProtocolVersions
 import kotlinx.coroutines.reactive.awaitFirst
 import tools.jackson.module.kotlin.jacksonObjectMapper
 import tools.jackson.module.kotlin.readValue
@@ -92,12 +94,32 @@ class McpServerAuthTest(
         val result: ToolsResult? = null,
     ) {
         data class ToolsResult(val tools: List<ToolInfo> = emptyList())
-        data class ToolInfo(val name: String)
+        data class ToolInfo(val name: String, val description: String)
+    }
+
+    data class McpInitializeResponse(
+        val result: InitializeResult? = null,
+    ) {
+        data class InitializeResult(val instructions: String? = null)
     }
 
     fun toolsRequest() = HttpRequest.POST(
         MCP_PATH,
         McpSchema.JSONRPCRequest(McpSchema.JSONRPC_VERSION, METHOD_TOOLS_LIST, 1, emptyMap<String, Any>())
+    )
+
+    fun initializeRequest() = HttpRequest.POST(
+        MCP_PATH,
+        McpSchema.JSONRPCRequest(
+            McpSchema.JSONRPC_VERSION,
+            METHOD_INITIALIZE,
+            1,
+            McpSchema.InitializeRequest(
+                ProtocolVersions.MCP_2025_11_25,
+                McpSchema.ClientCapabilities.builder().build(),
+                McpSchema.Implementation("test-client", "1.0.0"),
+            ),
+        )
     )
 
     init {
@@ -213,6 +235,39 @@ class McpServerAuthTest(
                         CREATE_INCIDENT_NOTE,
                         DELETE_INCIDENT_NOTE,
                     )
+                }
+
+                then("the tools returning texts from the monitored systems should warn about them") {
+                    val toolsWithNote = response.result.shouldNotBeNull().tools
+                        .filter { it.description.contains(UntrustedText.TOOL_NOTE) }
+                        .map { it.name }
+                    toolsWithNote shouldContainExactlyInAnyOrder listOf(
+                        LIST_HTTP_MONITORS,
+                        GET_HTTP_MONITOR_DETAILS,
+                        LIST_ICMP_MONITORS,
+                        GET_ICMP_MONITOR_DETAILS,
+                        LIST_TCP_MONITORS,
+                        GET_TCP_MONITOR_DETAILS,
+                        LIST_DNS_MONITORS,
+                        GET_DNS_MONITOR_DETAILS,
+                        LIST_DOCKER_MONITORS,
+                        GET_DOCKER_MONITOR_DETAILS,
+                        LIST_PUSH_MONITORS,
+                        GET_PUSH_MONITOR_DETAILS,
+                        LIST_PUSH_MONITOR_HEARTBEATS,
+                        LIST_INCIDENTS,
+                        GET_INCIDENT_DETAILS,
+                    )
+                }
+            }
+
+            `when`("a valid initialize request is made") {
+                val request = initializeRequest().header("X-API-KEY", TEST_MCP_API_KEY)
+                val body = client.exchange(request, String::class.java).awaitFirst().body().shouldNotBeNull()
+                val response = objectMapper.readValue<McpInitializeResponse>(body)
+
+                then("its instructions should warn about the texts from the monitored systems") {
+                    response.result.shouldNotBeNull().instructions shouldBe UntrustedText.SERVER_INSTRUCTIONS
                 }
             }
         }

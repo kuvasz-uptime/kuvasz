@@ -10380,6 +10380,7 @@ components:
       required:
       - accessTokenMaxAge
       - enabled
+      - failedAttemptLoggingEnabled
       type: object
       properties:
         enabled:
@@ -10389,6 +10390,10 @@ components:
           type: integer
           description: The maximum age of the access token in seconds
           format: int64
+        failedAttemptLoggingEnabled:
+          type: boolean
+          description: "Whether the failed authentication attempts (logins, API keys)\
+            \ are logged"
         oidc:
           description: "The OIDC provider settings, present only when OIDC authentication\
             \ is enabled"

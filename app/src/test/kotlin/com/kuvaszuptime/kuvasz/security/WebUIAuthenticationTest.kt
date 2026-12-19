@@ -18,13 +18,17 @@ import com.kuvaszuptime.kuvasz.repositories.HttpMonitorRepository
 import com.kuvaszuptime.kuvasz.repositories.IcmpMonitorRepository
 import com.kuvaszuptime.kuvasz.repositories.PushMonitorRepository
 import com.kuvaszuptime.kuvasz.repositories.TcpMonitorRepository
+import com.kuvaszuptime.kuvasz.security.ui.UnauthenticatedOnly
+import com.kuvaszuptime.kuvasz.security.ui.WebSecured
 import com.kuvaszuptime.kuvasz.util.UIDefaults
 import com.kuvaszuptime.kuvasz.util.getBodyAs
 import com.kuvaszuptime.kuvasz.util.getCurrentTimestamp
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.data.forAll
 import io.kotest.data.headers
 import io.kotest.data.row
 import io.kotest.data.table
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.optional.shouldBePresent
 import io.kotest.matchers.shouldBe
@@ -32,14 +36,17 @@ import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
 import io.micronaut.context.annotation.Property
 import io.micronaut.http.HttpHeaders
+import io.micronaut.http.HttpMethod
 import io.micronaut.http.HttpRequest
 import io.micronaut.http.HttpStatus
 import io.micronaut.http.MediaType
 import io.micronaut.http.client.HttpClient
 import io.micronaut.http.client.annotation.Client
+import io.micronaut.http.client.exceptions.HttpClientResponseException
 import io.micronaut.test.extensions.kotest5.annotation.MicronautTest
 import io.micronaut.views.htmx.http.HtmxRequestHeaders
 import io.micronaut.views.htmx.http.HtmxResponseHeaders
+import io.micronaut.web.router.Router
 import kotlinx.coroutines.reactive.awaitFirst
 
 @MicronautTest
@@ -57,8 +64,38 @@ class WebUIAuthenticationTest(
     tcpMonitorRepository: TcpMonitorRepository,
     dnsMonitorRepository: DnsMonitorRepository,
     dockerMonitorRepository: DockerMonitorRepository,
+    router: Router,
 ) : DatabaseStringSpec() {
     init {
+
+        // The /api and /mcp routes are secured by the intercept-url-map, the UI routes by their annotations, as the
+        // intercept-url-map lets everything else through
+        "every web UI route should be secured, unless it's public on purpose" {
+            val unsecuredRoutes = router.uriRoutes()
+                .filter { route -> route.httpMethod != HttpMethod.HEAD }
+                .filter { route -> listOf("/api/", "/mcp").none { route.uriMatchTemplate.toString().startsWith(it) } }
+                .filter { route ->
+                    with(route.annotationMetadata) {
+                        !hasAnnotation(WebSecured::class.java) && !hasAnnotation(UnauthenticatedOnly::class.java)
+                    }
+                }
+                .map { route -> "${route.httpMethod} ${route.uriMatchTemplate}" }
+                .toList()
+
+            unsecuredRoutes shouldContainExactlyInAnyOrder listOf(
+                "GET ${UIDefaults.STATUS_PAGE_PATH}",
+                "GET ${UIDefaults.STATUS_PAGE_PATH}/{slug}",
+                // The endpoints of Micronaut Security, secured by their own @Secured annotations
+                "POST /auth/login",
+                "GET /auth/logout",
+                "POST /auth/logout",
+                "GET /token_info",
+                "POST /token_info",
+                // The OAuth metadata of the MCP server, public by the MCP specification
+                "GET /.well-known/oauth-protected-resource",
+                "GET /.well-known/oauth-protected-resource{path:.+}",
+            )
+        }
 
         "all the web UI endpoints should be secured - anonymous user" {
 
@@ -299,6 +336,22 @@ class WebUIAuthenticationTest(
             val response = client.exchange(HttpRequest.GET("/public/kuvasz-avatar.png")).awaitFirst()
 
             response.status shouldBe HttpStatus.OK
+        }
+
+        "the static mappings should not serve files from outside their folders" {
+            table(
+                headers("url"),
+                row("/..%2Fapplication.yml"),
+                row("/%2e%2e/application.yml"),
+                row("/public/..%2F..%2Fapplication.yml"),
+                row("/schemas/..%2F..%2Fapplication.yml"),
+            ).forAll { url ->
+                val exception = shouldThrow<HttpClientResponseException> {
+                    client.exchange(url).awaitFirst()
+                }
+
+                exception.status shouldBe HttpStatus.NOT_FOUND
+            }
         }
 
         "already authenticated request against /login should be redirected to /" {

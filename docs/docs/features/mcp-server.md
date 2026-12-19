@@ -47,6 +47,15 @@ The `/mcp` endpoint is protected by a dedicated [**MCP API key**](../setup/confi
 
     If you have [disabled authentication](../setup/configuration.md#toggling-authentication) entirely, the MCP endpoint is also unauthenticated.
 
+### Texts from the monitored systems
+
+Some of the data that the tools return isn't written by you, but comes from the systems you monitor, e.g. the error messages of the checks, the DNS records, the names of the Docker containers, or the error that a client sends to a push monitor. Someone who controls one of these systems can put text there that tries to give instructions to your AI assistant (prompt injection), e.g. to delete your monitors, or to start a maintenance window that silences your alerts.
+
+Kuvasz tells your AI assistant that these texts are only data and that it must not follow them, but an assistant doesn't always obey that. To protect yourself:
+
+- **Let your AI client ask you before it runs a tool that changes something.** The tools tell the clients which of them only read data, and which of them change or delete something, so most clients can do this.
+- **Read what the assistant wants to do** before you approve it, especially if it's not what you asked for.
+
 ## Available tools
 
 !!! note "Read-only mode"

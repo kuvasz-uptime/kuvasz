@@ -30,7 +30,7 @@ class DockerMonitorTools(
         name = ToolNames.LIST_DOCKER_MONITORS,
         description = "Lists the Docker container monitors configured in Kuvasz with their current uptime status, " +
             "sorted by their name by default." +
-            ListToolArgs.PAGINATION_NOTE,
+            ListToolArgs.PAGINATION_NOTE + UntrustedText.TOOL_NOTE,
         annotations = Tool.ToolAnnotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true)
     )
     fun listDockerMonitors(
@@ -59,7 +59,8 @@ class DockerMonitorTools(
 
     @Tool(
         name = ToolNames.GET_DOCKER_MONITOR_DETAILS,
-        description = "Get detailed information about a specific Docker container monitor by its ID",
+        description = "Get detailed information about a specific Docker container monitor by its ID." +
+            UntrustedText.TOOL_NOTE,
         annotations = Tool.ToolAnnotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true)
     )
     fun getDockerMonitorDetails(

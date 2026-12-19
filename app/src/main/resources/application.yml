@@ -54,6 +54,8 @@ micronaut:
     token:
       bearer:
         enabled: true
+      cookie:
+        cookie-same-site: Lax
       generator:
         access-token:
           expiration: ${AUTH_MAX_AGE:`86400`}
@@ -132,6 +134,18 @@ endpoints:
     sensitive: false
   prometheus:
     sensitive: false # Otherwise it would be protected even if authentication is disabled
+  beans:
+    enabled: false
+  info:
+    enabled: false
+  metrics:
+    enabled: false
+  refresh:
+    enabled: false
+  routes:
+    enabled: false
+  threaddump:
+    enabled: false
 ---
 datasources:
   default:
@@ -170,6 +184,7 @@ app-config:
   event-data-retention-days: ${EVENT_DATA_RETENTION_DAYS:`365`}
   latency-data-retention-days: ${LATENCY_DATA_RETENTION_DAYS:`7`}
   log-event-handler: ${ENABLE_LOG_EVENT_HANDLER:`true`}
+  log-failed-authentications: ${ENABLE_FAILED_AUTHENTICATION_LOGGING:`false`}
   language: ${APP_LANGUAGE:`en`}
   check-updates: ${ENABLE_CHECK_UPDATES:`true`}
   http-check-timeout-seconds: ${HTTP_CHECK_TIMEOUT_SECONDS:`30`}

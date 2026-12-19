@@ -115,7 +115,7 @@ integrations:
 
 - **Every file in the list must exist**, otherwise _Kuvasz_ won't start (`Failed to read configuration file: ...`). The image ships an empty placeholder at `/config/kuvasz.yml`, so keeping that entry in the list is safe even if you don't mount anything there.
 - **The extension matters**: every file must end with `.yml` or `.yaml`, otherwise the startup fails with an `Unsupported properties file format` error. This is especially important for _Docker_ secrets, where the file name is derived from the name of the secret.
-- **Later files win** over the earlier ones for the settings that are present in more than one of them, and the _YAML_ configuration as a whole takes precedence over the environment variables.
+- **Later files win** over the earlier ones for the settings that are present in more than one of them. The _YAML_ files also win over the environment variables of the same settings (e.g. `datasources.default.password` over `DATABASE_PASSWORD`), with a few exceptions, see [setting an option in both places](../setup/configuration.md#setting-an-option-in-both-places).
 - **Never split the very same list across multiple files!** Lists (e.g. `integrations.slack`, `http-monitors`, `status-pages`) are merged **by their position**, so if `integrations.slack` is present in two files, the entries of the last one will overwrite the entries of the first one **one by one**, and the extra entries of the first file are dropped entirely. A given list should always live in **exactly one** file, but different lists (even under the same parent key, like `integrations.slack` and `integrations.pagerduty`) can be spread across different files without any problem.
 
 ## Running Kuvasz as a non-root user
@@ -1030,6 +1030,7 @@ app-config:
   event-data-retention-days: 365
   latency-data-retention-days: 7
   log-event-handler: true
+  log-failed-authentications: false
   language: en
   check-updates: true
   http-check-timeout-seconds: 30

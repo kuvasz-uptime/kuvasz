@@ -1,5 +1,9 @@
 package com.kuvaszuptime.kuvasz.controllers
 
+import ch.qos.logback.classic.Level
+import ch.qos.logback.classic.Logger
+import ch.qos.logback.classic.spi.ILoggingEvent
+import ch.qos.logback.core.read.ListAppender
 import com.kuvaszuptime.kuvasz.models.DuplicationException
 import com.kuvaszuptime.kuvasz.models.PersistenceException
 import com.kuvaszuptime.kuvasz.models.SchedulingException
@@ -25,6 +29,7 @@ import io.micronaut.test.extensions.kotest5.annotation.MicronautTest
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.reactive.awaitFirst
+import org.slf4j.LoggerFactory
 
 @MicronautTest
 class GlobalErrorHandlerTest(
@@ -69,53 +74,62 @@ class GlobalErrorHandlerTest(
             }
         }
 
-        `when`("it is called with a valid body but the underlying logic throws a PersistenceError") {
+        listOf(
+            Triple(
+                PersistenceException(
+                    "ERROR: new row for relation \"http_monitor\" violates check constraint \"url_check\"\n" +
+                        "  Detail: Failing row contains (1, https://user:secret@example.com)."
+                ),
+                PersistenceException.DEFAULT_MESSAGE,
+                // Without the values of the row
+                "ERROR: new row for relation \"http_monitor\" violates check constraint \"url_check\"",
+            ),
+            Triple(
+                SchedulingException("Task executor rejected the task"),
+                SchedulingException.DEFAULT_MESSAGE,
+                "Task executor rejected the task",
+            ),
+            Triple(SchedulingException(null), SchedulingException.DEFAULT_MESSAGE, "SchedulingException"),
+        ).forEach { (error, genericMessage, loggedError) ->
 
-            val monitorActionsMock = getMock(httpMonitorActions)
-            val monitorDto = HttpMonitorCreateDto(
-                name = "test",
-                url = "https://valid-url.com",
-                uptimeCheckInterval = 60
-            )
-            val request = HttpRequest.POST("/api/v2/http-monitors", monitorDto)
+            `when`("the underlying logic throws a ${error::class.simpleName} with the message: [$loggedError]") {
 
-            every { monitorActionsMock.createMonitor(any()) } throws PersistenceException("This is an error message")
+                val monitorActionsMock = getMock(httpMonitorActions)
+                val monitorDto = HttpMonitorCreateDto(
+                    name = "test",
+                    url = "https://valid-url.com",
+                    uptimeCheckInterval = 60
+                )
+                val request = HttpRequest.POST("/api/v2/http-monitors", monitorDto)
+                every { monitorActionsMock.createMonitor(any()) } throws error
 
-            val exception = shouldThrow<HttpClientResponseException> {
-                client
-                    .exchange(request, Argument.of(HttpMonitorDto::class.java), Argument.of(ServiceError::class.java))
-                    .awaitFirst()
-            }
+                val logs = ListAppender<ILoggingEvent>().apply { start() }
+                val handlerLogger = LoggerFactory.getLogger(GlobalErrorHandler::class.java) as Logger
+                handlerLogger.addAppender(logs)
+                val exception = try {
+                    shouldThrow<HttpClientResponseException> {
+                        client
+                            .exchange(
+                                request,
+                                Argument.of(HttpMonitorDto::class.java),
+                                Argument.of(ServiceError::class.java)
+                            )
+                            .awaitFirst()
+                    }
+                } finally {
+                    handlerLogger.detachAppender(logs)
+                }
 
-            then("should return a 500 with the correct error message") {
-
-                exception.status shouldBe HttpStatus.INTERNAL_SERVER_ERROR
-                val responseBody = exception.response.getBodyAs<ServiceError>().shouldNotBeNull()
-                responseBody.message shouldBe "This is an error message"
-            }
-        }
-
-        `when`("it is called with a valid body but the underlying logic throws a SchedulingError") {
-
-            val monitorActionsMock = getMock(httpMonitorActions)
-            val monitorDto = HttpMonitorCreateDto(
-                name = "test",
-                url = "https://valid-url.com",
-                uptimeCheckInterval = 60
-            )
-            val request = HttpRequest.POST("/api/v2/http-monitors", monitorDto)
-
-            every { monitorActionsMock.createMonitor(any()) } throws SchedulingException("This is an error message")
-
-            val exception = shouldThrow<HttpClientResponseException> {
-                client
-                    .exchange(request, Argument.of(HttpMonitorDto::class.java), Argument.of(ServiceError::class.java))
-                    .awaitFirst()
-            }
-            then("should return a 500 with the correct error message") {
-                exception.status shouldBe HttpStatus.INTERNAL_SERVER_ERROR
-                val responseBody = exception.response.getBodyAs<ServiceError>().shouldNotBeNull()
-                responseBody.message shouldBe "This is an error message"
+                then("should return a 500 with a generic message, and log the details under the same error ID") {
+                    exception.status shouldBe HttpStatus.INTERNAL_SERVER_ERROR
+                    val message = exception.response.getBodyAs<ServiceError>().shouldNotBeNull().message.orEmpty()
+                    val errorId = Regex("""^${Regex.escape(genericMessage)} \(error ID: ([0-9a-f]{8})\)$""")
+                        .find(message).shouldNotBeNull().groupValues[1]
+                    val logEvent = logs.list.single()
+                    logEvent.level shouldBe Level.ERROR
+                    logEvent.formattedMessage shouldBe
+                        "[error ID: $errorId] POST [/api/v2/http-monitors] failed: $loggedError"
+                }
             }
         }
 

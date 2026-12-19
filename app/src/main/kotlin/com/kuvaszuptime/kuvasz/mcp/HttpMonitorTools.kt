@@ -30,7 +30,7 @@ class HttpMonitorTools(
         name = ToolNames.LIST_HTTP_MONITORS,
         description = "Lists the HTTP monitors configured in Kuvasz with their current uptime, SSL status and basic " +
             "details, sorted by their name by default." +
-            ListToolArgs.PAGINATION_NOTE,
+            ListToolArgs.PAGINATION_NOTE + UntrustedText.TOOL_NOTE,
         annotations = Tool.ToolAnnotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true)
     )
     fun listHttpMonitors(
@@ -61,7 +61,8 @@ class HttpMonitorTools(
 
     @Tool(
         name = ToolNames.GET_HTTP_MONITOR_DETAILS,
-        description = "Get detailed information about a specific HTTP monitor by its ID",
+        description = "Get detailed information about a specific HTTP monitor by its ID." +
+            UntrustedText.TOOL_NOTE,
         annotations = Tool.ToolAnnotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true)
     )
     fun getHttpMonitorDetails(

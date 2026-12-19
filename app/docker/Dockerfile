@@ -3,6 +3,7 @@
 # `--target base` skips the training, for quick local builds.
 # The layers are ordered from the least to the most often changing ones, so the build cache can reuse unchanged ones.
 FROM eclipse-temurin:25-jre-alpine AS jre
+RUN apk upgrade --no-cache && apk del --no-cache ttf-dejavu fontconfig openssl
 ENV JAVA_TOOL_OPTIONS="-Xms64M -Xmx192M" \
     MICRONAUT_CONFIG_FILES=/config/kuvasz.yml
 WORKDIR /home/app

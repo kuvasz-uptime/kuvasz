@@ -168,6 +168,10 @@ fun renderSettings(
                         label = Messages.apiKeyAuthentication(),
                         checked = globals.isApiKeyAuthEnabled,
                     )
+                    settingsToggle(
+                        label = Messages.failedAuthenticationLogging(),
+                        checked = settings.authentication.failedAttemptLoggingEnabled,
+                    )
                     // OIDC provider, shown only when OIDC authentication is enabled
                     settings.authentication.oidc?.let { oidc ->
                         div {

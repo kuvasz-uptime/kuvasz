@@ -32,7 +32,7 @@ class PushMonitorTools(
         name = ToolNames.LIST_PUSH_MONITORS,
         description = "Lists the push (heartbeat) monitors configured in Kuvasz with their current uptime status, " +
             "sorted by their name by default." +
-            ListToolArgs.PAGINATION_NOTE,
+            ListToolArgs.PAGINATION_NOTE + UntrustedText.TOOL_NOTE,
         annotations = Tool.ToolAnnotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true)
     )
     fun listPushMonitors(
@@ -61,7 +61,8 @@ class PushMonitorTools(
 
     @Tool(
         name = ToolNames.GET_PUSH_MONITOR_DETAILS,
-        description = "Get detailed information about a specific push (heartbeat) monitor by its ID",
+        description = "Get detailed information about a specific push (heartbeat) monitor by its ID." +
+            UntrustedText.TOOL_NOTE,
         annotations = Tool.ToolAnnotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true)
     )
     fun getPushMonitorDetails(
@@ -109,7 +110,8 @@ class PushMonitorTools(
             "the newest first by default. They show whether a job ran on time, ran late, failed (with its error), " +
             "or didn't run at all. Only the monitors with 'heartbeatHistoryEnabled' record them, and only for as " +
             "long as the latency data retention ('latencyDataRetentionDays' from the $GET_APP_SETTINGS tool). " +
-            "Defaults to the last 24 hours." + ListToolArgs.PAGINATION_NOTE,
+            "Defaults to the last 24 hours." + ListToolArgs.PAGINATION_NOTE +
+            UntrustedText.TOOL_NOTE,
         annotations = Tool.ToolAnnotations(readOnlyHint = true, destructiveHint = false, idempotentHint = false)
     )
     fun listPushMonitorHeartbeats(

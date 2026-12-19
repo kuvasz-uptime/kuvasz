@@ -1,3 +1,19 @@
+## Upgrade to v4.11.0
+
+!!!tip
+
+    You don't need to change your configuration to upgrade to version 4.11.0. See the [**changelog**](changelog.md#4.11.0) for every change.
+
+### The Web UI can't be embedded in other websites
+
+The pages of the _Web UI_ can only be shown in a frame (`<iframe>`) on _Kuvasz_'s own address now, to protect you against [clickjacking](https://owasp.org/www-community/attacks/Clickjacking). If you embedded the _Web UI_ in another website, e.g. in a dashboard app, it won't load there anymore. The **public status pages are not affected**, you can still embed them anywhere.
+
+If you still need to embed the _Web UI_, make your reverse proxy remove the `X-Frame-Options` and `Content-Security-Policy` headers of its responses.
+
+### Unused technical endpoints are turned off
+
+The `/api/v2/beans`, `/api/v2/info`, `/api/v2/metrics`, `/api/v2/refresh`, `/api/v2/routes` and `/api/v2/threaddump` endpoints of _Micronaut_ (the framework of _Kuvasz_) are turned off now, as _Kuvasz_ doesn't use them, and they showed its internals to everyone with the API key. They were never documented, so you most likely didn't use them. The health check (`/api/v2/health`) and the [**Prometheus**](management/metrics-exporters.md) endpoints work as before.
+
 ## Upgrade to v4.10.0
 
 !!!tip
