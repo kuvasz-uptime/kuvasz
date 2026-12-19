@@ -168,6 +168,10 @@ fun renderSettings(
                         label = Messages.apiKeyAuthentication(),
                         checked = globals.isApiKeyAuthEnabled,
                     )
+                    settingsToggle(
+                        label = Messages.failedAuthenticationLogging(),
+                        checked = settings.authentication.failedAttemptLoggingEnabled,
+                    )
                     // OIDC provider, shown only when OIDC authentication is enabled
                     settings.authentication.oidc?.let { oidc ->
                         div {
@@ -261,6 +265,7 @@ fun renderSettings(
                 div {
                     classes(DIVIDE_Y)
                     settingsToggle(label = Messages.enabled(), checked = settings.mcpServer.enabled)
+                    settingsToggle(label = Messages.mcpReadOnlyMode(), checked = settings.mcpServer.readOnly)
                 }
             }
             // Connectivity check

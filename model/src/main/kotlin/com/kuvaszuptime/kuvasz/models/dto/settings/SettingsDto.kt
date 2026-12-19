@@ -33,6 +33,11 @@ data class SettingsDto(
         @param:Schema(description = "The maximum age of the access token in seconds", required = true)
         val accessTokenMaxAge: Long,
         @param:Schema(
+            description = "Whether the failed authentication attempts (logins, API keys) are logged",
+            required = true,
+        )
+        val failedAttemptLoggingEnabled: Boolean,
+        @param:Schema(
             description = "The OIDC provider settings, present only when OIDC authentication is enabled",
             required = false,
             nullable = true,
@@ -199,6 +204,11 @@ data class SettingsDto(
     data class McpServerSettingsDto(
         @param:Schema(description = "Whether the MCP server is enabled", required = true)
         val enabled: Boolean,
+        @param:Schema(
+            description = "Whether the MCP server is read-only, i.e. its tools can't create, change or delete anything",
+            required = true,
+        )
+        val readOnly: Boolean,
     )
 
     @Introspected

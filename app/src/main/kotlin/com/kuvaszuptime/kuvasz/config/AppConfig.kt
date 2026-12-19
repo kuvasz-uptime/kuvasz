@@ -57,6 +57,8 @@ class AppConfig {
 
     var incidentNotesEnabled: Boolean = true
 
+    var mcpReadOnly: Boolean = false
+
     fun disableHttpMonitorExternalWrite() {
         isHttpMonitorExternalWriteDisabled = true
     }

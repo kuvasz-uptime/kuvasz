@@ -20,6 +20,7 @@ import io.micronaut.validation.validator.Validator
 import jakarta.inject.Singleton
 
 @Singleton
+@CheckMcpWritable
 class IcmpMonitorTools(
     private val icmpMonitorActions: IcmpMonitorActions,
     private val validator: Validator,
@@ -29,7 +30,7 @@ class IcmpMonitorTools(
         name = ToolNames.LIST_ICMP_MONITORS,
         description = "Lists the ICMP (ping) monitors configured in Kuvasz with their current uptime status, " +
             "sorted by their name by default." +
-            ListToolArgs.PAGINATION_NOTE,
+            ListToolArgs.PAGINATION_NOTE + UntrustedText.TOOL_NOTE,
         annotations = Tool.ToolAnnotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true)
     )
     fun listIcmpMonitors(
@@ -58,7 +59,8 @@ class IcmpMonitorTools(
 
     @Tool(
         name = ToolNames.GET_ICMP_MONITOR_DETAILS,
-        description = "Get detailed information about a specific ICMP (ping) monitor by its ID",
+        description = "Get detailed information about a specific ICMP (ping) monitor by its ID." +
+            UntrustedText.TOOL_NOTE,
         annotations = Tool.ToolAnnotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true)
     )
     fun getIcmpMonitorDetails(

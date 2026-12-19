@@ -6,6 +6,7 @@ import com.kuvaszuptime.kuvasz.config.SMTPMailerConfig
 import com.kuvaszuptime.kuvasz.metrics.MetricsExportConfig
 import com.kuvaszuptime.kuvasz.models.dto.settings.SettingsDto
 import com.kuvaszuptime.kuvasz.models.dto.settings.VersionInfoDto
+import com.kuvaszuptime.kuvasz.security.FailedAuthenticationLogger
 import com.kuvaszuptime.kuvasz.services.VersionChecker
 import io.micronaut.context.annotation.Property
 import jakarta.inject.Singleton
@@ -16,6 +17,7 @@ class SettingsRepository(
     private val appGlobals: AppGlobals,
     private val appConfig: AppConfig,
     private val smtpMailerConfig: SMTPMailerConfig?,
+    private val failedAuthenticationLogger: FailedAuthenticationLogger?,
     private val exportConfig: MetricsExportConfig,
     private val prometheusSettings: PrometheusSettingsRepository,
     private val otlpSettings: OTLPSettingsRepository,
@@ -42,6 +44,7 @@ class SettingsRepository(
             authentication = SettingsDto.AuthenticationSettingsDto(
                 enabled = appGlobals.isAuthEnabled,
                 accessTokenMaxAge = accessTokenMaxAge,
+                failedAttemptLoggingEnabled = failedAuthenticationLogger != null,
                 oidc = if (appGlobals.isOidcEnabled) {
                     SettingsDto.AuthenticationSettingsDto.OidcSettingsDto(
                         issuer = oidcIssuer.orEmpty(),
@@ -80,7 +83,10 @@ class SettingsRepository(
                 )
             },
             metricsExport = metricsExportSettingsDto(),
-            mcpServer = SettingsDto.McpServerSettingsDto(enabled = mcpServerEnabled),
+            mcpServer = SettingsDto.McpServerSettingsDto(
+                enabled = mcpServerEnabled,
+                readOnly = appConfig.mcpReadOnly,
+            ),
             connectivityCheck = appGlobals.connectivityStatus()
                 ?.let { SettingsDto.ConnectivityCheckSettingsDto.fromStatus(it) },
             versionInfo = VersionInfoDto.fromVersionInfo(versionChecker.getVersionInfo()),

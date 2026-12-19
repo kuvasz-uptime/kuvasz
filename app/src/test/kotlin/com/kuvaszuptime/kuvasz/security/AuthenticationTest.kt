@@ -5,22 +5,35 @@ import com.kuvaszuptime.kuvasz.config.AdminAuthConfig
 import com.kuvaszuptime.kuvasz.controllers.MCP_PATH
 import com.kuvaszuptime.kuvasz.mocks.createStatusPage
 import com.kuvaszuptime.kuvasz.mocks.generateCredentials
+import com.kuvaszuptime.kuvasz.security.api.HeaderApiKeyReader
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
+import io.micronaut.context.ApplicationContext
 import io.micronaut.context.annotation.Property
 import io.micronaut.http.HttpHeaders
 import io.micronaut.http.HttpMethod
 import io.micronaut.http.HttpRequest
 import io.micronaut.http.HttpStatus
+import io.micronaut.http.MediaType
 import io.micronaut.http.client.HttpClient
 import io.micronaut.http.client.annotation.Client
 import io.micronaut.http.client.exceptions.HttpClientResponseException
+import io.micronaut.http.client.multipart.MultipartBody
+import io.micronaut.runtime.server.EmbeddedServer
 import io.micronaut.test.extensions.kotest5.annotation.MicronautTest
+import kotlinx.coroutines.future.await
 import kotlinx.coroutines.reactive.awaitFirst
+import java.net.URI
+import java.net.http.HttpResponse
+import java.util.Base64
+import java.net.http.HttpClient as JdkHttpClient
+import java.net.http.HttpRequest as JdkHttpRequest
 
 const val TEST_API_KEY = "Api1234567890123"
 const val TEST_MCP_API_KEY = "Mcp1234567890123"
@@ -36,6 +49,8 @@ const val TEST_PASSWORD = "test-pass-test-pass-test-pass"
 class AuthenticationTest(
     @Client("/") client: HttpClient,
     authConfig: AdminAuthConfig,
+    applicationContext: ApplicationContext,
+    embeddedServer: EmbeddedServer,
 ) : BehaviorSpec(
     {
 
@@ -90,6 +105,7 @@ class AuthenticationTest(
                     }
                     response.headers.get(HttpHeaders.SET_COOKIE).shouldNotBeNull().let { setCookieHeader ->
                         setCookieHeader shouldContain "JWT="
+                        setCookieHeader shouldContain "SameSite=Lax"
                     }
                 }
             }
@@ -105,6 +121,124 @@ class AuthenticationTest(
                         locationHeader shouldBe "/login?error=true"
                     }
                     response.headers.get(HttpHeaders.SET_COOKIE).shouldBeNull()
+                }
+            }
+
+            listOf("cross-site", "same-site").forEach { secFetchSite ->
+                `when`("the browser reports that the login form was sent by a $secFetchSite page") {
+                    val request = HttpRequest.POST("/auth/login", generateCredentials(authConfig, valid = true))
+                        .header(HttpHeaders.SEC_FETCH_SITE, secFetchSite)
+                    val exception = shouldThrow<HttpClientResponseException> {
+                        client.exchange(request, String::class.java).awaitFirst()
+                    }
+
+                    then("it should be rejected even without a session cookie") {
+                        exception.status shouldBe HttpStatus.FORBIDDEN
+                    }
+                }
+            }
+
+            `when`("the browser reports that the login form was sent by Kuvasz itself") {
+                val request = HttpRequest.POST("/auth/login", generateCredentials(authConfig, valid = true))
+                    .header(HttpHeaders.SEC_FETCH_SITE, "same-origin")
+                val response = client.exchange(request, String::class.java).awaitFirst()
+
+                then("it should log the user in") {
+                    response.status shouldBe HttpStatus.SEE_OTHER
+                    response.headers.get(HttpHeaders.LOCATION) shouldBe "/"
+                }
+            }
+        }
+
+        given("the logging of the failed authentication attempts") {
+
+            `when`("it isn't turned on") {
+                then("its filter shouldn't be loaded at all") {
+                    applicationContext.containsBean(FailedAuthenticationLogger::class.java) shouldBe false
+                }
+            }
+        }
+
+        given("a state-changing request authenticated by the JWT cookie") {
+            val importPath = "/api/v2/monitors/import/yaml?dryRun=true"
+
+            suspend fun importRequest(secFetchSite: String?, withCookie: Boolean = true, withApiKey: Boolean = false) =
+                HttpRequest.POST(
+                    importPath,
+                    MultipartBody.builder()
+                        .addPart("file", "monitors.yml", MediaType.APPLICATION_YAML_TYPE, "{}".toByteArray())
+                        .build(),
+                )
+                    .contentType(MediaType.MULTIPART_FORM_DATA_TYPE)
+                    .apply {
+                        if (withCookie) header(HttpHeaders.COOKIE, "JWT=${getValidJWT(client, authConfig)}")
+                        if (withApiKey) header(HeaderApiKeyReader.API_KEY_HEADER_NAME, TEST_API_KEY)
+                        if (secFetchSite != null) header(HttpHeaders.SEC_FETCH_SITE, secFetchSite)
+                    }
+
+            listOf("cross-site", "same-site").forEach { secFetchSite ->
+                `when`("the browser reports that it was initiated by a $secFetchSite page") {
+                    val exception = shouldThrow<HttpClientResponseException> {
+                        client.exchange(importRequest(secFetchSite), String::class.java).awaitFirst()
+                    }
+
+                    then("it should return 403") {
+                        exception.status shouldBe HttpStatus.FORBIDDEN
+                    }
+                }
+            }
+
+            listOf("same-origin", "none", null).forEach { secFetchSite ->
+                `when`("the Sec-Fetch-Site header is ${secFetchSite ?: "missing"}") {
+                    val response = client.exchange(importRequest(secFetchSite), String::class.java).awaitFirst()
+
+                    then("it should return 200") {
+                        response.status shouldBe HttpStatus.OK
+                    }
+                }
+            }
+
+            `when`("a cross-site request is authenticated by an API key instead of the cookie") {
+                val request = importRequest("cross-site", withCookie = false, withApiKey = true)
+                val response = client.exchange(request, String::class.java).awaitFirst()
+
+                then("it should return 200") {
+                    response.status shouldBe HttpStatus.OK
+                }
+            }
+
+            `when`("a cross-site request with the cookie only reads something") {
+                val request = HttpRequest.GET<Any>("/api/v2/http-monitors")
+                    .header(HttpHeaders.COOKIE, "JWT=${getValidJWT(client, authConfig)}")
+                    .header(HttpHeaders.SEC_FETCH_SITE, "cross-site")
+                val response = client.exchange(request).awaitFirst()
+
+                then("it should return 200") {
+                    response.status shouldBe HttpStatus.OK
+                }
+            }
+
+            `when`("a cross-site heartbeat of a push monitor carries the cookie") {
+                val request = HttpRequest.create<Any>(HttpMethod.POST, "/api/v2/push-monitors/heartbeats/12345678")
+                    .header(HttpHeaders.COOKIE, "JWT=${getValidJWT(client, authConfig)}")
+                    .header(HttpHeaders.SEC_FETCH_SITE, "cross-site")
+                val response = client.exchange(request).awaitFirst()
+
+                then("it should be accepted, as the heartbeats are anonymous anyway") {
+                    response.status shouldBe HttpStatus.ACCEPTED
+                }
+            }
+
+            `when`("a cross-site request to an OAuth endpoint carries the cookie") {
+                val request = HttpRequest.create<Any>(HttpMethod.POST, "/oauth/callback/oidc")
+                    .header(HttpHeaders.COOKIE, "JWT=${getValidJWT(client, authConfig)}")
+                    .header(HttpHeaders.SEC_FETCH_SITE, "cross-site")
+                val exception = shouldThrow<HttpClientResponseException> {
+                    client.exchange(request).awaitFirst()
+                }
+
+                then("it should not be rejected as a cross-site request, the OAuth state protects it") {
+                    exception.status shouldNotBe HttpStatus.FORBIDDEN
                 }
             }
         }
@@ -182,6 +316,21 @@ class AuthenticationTest(
                 }
             }
 
+            // Micronaut accepts them by default, but they'd bypass the cross-site protection and the failed login logs
+            `when`("a user provides the right username and password with HTTP Basic authentication") {
+                val request = HttpRequest.GET<Any>("/api/v2/http-monitors").basicAuth(TEST_USERNAME, TEST_PASSWORD)
+                val exception = shouldThrow<HttpClientResponseException> {
+                    client.exchange(request).awaitFirst()
+                }
+
+                then("it should return 401 without offering HTTP Basic authentication to the browser") {
+                    exception.status shouldBe HttpStatus.UNAUTHORIZED
+                    exception.response.headers.getAll(HttpHeaders.WWW_AUTHENTICATE).forEach {
+                        it shouldNotContain "Basic"
+                    }
+                }
+            }
+
             `when`("a user is authenticated via a JWT cookie") {
                 val jwt = getValidJWT(client, authConfig)
 
@@ -249,6 +398,130 @@ class AuthenticationTest(
 
                 then("it should return 200") {
                     response.status shouldBe HttpStatus.OK
+                }
+            }
+        }
+
+        given("a secured endpoint, requested with an unusual form of its path") {
+
+            listOf(
+                "/api//v2/http-monitors",
+                "/api/v2/./http-monitors",
+                "/api/v2/../v2/http-monitors",
+                "/api/v2/http-monitors/",
+                "/api/v2/http-monitors;x=y",
+                "/api/v2/%68ttp-monitors",
+                "/mcp/",
+                "/%6Dcp",
+            ).forEach { path ->
+                `when`("an anonymous user calls $path") {
+                    val exception = shouldThrow<HttpClientResponseException> {
+                        client.exchange(path).awaitFirst()
+                    }
+                    then("it should return 401") {
+                        exception.status shouldBe HttpStatus.UNAUTHORIZED
+                    }
+                }
+            }
+
+            // The Micronaut client would take the first segment after the leading "//" as a host name
+            listOf("//api/v2/http-monitors", "//mcp").forEach { path ->
+                `when`("an anonymous user calls $path") {
+                    val response = JdkHttpClient.newHttpClient().use { jdkClient ->
+                        jdkClient.sendAsync(
+                            JdkHttpRequest.newBuilder(URI.create("${embeddedServer.url}$path")).build(),
+                            HttpResponse.BodyHandlers.discarding(),
+                        ).await()
+                    }
+                    then("it should return 401") {
+                        response.statusCode() shouldBe HttpStatus.UNAUTHORIZED.code
+                    }
+                }
+            }
+
+            // Their raw path matches a public rule, so only the router keeps them away from the secured endpoint
+            listOf(
+                "/api/v2/push-monitors/heartbeats/../../http-monitors",
+                "/status/../api/v2/http-monitors",
+                "/api%2Fv2/http-monitors",
+            ).forEach { path ->
+                `when`("an anonymous user calls $path") {
+                    val exception = shouldThrow<HttpClientResponseException> {
+                        client.exchange(path).awaitFirst()
+                    }
+                    then("it should not reach the endpoint") {
+                        exception.status shouldBe HttpStatus.NOT_FOUND
+                    }
+                }
+            }
+        }
+
+        given("the token introspection endpoint of Micronaut") {
+
+            listOf(HttpMethod.GET, HttpMethod.POST).forEach { method ->
+                `when`("an anonymous user calls it with $method") {
+                    val exception = shouldThrow<HttpClientResponseException> {
+                        client.exchange(HttpRequest.create<Any>(method, "/token_info")).awaitFirst()
+                    }
+                    then("it should return 401") {
+                        exception.status shouldBe HttpStatus.UNAUTHORIZED
+                    }
+                }
+            }
+        }
+
+        given("a JWT cookie that wasn't signed by Kuvasz") {
+            val [header, payload, signature] = getValidJWT(client, authConfig).split(".")
+            val claims = String(Base64.getUrlDecoder().decode(payload))
+            fun encode(json: String) = Base64.getUrlEncoder().withoutPadding().encodeToString(json.toByteArray())
+
+            listOf(
+                "unsigned" to "${encode("""{"alg":"none"}""")}.$payload.",
+                "tampered" to "$header.${encode(claims.replaceFirst("{", """{"forged":true,"""))}.$signature",
+            ).forEach { (kind, jwt) ->
+                `when`("an API endpoint is called with a(n) $kind JWT") {
+                    val exception = shouldThrow<HttpClientResponseException> {
+                        client.exchange(
+                            HttpRequest.GET<Any>("/api/v2/http-monitors").header(HttpHeaders.COOKIE, "JWT=$jwt")
+                        ).awaitFirst()
+                    }
+                    then("it should return 401") {
+                        exception.status shouldBe HttpStatus.UNAUTHORIZED
+                    }
+                }
+
+                `when`("a UI page is opened with a(n) $kind JWT") {
+                    val response = client.exchange(
+                        HttpRequest.GET<Any>("/settings").header(HttpHeaders.COOKIE, "JWT=$jwt")
+                    ).awaitFirst()
+                    then("it should redirect to the login page") {
+                        response.status shouldBe HttpStatus.SEE_OTHER
+                        response.headers.get(HttpHeaders.LOCATION) shouldBe "/login"
+                    }
+                }
+            }
+        }
+
+        given("the management endpoints of Micronaut that Kuvasz doesn't use") {
+
+            listOf(
+                HttpMethod.GET to "beans",
+                HttpMethod.GET to "info",
+                HttpMethod.GET to "metrics",
+                HttpMethod.POST to "refresh",
+                HttpMethod.GET to "routes",
+                HttpMethod.GET to "threaddump",
+            ).forEach { (method, endpoint) ->
+                `when`("a user with the API key calls $method /api/v2/$endpoint") {
+                    val exception = shouldThrow<HttpClientResponseException> {
+                        client.exchange(
+                            HttpRequest.create<Any>(method, "/api/v2/$endpoint")
+                                .header(HeaderApiKeyReader.API_KEY_HEADER_NAME, TEST_API_KEY)
+                        ).awaitFirst()
+                    }
+                    then("it should return 404, as the endpoint is turned off") {
+                        exception.status shouldBe HttpStatus.NOT_FOUND
+                    }
                 }
             }
         }
@@ -384,6 +657,19 @@ class AuthenticationTest(
             `when`("it receives a valid API key in the Authorization header") {
 
                 val request = HttpRequest.GET<Any>("/http-monitors").bearerAuth(TEST_API_KEY)
+                val response = client.exchange(request).awaitFirst()
+
+                then("it should return 303 to /login") {
+                    response.status shouldBe HttpStatus.SEE_OTHER
+                    response.headers.get(HttpHeaders.LOCATION).shouldNotBeNull().let { locationHeader ->
+                        locationHeader shouldBe "/login"
+                    }
+                }
+            }
+
+            `when`("it receives the right username and password with HTTP Basic authentication") {
+
+                val request = HttpRequest.GET<Any>("/http-monitors").basicAuth(TEST_USERNAME, TEST_PASSWORD)
                 val response = client.exchange(request).awaitFirst()
 
                 then("it should return 303 to /login") {

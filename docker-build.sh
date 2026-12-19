@@ -18,7 +18,7 @@ done
 
 ./gradlew :app:dockerLayers
 version=$(./gradlew -q :app:properties --property version | sed -n 's/^version: //p')
-build=(docker buildx build -f app/docker/Dockerfile --build-arg VERSION="$version"
+build=(docker buildx build --pull -f app/docker/Dockerfile --build-arg VERSION="$version"
   --build-arg REVISION="$(git rev-parse HEAD)" --load)
 if $no_aot; then
   # Its own tag, so it can't be mistaken for a release

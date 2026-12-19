@@ -47,6 +47,16 @@ The `/mcp` endpoint is protected by a dedicated [**MCP API key**](../setup/confi
 
     If you have [disabled authentication](../setup/configuration.md#toggling-authentication) entirely, the MCP endpoint is also unauthenticated.
 
+### Texts from the monitored systems
+
+Some of the data that the tools return isn't written by you, but comes from the systems you monitor, e.g. the error messages of the checks, the DNS records, the names of the Docker containers, or the error that a client sends to a push monitor. Someone who controls one of these systems can put text there that tries to give instructions to your AI assistant (prompt injection), e.g. to delete your monitors, or to start a maintenance window that silences your alerts.
+
+Kuvasz tells your AI assistant that these texts are only data and that it must not follow them, but an assistant doesn't always obey that. To protect yourself:
+
+- **Turn on the [read-only mode](../setup/configuration.md#mcp-read-only-mode)** if your assistant only needs to read your data. Then no text can make it create, change or delete anything in _Kuvasz_. It still can't stop such a text from misleading the answers of the assistant, or from making it use the other tools of your AI client.
+- **Let your AI client ask you before it runs a tool that changes something.** The tools tell the clients which of them only read data, and which of them change or delete something, so most clients can do this.
+- **Read what the assistant wants to do** before you approve it, especially if it's not what you asked for.
+
 ## Available tools
 
 !!! note "Read-only mode"
@@ -54,6 +64,8 @@ The `/mcp` endpoint is protected by a dedicated [**MCP API key**](../setup/confi
     If you have configured your monitors via YAML, the corresponding `create-*`, `toggle-*`, and `delete-*` tools will return an error when called. The same applies to the `create-maintenance-window`, `toggle-maintenance-window`, and `delete-maintenance-window` tools when maintenance windows are configured via YAML. Additionally, `delete-*` tools will fail if the monitor is referenced by a read-only status page. The `list-*`, `get-*-details`, `get-*-stats`, `list-incidents`, `list-integrations`, `list-docker-hosts`, and `list-proxies` tools are always available regardless of read-only mode. Incident notes are never configured via YAML, so the incident note tools are always available too.
     
     This is the **expected behavior**, and works exactly the same as if you were to perform these operations via the REST API or dashboard.
+
+    If the [read-only mode](../setup/configuration.md#mcp-read-only-mode) of the MCP server is turned on, every tool that creates, changes, toggles or deletes something returns an error, while the REST API and the dashboard work as usual.
 
 !!! info "Lists, page by page"
 

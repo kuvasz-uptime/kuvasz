@@ -1,3 +1,28 @@
+## 4.11.0 <small>2026-12-19</small> { id="4.11.0" data-toc-label="4.11.0" }
+
+!!! question "Make your voice heard!"
+
+    There is a **short questionnaire about Kuvasz** in general, which you can fill out anonymously. It takes only a few minutes, and your feedback is highly appreciated as it helps me to focus on the most important features and improvements in the future. You can find it [**here**](https://forms.gle/Lb1q6CmW8eUgVbNr9).
+
+    _Thanks, Adam_
+
+### 🛡️ Closing the gaps
+
+_Kuvasz_ has always been built with security in mind, so this release aims to close only a few edge cases and small gaps, and there are some new optional settings too.
+
+You don't need to change anything, unless you embed the _Web UI_ in another website. In that case, check the [**upgrade notes**](upgrade-notes.md#upgrade-to-v4110) first.
+
+### Security
+
+- **Protection against cross-site requests**: a low-severity edge case that only affected the _YAML_ import: another website could make the browser of a logged in user send an import to _Kuvasz_. Such requests are rejected now. Nothing needs to be configured, and API clients are not affected.
+- **Protection against clickjacking**: other websites can't embed the _Web UI_ in a frame anymore. The public status pages can still be embedded anywhere ([**upgrade notes**](upgrade-notes.md#the-web-ui-cant-be-embedded-in-other-websites)).
+- **Fewer details in the errors**: the API doesn't show the details of database errors anymore. The message has an error ID instead, which helps to find the details in the logs.
+- **Logging failed authentications**: failed logins and wrong API keys can be logged, so tools like fail2ban can block an address after too many attempts ([**details**](setup/configuration.md#logging-failed-authentications)).
+- **Unused technical endpoints are turned off**: a few endpoints of the framework that _Kuvasz_ doesn't use can't be reached anymore, not even with the API key ([**upgrade notes**](upgrade-notes.md#unused-technical-endpoints-are-turned-off)).
+- **HTTP Basic authentication is turned off**: the API and the _Web UI_ no longer accept the admin username and password in an `Authorization: Basic ...` header. It was never documented, the API key and the login form work as before ([**upgrade notes**](upgrade-notes.md#http-basic-authentication-is-turned-off)).
+- **Read-only mode for the MCP server**: AI assistants can be limited to reading your data, so a text from a monitored system can't make them change or delete anything in _Kuvasz_ ([**details**](features/mcp-server.md#texts-from-the-monitored-systems)).
+- **Fewer vulnerabilities in the Docker image**: the image gets the latest security fixes of _Alpine Linux_ at each release, and it no longer contains fonts and tools that _Kuvasz_ doesn't use.
+
 ## 4.10.1 <small>2026-12-17</small> { id="4.10.1" data-toc-label="4.10.1" }
 
 ### Improvements
@@ -17,12 +42,6 @@
 - **Some templates failed on empty texts**: the `first` and `last` filters stopped a template with an error if their text was empty, e.g. the monitor name in the notification of a maintenance window, or a meta value without a value. Such a webhook wasn't sent, and such a monitor couldn't be saved. They give an empty text now.
 
 ## 4.10.0 <small>2026-12-10</small> { id="4.10.0" data-toc-label="4.10.0" }
-
-!!! question "Make your voice heard!"
-
-    There is a **short questionnaire about Kuvasz** in general, which you can fill out anonymously. It takes only a few minutes, and your feedback is highly appreciated as it helps me to focus on the most important features and improvements in the future. You can find it [**here**](https://forms.gle/Lb1q6CmW8eUgVbNr9).
-
-    _Thanks, Adam_
 
 ### Features
 

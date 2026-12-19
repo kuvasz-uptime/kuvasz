@@ -8,6 +8,9 @@ on:
     branches: [ main ]
     paths: [ 'helm/**' ]
 
+permissions:
+  contents: read
+
 env:
   CHART_DIR: helm/kuvasz-uptime
   # The oldest Helm version the docs promise to support (the first one that can install from OCI registries)
@@ -18,7 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: azure/setup-helm@v5
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
 
       - name: Lint chart
         run: helm lint $CHART_DIR
@@ -52,7 +55,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: azure/setup-helm@v5
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
         with:
           version: ${{ env.MIN_HELM_VERSION }}
 

@@ -22,6 +22,26 @@ The notable exceptions are the **structured, list-based settings** - [integratio
 
     If you'd like to keep your credentials, webhook URLs and other sensitive settings out of your _YAML_ configuration file, take a look at the [**Keeping secrets out of your configuration file**](../management/examples.md#keeping-secrets-out-of-your-configuration-file) recipe.
 
+## Setting an option in both places
+
+Set each option **in one place only**. If an option is set both in your _YAML_ file and through its environment variable, **the value in the _YAML_ file wins**, and the environment variable is ignored. For example:
+
+- if your _YAML_ file contains `admin-auth.username`, the `ADMIN_USER` environment variable has no effect
+- if your _YAML_ file contains `datasources.default.username` or `datasources.default.password`, the `DATABASE_USER` or `DATABASE_PASSWORD` environment variable has no effect
+- if your _YAML_ file contains `datasources.default.url`, the `DATABASE_HOST`, `DATABASE_PORT` and `DATABASE_NAME` environment variables have no effect, because they are only used to build that URL
+
+The exceptions are the environment variables whose name is **the _YAML_ key itself**, in capital letters, with underscores instead of dots and dashes, e.g. `SMTP_CONFIG_HOST` for `smtp-config.host`, or `MICRONAUT_SECURITY_TOKEN_JWT_SIGNATURES_SECRET_GENERATOR_SECRET` for the [JWT signing secret](#jwt-signing-secret). These **always win** over the _YAML_ file. This is useful if you want to make sure that a value can't be changed from the _YAML_ file, e.g. when the database and the admin credentials are managed by your deployment tool:
+
+```bash
+DATASOURCES_DEFAULT_URL=jdbc:postgresql://localhost:5432/postgres
+DATASOURCES_DEFAULT_USERNAME=change_me
+DATASOURCES_DEFAULT_PASSWORD=change_me
+ADMIN_AUTH_USERNAME=YourSuperSecretUsername
+ADMIN_AUTH_PASSWORD=YourSuperSecretPassword
+```
+
+You can also read any environment variable of your own in your _YAML_ file, e.g. `password: ${MY_DB_PASSWORD}`. The value it gets counts as a value of the _YAML_ file, so the rules above apply to it as well.
+
 ## Authentication
 
 ### Toggling authentication
@@ -136,7 +156,6 @@ The username for the admin user.
 
 The password for the admin user, **minimum 12 characters long, can't be the same as the username**.
 
-
 #### API key
 
 <!-- md:version 2.0.0 -->
@@ -179,6 +198,39 @@ The API key for the [REST API](../features/api.md). It's **optional**: if you do
 The API key dedicated to the [MCP server](../features/mcp-server.md) (the `/mcp` endpoint). It's **optional**: if you don't set it (or leave it blank), the MCP endpoint cannot be accessed via API key authentication at all. When it's set, it must be **at least 16 characters long**, otherwise the application won't start.
 
 This key is **separate** from the [REST API key](#api-key) on purpose: the `/mcp` endpoint can **only** be accessed with this key, and the REST API key (or a web UI / OIDC session) does **not** grant access to it. This lets you hand out MCP access independently from REST API access, and revoke either one without affecting the other.
+
+### Logging failed authentications
+
+<!-- md:version 4.11.0 -->
+<!-- md:default false -->
+<!-- md:type `boolean` -->
+
+=== "YAML"
+
+    ```yaml
+    app-config.log-failed-authentications: true
+    ```
+
+=== "ENV"
+
+    ```bash
+    ENABLE_FAILED_AUTHENTICATION_LOGGING=true
+    ```
+
+_Kuvasz_ doesn't limit how many times someone can try to log in or guess the [API key](#api-key). If you turn this on, it logs every failed attempt with the address it came from, so tools like [fail2ban](https://github.com/fail2ban/fail2ban) can block an address after too many failed attempts. It's off by default, because without such a tool, someone who keeps trying would only fill up your logs.
+
+**Example**: `Failed authentication attempt from [203.0.113.7], no forwarded-for header (POST [/auth/login])`
+
+A fail2ban rule for this line:
+
+```ini
+failregex = FailedAuthenticationLogger - Failed authentication attempt from \[<HOST>\]
+```
+
+Always match the address right after `Failed authentication attempt from`, like the rule above does. The rest of the line contains values sent by the client, so a looser rule could be tricked into blocking an address that has nothing to do with the attempt.
+
+!!! warning "Running behind a reverse proxy"
+    If _Kuvasz_ runs behind a reverse proxy, the address in the log is always the **proxy's**, even if the line says `no forwarded-for header`. If your proxy sets the `X-Forwarded-For` or `Forwarded` header, the line also shows the forwarded addresses, e.g. `from [10.0.0.2], forwarded for: [203.0.113.7]`. Don't block addresses based on the forwarded ones, because anyone can fake them: limit the login attempts in the proxy instead.
 
 ### OIDC authentication (optional)
 
@@ -376,7 +428,7 @@ This setting only has an effect when the [email allowlist](#oidc-email-allowlist
 
 _Kuvasz_ uses a _PostgreSQL_ database to store its data. You can use an existing _PostgreSQL_ instance, and point _Kuvasz_ to a separate database in it, the only thing you should watch out for is that **the database user has the necessary permissions** to create schemas and tables.
 
-The environment variables below are the **recommended way** to point _Kuvasz_ to your database. If you'd rather keep everything in your _YAML_ file, you can set the underlying `datasources.default.*` properties directly instead - the **host, port and database name** are combined into a single JDBC `url` there:
+The environment variables below are the **recommended way** to point _Kuvasz_ to your database. If you'd rather keep everything in your _YAML_ file, you can set the underlying `datasources.default.*` properties directly instead - the **host, port and database name** are combined into a single JDBC `url` there. The environment variables below are **ignored** for every property you set this way (see [setting an option in both places](#setting-an-option-in-both-places)):
 
 ```yaml title="kuvasz.yml"
 datasources:
@@ -746,6 +798,26 @@ The language to use. If you would like to translate _Kuvasz_ to your desired lan
 
 Enables the built-in [**MCP server**](../features/mcp-server.md), which exposes your monitors, incidents, configuration, etc. as tools that AI assistants can call. The server is available at `/mcp` once enabled and is protected by a dedicated [MCP API key](#mcp-api-key), separate from the REST API key.
 
+### MCP read-only mode
+
+<!-- md:version 4.11.0 -->
+<!-- md:default `false` -->
+<!-- md:type `boolean` -->
+
+=== "YAML"
+
+    ```yaml
+    app-config.mcp-read-only: true
+    ```
+
+=== "ENV"
+
+    ```bash
+    ENABLE_MCP_READ_ONLY_MODE=true
+    ```
+
+If it's enabled, AI assistants can only **read** your data through the [**MCP server**](../features/mcp-server.md): every tool that would create, change, toggle or delete something returns an error. It protects you against texts from the monitored systems that try to make your assistant change something ([**details**](../features/mcp-server.md#texts-from-the-monitored-systems)). The REST API and the _Web UI_ are not affected.
+
 ### Check for updates
 
 <!-- md:version 3.0.1 -->
@@ -1082,6 +1154,7 @@ You can find the full configuration example below, which includes all the option
     CONNECTIVITY_CHECK_TIMEOUT_SECONDS=5
     YAML_MAX_ALIASES=50
     ENABLE_MCP_SERVER=false
+    ENABLE_MCP_READ_ONLY_MODE=false
     TZ=UTC
     ENABLE_METRICS_EXPORT=true
     ENABLE_OTLP_EXPORT=true

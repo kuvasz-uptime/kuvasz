@@ -16,8 +16,12 @@ class MonitorNotFoundException(
 ) : ResourceNotFoundException()
 
 open class PersistenceException(
-    override val message: String? = "Something bad happened in the database :("
-) : Exception()
+    override val message: String? = DEFAULT_MESSAGE
+) : Exception() {
+    companion object {
+        const val DEFAULT_MESSAGE = "Something bad happened in the database :("
+    }
+}
 
 open class DuplicationException(
     override val message: String? = "The given resource already exists"
@@ -28,8 +32,12 @@ class MonitorDuplicatedException(
 ) : DuplicationException()
 
 class SchedulingException(
-    override val message: String? = "Scheduling checks for the monitor did not succeed"
-) : Exception()
+    override val message: String? = DEFAULT_MESSAGE
+) : Exception() {
+    companion object {
+        const val DEFAULT_MESSAGE = "Scheduling checks for the monitor did not succeed"
+    }
+}
 
 sealed class UptimeCheckException : Exception()
 
@@ -113,6 +121,11 @@ class ReadOnlyMaintenanceWindowException : ReadOnlyResourceException(
 
 class ReadOnlyIncidentNoteException : ReadOnlyResourceException(
     "Incident notes are disabled on this instance, so they can't be created, updated or deleted."
+)
+
+class ReadOnlyMcpServerException : ReadOnlyResourceException(
+    "The MCP server of this instance is read-only, so its tools can't create, change or delete anything. " +
+        "Only the operator of the instance can turn this off, in its configuration."
 )
 
 class ReadOnlyMonitorNameException : RuntimeException(

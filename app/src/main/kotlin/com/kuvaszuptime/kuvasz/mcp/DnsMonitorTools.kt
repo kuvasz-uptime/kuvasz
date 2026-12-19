@@ -20,6 +20,7 @@ import io.micronaut.validation.validator.Validator
 import jakarta.inject.Singleton
 
 @Singleton
+@CheckMcpWritable
 class DnsMonitorTools(
     private val dnsMonitorActions: DnsMonitorActions,
     private val validator: Validator,
@@ -29,7 +30,7 @@ class DnsMonitorTools(
         name = ToolNames.LIST_DNS_MONITORS,
         description = "Lists the DNS monitors configured in Kuvasz with their current uptime status, sorted by their " +
             "name by default." +
-            ListToolArgs.PAGINATION_NOTE,
+            ListToolArgs.PAGINATION_NOTE + UntrustedText.TOOL_NOTE,
         annotations = Tool.ToolAnnotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true)
     )
     fun listDnsMonitors(
@@ -58,7 +59,8 @@ class DnsMonitorTools(
 
     @Tool(
         name = ToolNames.GET_DNS_MONITOR_DETAILS,
-        description = "Get detailed information about a specific DNS monitor by its ID",
+        description = "Get detailed information about a specific DNS monitor by its ID." +
+            UntrustedText.TOOL_NOTE,
         annotations = Tool.ToolAnnotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true)
     )
     fun getDnsMonitorDetails(
