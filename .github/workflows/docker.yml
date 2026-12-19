@@ -125,6 +125,48 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  scan:
+    name: Scan the image for vulnerabilities (${{ matrix.arch }})
+    needs: build
+    strategy:
+      matrix:
+        arch: [ amd64, arm64 ]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: digest-${{ matrix.arch }}
+          path: ${{ runner.temp }}/digests
+      - name: Read the digest
+        id: digest
+        working-directory: ${{ runner.temp }}/digests
+        run: echo "digest=$(ls)" >> "$GITHUB_OUTPUT"
+      - name: Scan the image
+        id: scan
+        continue-on-error: true
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          image-ref: ${{ env.IMAGE }}@sha256:${{ steps.digest.outputs.digest }}
+          severity: CRITICAL,HIGH
+          format: table
+          output: trivy-report.txt
+          exit-code: '0'
+      - name: Add the vulnerabilities to the summary
+        if: always()
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          {
+            echo "### Vulnerabilities of the $ARCH image"
+            if [ -f trivy-report.txt ]; then
+              echo '```'
+              cat trivy-report.txt
+              echo '```'
+            else
+              echo "The scan failed, see its log."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
   merge:
     name: Publish the multi-arch image
     needs: [layers, build]
