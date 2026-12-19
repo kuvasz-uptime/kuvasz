@@ -4,6 +4,8 @@ updates:
   directory: "/"
   schedule:
     interval: daily
+  cooldown:
+    default-days: 3
   pull-request-branch-name:
     separator: "-"
   open-pull-requests-limit: 10
@@ -11,6 +13,21 @@ updates:
   directory: "/"
   schedule:
     interval: daily
+  cooldown:
+    default-days: 3
+  pull-request-branch-name:
+    separator: "-"
+  open-pull-requests-limit: 10
+- package-ecosystem: pip
+  directory: "/docs"
+  schedule:
+    interval: weekly
+  cooldown:
+    default-days: 3
+  groups:
+    docs:
+      patterns:
+        - "*"
   pull-request-branch-name:
     separator: "-"
   open-pull-requests-limit: 10
