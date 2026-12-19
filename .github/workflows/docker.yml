@@ -144,8 +144,11 @@ jobs:
       - name: Scan the image
         id: scan
         continue-on-error: true
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_PLATFORM: linux/${{ matrix.arch }}
         with:
+          version: v0.77.0
           image-ref: ${{ env.IMAGE }}@sha256:${{ steps.digest.outputs.digest }}
           severity: CRITICAL,HIGH
           format: table
