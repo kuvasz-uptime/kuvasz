@@ -1030,6 +1030,7 @@ app-config:
   event-data-retention-days: 365
   latency-data-retention-days: 7
   log-event-handler: true
+  log-failed-authentications: false
   language: en
   check-updates: true
   http-check-timeout-seconds: 30

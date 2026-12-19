@@ -49,6 +49,7 @@ import kotlinx.coroutines.reactive.awaitFirst
 @Property(name = "app-config.latency-data-retention-days", value = "6")
 @Property(name = "app-config.language", value = "en")
 @Property(name = "app-config.log-event-handler", value = "true")
+@Property(name = "app-config.log-failed-authentications", value = "true")
 @Property(name = "app-config.http-check-timeout-seconds", value = "10")
 @Property(name = "app-config.http-check-max-redirects", value = "7")
 class SettingsControllerTest(
@@ -73,6 +74,7 @@ class SettingsControllerTest(
             then("it should return the settings") {
                 result.authentication.enabled shouldBe false
                 result.authentication.accessTokenMaxAge shouldBe 3600L
+                result.authentication.failedAttemptLoggingEnabled shouldBe false
                 // OIDC is not enabled in this setup, so it should not be exposed
                 result.authentication.oidc shouldBe null
                 result.app.eventDataRetentionDays shouldBe 5

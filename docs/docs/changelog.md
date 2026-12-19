@@ -4,6 +4,8 @@
 
 - **Protection against cross-site requests**: a low-severity edge case that only affected the _YAML_ import: another website could make the browser of a logged in user send an import to _Kuvasz_. Such requests are rejected now. Nothing needs to be configured, and API clients are not affected.
 - **Protection against clickjacking**: other websites can't embed the _Web UI_ in a frame anymore. The public status pages can still be embedded anywhere ([**upgrade notes**](upgrade-notes.md#the-web-ui-cant-be-embedded-in-other-websites)).
+- **Fewer details in the errors**: the API doesn't show the details of database errors anymore. The message has an error ID instead, which helps to find the details in the logs.
+- **Logging failed authentications**: failed logins and wrong API keys can be logged, so tools like fail2ban can block an address after too many attempts ([**details**](setup/configuration.md#logging-failed-authentications)).
 
 ## 4.10.1 <small>2026-12-17</small> { id="4.10.1" data-toc-label="4.10.1" }
 

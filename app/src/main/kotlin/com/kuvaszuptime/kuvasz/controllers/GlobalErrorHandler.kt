@@ -17,6 +17,7 @@ import com.kuvaszuptime.kuvasz.models.handlers.InvalidIntegrationIDException
 import com.kuvaszuptime.kuvasz.models.monitor.InvalidMonitorIdException
 import com.kuvaszuptime.kuvasz.security.ui.AlreadyLoggedInError
 import com.kuvaszuptime.kuvasz.security.ui.WebAuthError
+import com.kuvaszuptime.kuvasz.util.loggerFor
 import com.kuvaszuptime.kuvasz.util.toUri
 import com.kuvaszuptime.kuvasz.validation.NonExistingIntegrationIdException
 import com.nimbusds.jose.shaded.gson.JsonParseException
@@ -29,9 +30,14 @@ import io.micronaut.http.annotation.Error
 import io.micronaut.views.htmx.http.HtmxRequestHeaders.HX_REQUEST
 import io.micronaut.views.htmx.http.HtmxResponseHeaders
 import jakarta.validation.ValidationException
+import java.util.UUID
 
 @Controller
 class GlobalErrorHandler {
+
+    companion object {
+        private val logger = loggerFor<GlobalErrorHandler>()
+    }
 
     @Error(global = true)
     fun notFoundExceptionHandler(request: HttpRequest<*>, ex: ResourceNotFoundException): HttpResponse<ServiceError> {
@@ -62,15 +68,24 @@ class GlobalErrorHandler {
     }
 
     @Error(global = true)
-    fun persistenceExceptionHandler(request: HttpRequest<*>, ex: PersistenceException): HttpResponse<ServiceError> {
-        val error = ServiceError(ex.message)
-        return HttpResponse.status<ServiceError>(HttpStatus.INTERNAL_SERVER_ERROR).body(error)
-    }
+    fun persistenceExceptionHandler(request: HttpRequest<*>, ex: PersistenceException): HttpResponse<ServiceError> =
+        internalServerError(request, ex, PersistenceException.DEFAULT_MESSAGE)
 
     @Error(global = true)
-    fun schedulingErrorHandler(request: HttpRequest<*>, ex: SchedulingException): HttpResponse<ServiceError> {
-        val error = ServiceError(ex.message)
-        return HttpResponse.status<ServiceError>(HttpStatus.INTERNAL_SERVER_ERROR).body(error)
+    fun schedulingErrorHandler(request: HttpRequest<*>, ex: SchedulingException): HttpResponse<ServiceError> =
+        internalServerError(request, ex, SchedulingException.DEFAULT_MESSAGE)
+
+    private fun internalServerError(
+        request: HttpRequest<*>,
+        ex: Exception,
+        genericMessage: String,
+    ): HttpResponse<ServiceError> {
+        val errorId = UUID.randomUUID().toString().substringBefore("-")
+        // PostgreSQL lists the values of the failing row in the lines after the error (e.g. URLs, headers with secrets)
+        val error = ex.message?.lineSequence()?.first() ?: ex::class.simpleName
+        logger.error("[error ID: $errorId] ${request.method} [${request.path}] failed: $error")
+        return HttpResponse.status<ServiceError>(HttpStatus.INTERNAL_SERVER_ERROR)
+            .body(ServiceError("$genericMessage (error ID: $errorId)"))
     }
 
     @Error(global = true)

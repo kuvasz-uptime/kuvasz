@@ -13,6 +13,7 @@ import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldContain
+import io.micronaut.context.ApplicationContext
 import io.micronaut.context.annotation.Property
 import io.micronaut.http.HttpHeaders
 import io.micronaut.http.HttpMethod
@@ -40,6 +41,7 @@ const val TEST_PASSWORD = "test-pass-test-pass-test-pass"
 class AuthenticationTest(
     @Client("/") client: HttpClient,
     authConfig: AdminAuthConfig,
+    applicationContext: ApplicationContext,
 ) : BehaviorSpec(
     {
 
@@ -110,6 +112,40 @@ class AuthenticationTest(
                         locationHeader shouldBe "/login?error=true"
                     }
                     response.headers.get(HttpHeaders.SET_COOKIE).shouldBeNull()
+                }
+            }
+
+            listOf("cross-site", "same-site").forEach { secFetchSite ->
+                `when`("the browser reports that the login form was sent by a $secFetchSite page") {
+                    val request = HttpRequest.POST("/auth/login", generateCredentials(authConfig, valid = true))
+                        .header(HttpHeaders.SEC_FETCH_SITE, secFetchSite)
+                    val exception = shouldThrow<HttpClientResponseException> {
+                        client.exchange(request, String::class.java).awaitFirst()
+                    }
+
+                    then("it should be rejected even without a session cookie") {
+                        exception.status shouldBe HttpStatus.FORBIDDEN
+                    }
+                }
+            }
+
+            `when`("the browser reports that the login form was sent by Kuvasz itself") {
+                val request = HttpRequest.POST("/auth/login", generateCredentials(authConfig, valid = true))
+                    .header(HttpHeaders.SEC_FETCH_SITE, "same-origin")
+                val response = client.exchange(request, String::class.java).awaitFirst()
+
+                then("it should log the user in") {
+                    response.status shouldBe HttpStatus.SEE_OTHER
+                    response.headers.get(HttpHeaders.LOCATION) shouldBe "/"
+                }
+            }
+        }
+
+        given("the logging of the failed authentication attempts") {
+
+            `when`("it isn't turned on") {
+                then("its filter shouldn't be loaded at all") {
+                    applicationContext.containsBean(FailedAuthenticationLogger::class.java) shouldBe false
                 }
             }
         }

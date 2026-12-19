@@ -156,7 +156,6 @@ The username for the admin user.
 
 The password for the admin user, **minimum 12 characters long, can't be the same as the username**.
 
-
 #### API key
 
 <!-- md:version 2.0.0 -->
@@ -199,6 +198,39 @@ The API key for the [REST API](../features/api.md). It's **optional**: if you do
 The API key dedicated to the [MCP server](../features/mcp-server.md) (the `/mcp` endpoint). It's **optional**: if you don't set it (or leave it blank), the MCP endpoint cannot be accessed via API key authentication at all. When it's set, it must be **at least 16 characters long**, otherwise the application won't start.
 
 This key is **separate** from the [REST API key](#api-key) on purpose: the `/mcp` endpoint can **only** be accessed with this key, and the REST API key (or a web UI / OIDC session) does **not** grant access to it. This lets you hand out MCP access independently from REST API access, and revoke either one without affecting the other.
+
+### Logging failed authentications
+
+<!-- md:version 4.11.0 -->
+<!-- md:default false -->
+<!-- md:type `boolean` -->
+
+=== "YAML"
+
+    ```yaml
+    app-config.log-failed-authentications: true
+    ```
+
+=== "ENV"
+
+    ```bash
+    ENABLE_FAILED_AUTHENTICATION_LOGGING=true
+    ```
+
+_Kuvasz_ doesn't limit how many times someone can try to log in or guess the [API key](#api-key). If you turn this on, it logs every failed attempt with the address it came from, so tools like [fail2ban](https://github.com/fail2ban/fail2ban) can block an address after too many failed attempts. It's off by default, because without such a tool, someone who keeps trying would only fill up your logs.
+
+**Example**: `Failed authentication attempt from [203.0.113.7], no forwarded-for header (POST [/auth/login])`
+
+A fail2ban rule for this line:
+
+```ini
+failregex = FailedAuthenticationLogger - Failed authentication attempt from \[<HOST>\]
+```
+
+Always match the address right after `Failed authentication attempt from`, like the rule above does. The rest of the line contains values sent by the client, so a looser rule could be tricked into blocking an address that has nothing to do with the attempt.
+
+!!! warning "Running behind a reverse proxy"
+    If _Kuvasz_ runs behind a reverse proxy, the address in the log is always the **proxy's**, even if the line says `no forwarded-for header`. If your proxy sets the `X-Forwarded-For` or `Forwarded` header, the line also shows the forwarded addresses, e.g. `from [10.0.0.2], forwarded for: [203.0.113.7]`. Don't block addresses based on the forwarded ones, because anyone can fake them: limit the login attempts in the proxy instead.
 
 ### OIDC authentication (optional)
 

@@ -5,6 +5,7 @@ import com.kuvaszuptime.kuvasz.models.ServiceError
 import com.kuvaszuptime.kuvasz.util.loggerFor
 import io.micronaut.context.annotation.Requires
 import io.micronaut.core.order.Ordered
+import io.micronaut.core.util.StringUtils
 import io.micronaut.http.HttpHeaders
 import io.micronaut.http.HttpMethod
 import io.micronaut.http.HttpRequest
@@ -13,6 +14,7 @@ import io.micronaut.http.HttpStatus
 import io.micronaut.http.annotation.RequestFilter
 import io.micronaut.http.annotation.ServerFilter
 import io.micronaut.http.filter.ServerFilterPhase
+import io.micronaut.security.endpoints.LoginControllerConfiguration
 import io.micronaut.security.token.cookie.AccessTokenCookieConfiguration
 
 /**
@@ -25,9 +27,10 @@ import io.micronaut.security.token.cookie.AccessTokenCookieConfiguration
  * protected by their own `state` parameter, nor the anonymous heartbeat endpoints of the push monitors.
  **/
 @ServerFilter("/**")
-@Requires(property = "micronaut.security.enabled", value = "true")
+@Requires(property = "micronaut.security.enabled", value = StringUtils.TRUE)
 class CrossSiteRequestFilter(
     private val cookieConfiguration: AccessTokenCookieConfiguration,
+    private val loginConfiguration: LoginControllerConfiguration,
 ) : Ordered {
 
     companion object {
@@ -44,7 +47,7 @@ class CrossSiteRequestFilter(
     fun rejectCrossSiteRequests(request: HttpRequest<*>): HttpResponse<ServiceError>? {
         val isRejected = request.method !in SAFE_METHODS &&
             request.headers.get(HttpHeaders.SEC_FETCH_SITE)?.lowercase() in REJECTED_SITES &&
-            request.cookies.contains(cookieConfiguration.cookieName) &&
+            (request.cookies.contains(cookieConfiguration.cookieName) || request.isRoutedTo(loginConfiguration.path)) &&
             EXCLUDED_PATH_PREFIXES.none { request.path.startsWith(it) }
         if (!isRejected) return null
 

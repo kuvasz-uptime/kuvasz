@@ -33,6 +33,11 @@ data class SettingsDto(
         @param:Schema(description = "The maximum age of the access token in seconds", required = true)
         val accessTokenMaxAge: Long,
         @param:Schema(
+            description = "Whether the failed authentication attempts (logins, API keys) are logged",
+            required = true,
+        )
+        val failedAttemptLoggingEnabled: Boolean,
+        @param:Schema(
             description = "The OIDC provider settings, present only when OIDC authentication is enabled",
             required = false,
             nullable = true,

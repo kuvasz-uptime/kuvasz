@@ -16,8 +16,12 @@ class MonitorNotFoundException(
 ) : ResourceNotFoundException()
 
 open class PersistenceException(
-    override val message: String? = "Something bad happened in the database :("
-) : Exception()
+    override val message: String? = DEFAULT_MESSAGE
+) : Exception() {
+    companion object {
+        const val DEFAULT_MESSAGE = "Something bad happened in the database :("
+    }
+}
 
 open class DuplicationException(
     override val message: String? = "The given resource already exists"
@@ -28,8 +32,12 @@ class MonitorDuplicatedException(
 ) : DuplicationException()
 
 class SchedulingException(
-    override val message: String? = "Scheduling checks for the monitor did not succeed"
-) : Exception()
+    override val message: String? = DEFAULT_MESSAGE
+) : Exception() {
+    companion object {
+        const val DEFAULT_MESSAGE = "Scheduling checks for the monitor did not succeed"
+    }
+}
 
 sealed class UptimeCheckException : Exception()
 

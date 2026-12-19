@@ -172,6 +172,7 @@ app-config:
   event-data-retention-days: ${EVENT_DATA_RETENTION_DAYS:`365`}
   latency-data-retention-days: ${LATENCY_DATA_RETENTION_DAYS:`7`}
   log-event-handler: ${ENABLE_LOG_EVENT_HANDLER:`true`}
+  log-failed-authentications: ${ENABLE_FAILED_AUTHENTICATION_LOGGING:`false`}
   language: ${APP_LANGUAGE:`en`}
   check-updates: ${ENABLE_CHECK_UPDATES:`true`}
   http-check-timeout-seconds: ${HTTP_CHECK_TIMEOUT_SECONDS:`30`}
