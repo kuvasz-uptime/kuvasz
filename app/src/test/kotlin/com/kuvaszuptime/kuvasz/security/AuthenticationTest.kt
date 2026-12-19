@@ -24,8 +24,15 @@ import io.micronaut.http.client.HttpClient
 import io.micronaut.http.client.annotation.Client
 import io.micronaut.http.client.exceptions.HttpClientResponseException
 import io.micronaut.http.client.multipart.MultipartBody
+import io.micronaut.runtime.server.EmbeddedServer
 import io.micronaut.test.extensions.kotest5.annotation.MicronautTest
+import kotlinx.coroutines.future.await
 import kotlinx.coroutines.reactive.awaitFirst
+import java.net.URI
+import java.net.http.HttpResponse
+import java.util.Base64
+import java.net.http.HttpClient as JdkHttpClient
+import java.net.http.HttpRequest as JdkHttpRequest
 
 const val TEST_API_KEY = "Api1234567890123"
 const val TEST_MCP_API_KEY = "Mcp1234567890123"
@@ -42,6 +49,7 @@ class AuthenticationTest(
     @Client("/") client: HttpClient,
     authConfig: AdminAuthConfig,
     applicationContext: ApplicationContext,
+    embeddedServer: EmbeddedServer,
 ) : BehaviorSpec(
     {
 
@@ -374,6 +382,130 @@ class AuthenticationTest(
 
                 then("it should return 200") {
                     response.status shouldBe HttpStatus.OK
+                }
+            }
+        }
+
+        given("a secured endpoint, requested with an unusual form of its path") {
+
+            listOf(
+                "/api//v2/http-monitors",
+                "/api/v2/./http-monitors",
+                "/api/v2/../v2/http-monitors",
+                "/api/v2/http-monitors/",
+                "/api/v2/http-monitors;x=y",
+                "/api/v2/%68ttp-monitors",
+                "/mcp/",
+                "/%6Dcp",
+            ).forEach { path ->
+                `when`("an anonymous user calls $path") {
+                    val exception = shouldThrow<HttpClientResponseException> {
+                        client.exchange(path).awaitFirst()
+                    }
+                    then("it should return 401") {
+                        exception.status shouldBe HttpStatus.UNAUTHORIZED
+                    }
+                }
+            }
+
+            // The Micronaut client would take the first segment after the leading "//" as a host name
+            listOf("//api/v2/http-monitors", "//mcp").forEach { path ->
+                `when`("an anonymous user calls $path") {
+                    val response = JdkHttpClient.newHttpClient().use { jdkClient ->
+                        jdkClient.sendAsync(
+                            JdkHttpRequest.newBuilder(URI.create("${embeddedServer.url}$path")).build(),
+                            HttpResponse.BodyHandlers.discarding(),
+                        ).await()
+                    }
+                    then("it should return 401") {
+                        response.statusCode() shouldBe HttpStatus.UNAUTHORIZED.code
+                    }
+                }
+            }
+
+            // Their raw path matches a public rule, so only the router keeps them away from the secured endpoint
+            listOf(
+                "/api/v2/push-monitors/heartbeats/../../http-monitors",
+                "/status/../api/v2/http-monitors",
+                "/api%2Fv2/http-monitors",
+            ).forEach { path ->
+                `when`("an anonymous user calls $path") {
+                    val exception = shouldThrow<HttpClientResponseException> {
+                        client.exchange(path).awaitFirst()
+                    }
+                    then("it should not reach the endpoint") {
+                        exception.status shouldBe HttpStatus.NOT_FOUND
+                    }
+                }
+            }
+        }
+
+        given("the token introspection endpoint of Micronaut") {
+
+            listOf(HttpMethod.GET, HttpMethod.POST).forEach { method ->
+                `when`("an anonymous user calls it with $method") {
+                    val exception = shouldThrow<HttpClientResponseException> {
+                        client.exchange(HttpRequest.create<Any>(method, "/token_info")).awaitFirst()
+                    }
+                    then("it should return 401") {
+                        exception.status shouldBe HttpStatus.UNAUTHORIZED
+                    }
+                }
+            }
+        }
+
+        given("a JWT cookie that wasn't signed by Kuvasz") {
+            val [header, payload, signature] = getValidJWT(client, authConfig).split(".")
+            val claims = String(Base64.getUrlDecoder().decode(payload))
+            fun encode(json: String) = Base64.getUrlEncoder().withoutPadding().encodeToString(json.toByteArray())
+
+            listOf(
+                "unsigned" to "${encode("""{"alg":"none"}""")}.$payload.",
+                "tampered" to "$header.${encode(claims.replaceFirst("{", """{"forged":true,"""))}.$signature",
+            ).forEach { (kind, jwt) ->
+                `when`("an API endpoint is called with a(n) $kind JWT") {
+                    val exception = shouldThrow<HttpClientResponseException> {
+                        client.exchange(
+                            HttpRequest.GET<Any>("/api/v2/http-monitors").header(HttpHeaders.COOKIE, "JWT=$jwt")
+                        ).awaitFirst()
+                    }
+                    then("it should return 401") {
+                        exception.status shouldBe HttpStatus.UNAUTHORIZED
+                    }
+                }
+
+                `when`("a UI page is opened with a(n) $kind JWT") {
+                    val response = client.exchange(
+                        HttpRequest.GET<Any>("/settings").header(HttpHeaders.COOKIE, "JWT=$jwt")
+                    ).awaitFirst()
+                    then("it should redirect to the login page") {
+                        response.status shouldBe HttpStatus.SEE_OTHER
+                        response.headers.get(HttpHeaders.LOCATION) shouldBe "/login"
+                    }
+                }
+            }
+        }
+
+        given("the management endpoints of Micronaut that Kuvasz doesn't use") {
+
+            listOf(
+                HttpMethod.GET to "beans",
+                HttpMethod.GET to "info",
+                HttpMethod.GET to "metrics",
+                HttpMethod.POST to "refresh",
+                HttpMethod.GET to "routes",
+                HttpMethod.GET to "threaddump",
+            ).forEach { (method, endpoint) ->
+                `when`("a user with the API key calls $method /api/v2/$endpoint") {
+                    val exception = shouldThrow<HttpClientResponseException> {
+                        client.exchange(
+                            HttpRequest.create<Any>(method, "/api/v2/$endpoint")
+                                .header(HeaderApiKeyReader.API_KEY_HEADER_NAME, TEST_API_KEY)
+                        ).awaitFirst()
+                    }
+                    then("it should return 404, as the endpoint is turned off") {
+                        exception.status shouldBe HttpStatus.NOT_FOUND
+                    }
                 }
             }
         }

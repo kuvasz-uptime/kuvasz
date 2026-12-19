@@ -30,7 +30,7 @@ class TcpMonitorTools(
         name = ToolNames.LIST_TCP_MONITORS,
         description = "Lists the TCP port monitors configured in Kuvasz with their current uptime status, sorted by " +
             "their name by default." +
-            ListToolArgs.PAGINATION_NOTE,
+            ListToolArgs.PAGINATION_NOTE + UntrustedText.TOOL_NOTE,
         annotations = Tool.ToolAnnotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true)
     )
     fun listTcpMonitors(
@@ -59,7 +59,8 @@ class TcpMonitorTools(
 
     @Tool(
         name = ToolNames.GET_TCP_MONITOR_DETAILS,
-        description = "Get detailed information about a specific TCP port monitor by its ID",
+        description = "Get detailed information about a specific TCP port monitor by its ID." +
+            UntrustedText.TOOL_NOTE,
         annotations = Tool.ToolAnnotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true)
     )
     fun getTcpMonitorDetails(

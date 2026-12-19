@@ -17,6 +17,9 @@ on:
       - 'docker-examples/**'
       - 'helm/**'
       - 'localdev/**'
+permissions:
+  contents: read
+
 jobs:
   compile:
     name: Compile all source sets
@@ -27,7 +30,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 25
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       - name: Compile main, test and UI test sources
         run: ./gradlew classes testClasses :app:uiTestClasses
       - name: Share the build cache with the dependent jobs
@@ -52,7 +55,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 25
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       - name: Restore the build cache of the compile job
         uses: actions/download-artifact@v8
         with:
@@ -78,7 +81,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 25
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       - name: Restore the build cache of the compile job
         uses: actions/download-artifact@v8
         with:
@@ -101,7 +104,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 25
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       - name: Restore the build cache of the compile job
         uses: actions/download-artifact@v8
         with:
@@ -111,7 +114,7 @@ jobs:
         run: ./gradlew check -x detekt -x detektMain -x detektTest
       - name: Publish JVM test results
         if: ${{ !cancelled() }}
-        uses: mikepenz/action-junit-report@v6
+        uses: mikepenz/action-junit-report@a16be3a69023e9bd7e748ede768b3282ea7b30ce # v6.7.1
         with:
           report_paths: '**/build/test-results/test/TEST-*.xml'
           check_name: JVM test results
@@ -136,7 +139,7 @@ jobs:
       - name: Generate code coverage report for Codecov
         run: ./gradlew koverXmlReport
       - name: Codecov
-        uses: codecov/codecov-action@v7
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           token: ${{ secrets.CODECOV_UPLOAD_TOKEN }}
           files: ./build/reports/kover/report.xml
@@ -152,7 +155,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 25
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       - name: Restore the build cache of the compile job
         uses: actions/download-artifact@v8
         with:
@@ -160,10 +163,10 @@ jobs:
           path: ~/.gradle/caches/build-cache-1
       - name: Prepare the files of the image
         run: ./gradlew :app:dockerLayers
-      - uses: docker/setup-buildx-action@v4
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       # Fails when the training of the AOT cache breaks, e.g. because a page it opens was moved
       - name: Build the image and train its AOT cache
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: app
           file: app/docker/Dockerfile
@@ -187,7 +190,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 25
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       - name: Restore the build cache of the compile job
         uses: actions/download-artifact@v8
         with:
@@ -203,7 +206,7 @@ jobs:
         run: ./gradlew :app:uiTest
       - name: Publish UI test results
         if: ${{ !cancelled() }}
-        uses: mikepenz/action-junit-report@v6
+        uses: mikepenz/action-junit-report@a16be3a69023e9bd7e748ede768b3282ea7b30ce # v6.7.1
         with:
           # Each report_paths line is a separate report, so check_name needs one matching line each
           report_paths: |

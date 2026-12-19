@@ -10,6 +10,9 @@ on:
     paths:
       - 'docker-examples/**'
       - '.github/workflows/install-script.yml'
+permissions:
+  contents: read
+
 jobs:
   linux:
     name: Test on Linux

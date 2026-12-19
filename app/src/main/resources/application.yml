@@ -134,6 +134,18 @@ endpoints:
     sensitive: false
   prometheus:
     sensitive: false # Otherwise it would be protected even if authentication is disabled
+  beans:
+    enabled: false
+  info:
+    enabled: false
+  metrics:
+    enabled: false
+  refresh:
+    enabled: false
+  routes:
+    enabled: false
+  threaddump:
+    enabled: false
 ---
 datasources:
   default:
