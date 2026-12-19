@@ -1,4 +1,16 @@
-## 4.11.0 <small>2026-xx-xx</small> { id="4.11.0" data-toc-label="4.11.0" }
+## 4.11.0 <small>2026-12-19</small> { id="4.11.0" data-toc-label="4.11.0" }
+
+!!! question "Make your voice heard!"
+
+    There is a **short questionnaire about Kuvasz** in general, which you can fill out anonymously. It takes only a few minutes, and your feedback is highly appreciated as it helps me to focus on the most important features and improvements in the future. You can find it [**here**](https://forms.gle/Lb1q6CmW8eUgVbNr9).
+
+    _Thanks, Adam_
+
+### 🛡️ Closing the gaps
+
+_Kuvasz_ has always been built with security in mind, so this release aims to close only a few edge cases and small gaps, and there are some new optional settings too.
+
+You don't need to change anything, unless you embed the _Web UI_ in another website. In that case, check the [**upgrade notes**](upgrade-notes.md#upgrade-to-v4110) first.
 
 ### Security
 
@@ -29,12 +41,6 @@
 - **Some templates failed on empty texts**: the `first` and `last` filters stopped a template with an error if their text was empty, e.g. the monitor name in the notification of a maintenance window, or a meta value without a value. Such a webhook wasn't sent, and such a monitor couldn't be saved. They give an empty text now.
 
 ## 4.10.0 <small>2026-12-10</small> { id="4.10.0" data-toc-label="4.10.0" }
-
-!!! question "Make your voice heard!"
-
-    There is a **short questionnaire about Kuvasz** in general, which you can fill out anonymously. It takes only a few minutes, and your feedback is highly appreciated as it helps me to focus on the most important features and improvements in the future. You can find it [**here**](https://forms.gle/Lb1q6CmW8eUgVbNr9).
-
-    _Thanks, Adam_
 
 ### Features
 
