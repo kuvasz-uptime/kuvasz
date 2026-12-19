@@ -10459,11 +10459,16 @@ components:
     SettingsDto.McpServerSettingsDto:
       required:
       - enabled
+      - readOnly
       type: object
       properties:
         enabled:
           type: boolean
           description: Whether the MCP server is enabled
+        readOnly:
+          type: boolean
+          description: "Whether the MCP server is read-only, i.e. its tools can't\
+            \ create, change or delete anything"
     SettingsDto.MetricsExportSettingsDto:
       required:
       - exportEnabled

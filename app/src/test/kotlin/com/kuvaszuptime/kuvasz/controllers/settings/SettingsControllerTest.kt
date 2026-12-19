@@ -127,6 +127,7 @@ class SettingsControllerTest(
                 }
                 with(result.mcpServer) {
                     enabled shouldBe true
+                    readOnly shouldBe false
                 }
                 result.connectivityCheck.shouldBeNull()
                 with(result.versionInfo) {

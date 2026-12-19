@@ -23,6 +23,7 @@ import io.micronaut.validation.validator.Validator
 import jakarta.inject.Singleton
 
 @Singleton
+@CheckMcpWritable
 class PushMonitorTools(
     private val pushMonitorActions: PushMonitorActions,
     private val validator: Validator,

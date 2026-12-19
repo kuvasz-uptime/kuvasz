@@ -21,6 +21,7 @@ import io.micronaut.validation.validator.Validator
 import jakarta.inject.Singleton
 
 @Singleton
+@CheckMcpWritable
 class DockerMonitorTools(
     private val dockerMonitorActions: DockerMonitorActions,
     private val validator: Validator,

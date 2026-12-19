@@ -25,6 +25,7 @@ import jakarta.validation.ValidationException
 private const val INCIDENT_TYPES = "'HTTP', 'SSL', 'PUSH', 'ICMP', 'TCP', 'DNS', 'DOCKER'"
 
 @Singleton
+@CheckMcpWritable
 class IncidentTools(
     private val incidentRepository: IncidentRepository,
     private val incidentActions: IncidentActions,

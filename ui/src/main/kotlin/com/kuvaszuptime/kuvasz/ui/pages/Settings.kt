@@ -265,6 +265,7 @@ fun renderSettings(
                 div {
                     classes(DIVIDE_Y)
                     settingsToggle(label = Messages.enabled(), checked = settings.mcpServer.enabled)
+                    settingsToggle(label = Messages.mcpReadOnlyMode(), checked = settings.mcpServer.readOnly)
                 }
             }
             // Connectivity check

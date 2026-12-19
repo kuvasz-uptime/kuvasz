@@ -17,6 +17,7 @@ import io.micronaut.validation.validator.Validator
 import jakarta.inject.Singleton
 
 @Singleton
+@CheckMcpWritable
 class MaintenanceWindowTools(
     private val maintenanceWindowActions: MaintenanceWindowActions,
     private val validator: Validator,

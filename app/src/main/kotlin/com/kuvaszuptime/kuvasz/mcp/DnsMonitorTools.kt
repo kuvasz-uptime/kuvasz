@@ -20,6 +20,7 @@ import io.micronaut.validation.validator.Validator
 import jakarta.inject.Singleton
 
 @Singleton
+@CheckMcpWritable
 class DnsMonitorTools(
     private val dnsMonitorActions: DnsMonitorActions,
     private val validator: Validator,

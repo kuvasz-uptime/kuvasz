@@ -7,6 +7,7 @@ import io.micronaut.mcp.annotations.Tool
 import jakarta.inject.Singleton
 
 @Singleton
+@CheckMcpWritable
 class IntegrationTools(
     private val integrationRepository: IntegrationRepository,
 ) {

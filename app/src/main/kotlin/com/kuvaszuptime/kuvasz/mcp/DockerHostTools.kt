@@ -8,6 +8,7 @@ import io.micronaut.mcp.annotations.Tool
 import jakarta.inject.Singleton
 
 @Singleton
+@CheckMcpWritable
 class DockerHostTools(
     // Both absent when no Docker hosts are configured at all
     private val dockerHostRegistry: DockerHostRegistry?,

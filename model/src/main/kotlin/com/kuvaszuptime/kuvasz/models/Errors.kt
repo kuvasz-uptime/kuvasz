@@ -123,6 +123,11 @@ class ReadOnlyIncidentNoteException : ReadOnlyResourceException(
     "Incident notes are disabled on this instance, so they can't be created, updated or deleted."
 )
 
+class ReadOnlyMcpServerException : ReadOnlyResourceException(
+    "The MCP server of this instance is read-only, so its tools can't create, change or delete anything. " +
+        "Only the operator of the instance can turn this off, in its configuration."
+)
+
 class ReadOnlyMonitorNameException : RuntimeException(
     "The monitor's name cannot be changed, because it's already referenced in the YAML file by a status page."
 )

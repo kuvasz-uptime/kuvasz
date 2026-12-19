@@ -4,6 +4,7 @@ import com.kuvaszuptime.kuvasz.models.DuplicationException
 import com.kuvaszuptime.kuvasz.models.MonitorCannotBeDeletedException
 import com.kuvaszuptime.kuvasz.models.ReadOnlyIncidentNoteException
 import com.kuvaszuptime.kuvasz.models.ReadOnlyMaintenanceWindowException
+import com.kuvaszuptime.kuvasz.models.ReadOnlyMcpServerException
 import com.kuvaszuptime.kuvasz.models.ReadOnlyMonitorException
 import com.kuvaszuptime.kuvasz.models.ResourceNotFoundException
 import io.micronaut.mcp.server.exceptions.McpErrorExceptionMapper
@@ -52,6 +53,17 @@ internal class ReadOnlyIncidentNoteExceptionMcpMapper : McpErrorExceptionMapper<
         ReadOnlyIncidentNoteException::class.java.isAssignableFrom(clazz)
 
     override fun map(exception: ReadOnlyIncidentNoteException): McpError =
+        McpError.builder(McpSchema.ErrorCodes.INVALID_REQUEST)
+            .message(exception.message)
+            .build()
+}
+
+@Singleton
+internal class ReadOnlyMcpServerExceptionMcpMapper : McpErrorExceptionMapper<ReadOnlyMcpServerException> {
+    override fun canMap(clazz: Class<out Throwable>) =
+        ReadOnlyMcpServerException::class.java.isAssignableFrom(clazz)
+
+    override fun map(exception: ReadOnlyMcpServerException): McpError =
         McpError.builder(McpSchema.ErrorCodes.INVALID_REQUEST)
             .message(exception.message)
             .build()

@@ -190,6 +190,7 @@ app-config:
   http-check-timeout-seconds: ${HTTP_CHECK_TIMEOUT_SECONDS:`30`}
   http-check-max-redirects: ${HTTP_CHECK_MAX_REDIRECTS:`10`}
   incident-notes-enabled: ${ENABLE_INCIDENT_NOTES:`true`}
+  mcp-read-only: ${ENABLE_MCP_READ_ONLY_MODE:`false`}
   connectivity-check:
     enabled: ${ENABLE_CONNECTIVITY_CHECK:`false`}
     targets: ${CONNECTIVITY_CHECK_TARGETS:`1.1.1.1:53,8.8.8.8:53`}

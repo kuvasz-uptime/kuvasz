@@ -20,6 +20,7 @@ import io.micronaut.validation.validator.Validator
 import jakarta.inject.Singleton
 
 @Singleton
+@CheckMcpWritable
 class IcmpMonitorTools(
     private val icmpMonitorActions: IcmpMonitorActions,
     private val validator: Validator,

@@ -21,6 +21,7 @@ import io.micronaut.validation.validator.Validator
 import jakarta.inject.Singleton
 
 @Singleton
+@CheckMcpWritable
 class TcpMonitorTools(
     private val tcpMonitorActions: TcpMonitorActions,
     private val validator: Validator,

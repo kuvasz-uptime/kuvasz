@@ -12,6 +12,7 @@ import io.micronaut.mcp.annotations.ToolArg
 import jakarta.inject.Singleton
 
 @Singleton
+@CheckMcpWritable
 class StatusPageTools(
     private val statusPageActions: StatusPageActions,
     private val statusPageDataActions: StatusPageDataActions,

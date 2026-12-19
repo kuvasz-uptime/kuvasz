@@ -798,6 +798,26 @@ The language to use. If you would like to translate _Kuvasz_ to your desired lan
 
 Enables the built-in [**MCP server**](../features/mcp-server.md), which exposes your monitors, incidents, configuration, etc. as tools that AI assistants can call. The server is available at `/mcp` once enabled and is protected by a dedicated [MCP API key](#mcp-api-key), separate from the REST API key.
 
+### MCP read-only mode
+
+<!-- md:version 4.11.0 -->
+<!-- md:default `false` -->
+<!-- md:type `boolean` -->
+
+=== "YAML"
+
+    ```yaml
+    app-config.mcp-read-only: true
+    ```
+
+=== "ENV"
+
+    ```bash
+    ENABLE_MCP_READ_ONLY_MODE=true
+    ```
+
+If it's enabled, AI assistants can only **read** your data through the [**MCP server**](../features/mcp-server.md): every tool that would create, change, toggle or delete something returns an error. It protects you against texts from the monitored systems that try to make your assistant change something ([**details**](../features/mcp-server.md#texts-from-the-monitored-systems)). The REST API and the _Web UI_ are not affected.
+
 ### Check for updates
 
 <!-- md:version 3.0.1 -->
@@ -1134,6 +1154,7 @@ You can find the full configuration example below, which includes all the option
     CONNECTIVITY_CHECK_TIMEOUT_SECONDS=5
     YAML_MAX_ALIASES=50
     ENABLE_MCP_SERVER=false
+    ENABLE_MCP_READ_ONLY_MODE=false
     TZ=UTC
     ENABLE_METRICS_EXPORT=true
     ENABLE_OTLP_EXPORT=true
