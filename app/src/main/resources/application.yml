@@ -42,6 +42,8 @@ micronaut:
       login-failure: /login?error=true
       logout: /
     authentication: cookie
+    basic-auth:
+      enabled: false
     endpoints:
       login:
         path: /auth/login

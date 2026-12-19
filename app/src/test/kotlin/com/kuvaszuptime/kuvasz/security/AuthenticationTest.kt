@@ -13,6 +13,7 @@ import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 import io.micronaut.context.ApplicationContext
 import io.micronaut.context.annotation.Property
 import io.micronaut.http.HttpHeaders
@@ -312,6 +313,21 @@ class AuthenticationTest(
 
                 then("it should return 200") {
                     response.status shouldBe HttpStatus.OK
+                }
+            }
+
+            // Micronaut accepts them by default, but they'd bypass the cross-site protection and the failed login logs
+            `when`("a user provides the right username and password with HTTP Basic authentication") {
+                val request = HttpRequest.GET<Any>("/api/v2/http-monitors").basicAuth(TEST_USERNAME, TEST_PASSWORD)
+                val exception = shouldThrow<HttpClientResponseException> {
+                    client.exchange(request).awaitFirst()
+                }
+
+                then("it should return 401 without offering HTTP Basic authentication to the browser") {
+                    exception.status shouldBe HttpStatus.UNAUTHORIZED
+                    exception.response.headers.getAll(HttpHeaders.WWW_AUTHENTICATE).forEach {
+                        it shouldNotContain "Basic"
+                    }
                 }
             }
 
@@ -641,6 +657,19 @@ class AuthenticationTest(
             `when`("it receives a valid API key in the Authorization header") {
 
                 val request = HttpRequest.GET<Any>("/http-monitors").bearerAuth(TEST_API_KEY)
+                val response = client.exchange(request).awaitFirst()
+
+                then("it should return 303 to /login") {
+                    response.status shouldBe HttpStatus.SEE_OTHER
+                    response.headers.get(HttpHeaders.LOCATION).shouldNotBeNull().let { locationHeader ->
+                        locationHeader shouldBe "/login"
+                    }
+                }
+            }
+
+            `when`("it receives the right username and password with HTTP Basic authentication") {
+
+                val request = HttpRequest.GET<Any>("/http-monitors").basicAuth(TEST_USERNAME, TEST_PASSWORD)
                 val response = client.exchange(request).awaitFirst()
 
                 then("it should return 303 to /login") {

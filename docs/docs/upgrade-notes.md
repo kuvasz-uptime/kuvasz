@@ -14,6 +14,10 @@ If you still need to embed the _Web UI_, make your reverse proxy remove the `X-F
 
 The `/api/v2/beans`, `/api/v2/info`, `/api/v2/metrics`, `/api/v2/refresh`, `/api/v2/routes` and `/api/v2/threaddump` endpoints of _Micronaut_ (the framework of _Kuvasz_) are turned off now, as _Kuvasz_ doesn't use them, and they showed its internals to everyone with the API key. They were never documented, so you most likely didn't use them. The health check (`/api/v2/health`) and the [**Prometheus**](management/metrics-exporters.md) endpoints work as before.
 
+### HTTP Basic authentication is turned off
+
+_Kuvasz_ also accepted the admin username and password in an `Authorization: Basic ...` header, which was never documented. It's turned off now, because these requests were missed by the protection against cross-site requests and by the [**logging of failed authentications**](setup/configuration.md#logging-failed-authentications). If a script of yours sends the username and password this way, use the [**API key**](setup/configuration.md#api-key) instead. The login form of the _Web UI_ works as before.
+
 ## Upgrade to v4.10.0
 
 !!!tip

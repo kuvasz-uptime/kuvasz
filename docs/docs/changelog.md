@@ -19,6 +19,7 @@ You don't need to change anything, unless you embed the _Web UI_ in another webs
 - **Fewer details in the errors**: the API doesn't show the details of database errors anymore. The message has an error ID instead, which helps to find the details in the logs.
 - **Logging failed authentications**: failed logins and wrong API keys can be logged, so tools like fail2ban can block an address after too many attempts ([**details**](setup/configuration.md#logging-failed-authentications)).
 - **Unused technical endpoints are turned off**: a few endpoints of the framework that _Kuvasz_ doesn't use can't be reached anymore, not even with the API key ([**upgrade notes**](upgrade-notes.md#unused-technical-endpoints-are-turned-off)).
+- **HTTP Basic authentication is turned off**: the API and the _Web UI_ no longer accept the admin username and password in an `Authorization: Basic ...` header. It was never documented, the API key and the login form work as before ([**upgrade notes**](upgrade-notes.md#http-basic-authentication-is-turned-off)).
 - **Read-only mode for the MCP server**: AI assistants can be limited to reading your data, so a text from a monitored system can't make them change or delete anything in _Kuvasz_ ([**details**](features/mcp-server.md#texts-from-the-monitored-systems)).
 - **Fewer vulnerabilities in the Docker image**: the image gets the latest security fixes of _Alpine Linux_ at each release, and it no longer contains fonts and tools that _Kuvasz_ doesn't use.
 
