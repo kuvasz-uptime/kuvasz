@@ -51,7 +51,6 @@ body {
 
 /* TomSelect clear button */
 div.ts-wrapper.form-select.plugin-clear_button > div.ts-control > div.clear-button {
-    border: none !important;
     transform: translateY(-55%) !important;
     font-size: 24px !important;
 }
@@ -59,16 +58,6 @@ div.ts-wrapper.form-select.plugin-clear_button > div.ts-control > div.clear-butt
 /* TomSelect item remove button */
 .ts-wrapper.plugin-remove_button:not(.rtl) .item .remove {
     border-left: none !important;
-}
-
-/* TomSelect active option background - dark */
-[data-bs-theme=dark] .ts-wrapper .ts-dropdown .option.active {
-    background-color: var(--tblr-bg-forms) !important;
-}
-
-/* TomSelect active option background - light */
-[data-bs-theme=light] .ts-wrapper .ts-dropdown .option.active {
-    background-color: var(--tblr-gray-100) !important;
 }
 
 /* TomSelect "add new" option - dark. The library hardcodes a dark gray on it, which all but disappears on the
@@ -150,7 +139,7 @@ div.ts-wrapper.form-select.plugin-clear_button > div.ts-control > div.clear-butt
     appearance: none;
     background-color: var(--tblr-primary);
     border: 2px var(--tblr-border-style) #fff;
-    border-radius: 1rem;
+    border-radius: var(--tblr-border-radius-xl);
     box-shadow: 0 .1rem .25rem color-mix(in oklab, var(--tblr-black) 10%, transparent);
     outline-color: transparent;
 }
@@ -161,7 +150,7 @@ div.ts-wrapper.form-select.plugin-clear_button > div.ts-control > div.clear-butt
     appearance: none;
     background-color: var(--tblr-primary);
     border: 2px var(--tblr-border-style) #fff;
-    border-radius: 1rem;
+    border-radius: var(--tblr-border-radius-xl);
     box-shadow: 0 .1rem .25rem color-mix(in oklab, var(--tblr-black) 10%, transparent);
     outline-color: transparent;
 }
@@ -190,7 +179,7 @@ div.ts-wrapper.form-select.plugin-clear_button > div.ts-control > div.clear-butt
     cursor: pointer;
     background-color: var(--tblr-fill-primary);
     border-color: transparent;
-    border-radius: 1rem;
+    border-radius: var(--tblr-border-radius-xl);
 }
 
 [data-vc-time-range] input::-moz-range-track {
@@ -199,7 +188,7 @@ div.ts-wrapper.form-select.plugin-clear_button > div.ts-control > div.clear-butt
     cursor: pointer;
     background-color: var(--tblr-fill-primary);
     border-color: transparent;
-    border-radius: 1rem;
+    border-radius: var(--tblr-border-radius-xl);
 }
 
 /* Gray palettes on top of the ones of Tabler. Their lightness steps are the ones of `gray`, and their chroma is kept
