@@ -204,7 +204,7 @@ postgresql:
   # PostgreSQL image
   image:
     repository: pgautoupgrade/pgautoupgrade
-    tag: "19-trixie"
+    tag: "19-trixie"  # keep the artifacthub.io/images annotation in Chart.yaml in sync
     pullPolicy: IfNotPresent
   # Database credentials
   auth:

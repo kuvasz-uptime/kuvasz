@@ -29,6 +29,7 @@ jobs:
         run: |
           sed -i "s/^version:.*/version: ${{ inputs.version }}/" helm/kuvasz-uptime/Chart.yaml
           sed -i "s/^appVersion:.*/appVersion: \"${{ inputs.version }}\"/" helm/kuvasz-uptime/Chart.yaml
+          sed -i "s|image: kuvaszmonitoring/kuvasz:.*|image: kuvaszmonitoring/kuvasz:${{ inputs.version }}|" helm/kuvasz-uptime/Chart.yaml
       - name: Package Helm chart
         run: |
           helm package helm/kuvasz-uptime
