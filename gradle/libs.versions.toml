@@ -10,7 +10,7 @@ jooq = "3.21.10"
 jooqPlugin = "10.2.1"
 keycloakTestcontainers = "4.4.1"
 # @pin Better to move it together with the version that comes from Micronaut's BOM
-kotest = "6.2.5"
+kotest = "6.3.0"
 kotlin = "2.5.0"
 kotlinCoroutines = "1.11.0"
 kotlinHtmx = "0.0.1"
