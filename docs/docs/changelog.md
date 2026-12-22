@@ -1,10 +1,20 @@
-## 4.11.0 <small>2026-12-19</small> { id="4.11.0" data-toc-label="4.11.0" }
-
 !!! question "Make your voice heard!"
 
     There is a **short questionnaire about Kuvasz** in general, which you can fill out anonymously. It takes only a few minutes, and your feedback is highly appreciated as it helps me to focus on the most important features and improvements in the future. You can find it [**here**](https://forms.gle/Lb1q6CmW8eUgVbNr9).
 
     _Thanks, Adam_
+
+## 4.11.1 <small>2026-12-22</small> { id="4.11.1" data-toc-label="4.11.1" }
+
+### Fixes
+
+- **Copying the heartbeat URL of a push monitor**: the copy button of the push monitor form didn't work when _Kuvasz_ was opened over plain HTTP. It works now, and a notification confirms the copy, or shows the URL to copy by hand if the browser refuses it.
+
+### Security
+
+- **Updated dependencies**: some dependencies are updated to versions that fix known vulnerabilities.
+
+## 4.11.0 <small>2026-12-19</small> { id="4.11.0" data-toc-label="4.11.0" }
 
 ### 🛡️ Closing the gaps
 
