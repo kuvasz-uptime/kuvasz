@@ -198,7 +198,7 @@ jobs:
           path: ~/.gradle/caches/build-cache-1
       - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version: 26
       - name: Run JS unit tests
         run: ./gradlew :ui:jsTest
       - name: Run UI E2E suite
