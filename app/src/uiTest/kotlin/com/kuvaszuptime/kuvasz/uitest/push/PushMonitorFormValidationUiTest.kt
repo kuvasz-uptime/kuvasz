@@ -62,6 +62,20 @@ class PushMonitorFormValidationUiTest : UiTestSpec() {
             page.evaluate("navigator.clipboard.readText()") shouldBe heartbeatUrl
         }
 
+        "the copy confirmation shows up in the window even when the page under the modal is scrolled" {
+            val page = newPage()
+            page.context().grantPermissions(CLIPBOARD_PERMISSIONS)
+            page.setViewportSize(PlaywrightSupport.VIEWPORT_WIDTH, SHORT_VIEWPORT_HEIGHT)
+            val modal = openCreateModal(page)
+            page.evaluate("window.scrollTo({top: document.documentElement.scrollHeight, behavior: 'instant'})")
+
+            modal.copyHeartbeatUrlOfCustomSecret()
+
+            // Scrolled by more than a window, so the first screen, where the toasts used to be, is out of view
+            page.evaluate("window.scrollY > window.innerHeight") shouldBe true
+            assertThat(page.toasts).isInViewport()
+        }
+
         "the copy button falls back to the copy command where the browser has no Clipboard API, e.g. on plain HTTP" {
             val page = newPage()
             page.context().grantPermissions(CLIPBOARD_PERMISSIONS)
@@ -109,5 +123,8 @@ class PushMonitorFormValidationUiTest : UiTestSpec() {
 
     private companion object {
         val CLIPBOARD_PERMISSIONS = listOf("clipboard-read", "clipboard-write")
+
+        // Less than half of the height of the push monitor list, so it can be scrolled by more than a window
+        const val SHORT_VIEWPORT_HEIGHT = 250
     }
 }

@@ -297,6 +297,7 @@ internal enum class CSSClass(val className: String) {
     PE_0("pe-0"),
     PE_MD_3("pe-md-3"),
     POSITION_ABSOLUTE("position-absolute"),
+    POSITION_FIXED("position-fixed"),
     POSITION_RELATIVE("position-relative"),
     PROGRESS("progress"),
     PROGRESS_BAR("progress-bar"),
