@@ -399,6 +399,15 @@
   line-height: 1.6;
 }
 
+.md-typeset .kz-since__badge {
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.md-typeset .kz-since__badge img {
+  display: block;
+}
+
 /* Quick start */
 .kz-quickstart {
   max-width: 44rem;
@@ -506,5 +515,9 @@
     flex-direction: column;
     align-items: flex-start;
     gap: 0.6rem;
+  }
+
+  .md-typeset .kz-since__badge {
+    margin-left: 0;
   }
 }
