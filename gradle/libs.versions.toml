@@ -32,7 +32,6 @@ versionCatalogUpdate = "1.1.2"
 detekt-formatting = { module = "io.gitlab.arturbosch.detekt:detekt-formatting", version.ref = "detektFormatting" }
 dnsjava = { module = "dnsjava:dnsjava", version.ref = "dnsjava" }
 i18n4k = { module = "de.comahe.i18n4k:i18n4k-core-jvm", version.ref = "i18n4k" }
-jooq-gradle-plugin = { module = "nu.studer:gradle-jooq-plugin", version.ref = "jooqPlugin" }
 jooq-jackson-extensions = { module = "org.jooq:jooq-jackson3-extensions", version.ref = "jooq" }
 jooq-kotlin = { module = "org.jooq:jooq-kotlin", version.ref = "jooq" }
 jooq-postgres-extensions = { module = "org.jooq:jooq-postgres-extensions", version.ref = "jooq" }

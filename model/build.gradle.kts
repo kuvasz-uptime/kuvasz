@@ -60,7 +60,6 @@ dependencies {
     implementation(libs.jooq.postgres.extensions)
     implementation(libs.jooq.jackson.extensions)
     jooqGenerator(mn.postgresql)
-    implementation(libs.jooq.gradle.plugin)
     runtimeOnly(mn.flyway.postgresql)
     runtimeOnly(mn.postgresql)
 
