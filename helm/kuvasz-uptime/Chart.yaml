@@ -18,6 +18,13 @@ maintainers:
 annotations:
   artifacthub.io/category: monitoring-logging
   artifacthub.io/license: AGPL-3.0
+  # The kuvasz tag is rewritten by the release workflows, the postgresql one has to follow values.yaml manually.
+  artifacthub.io/images: |
+    - name: kuvasz
+      image: kuvaszmonitoring/kuvasz:latest
+    - name: postgresql
+      image: pgautoupgrade/pgautoupgrade:19-trixie
+      whitelisted: true
   artifacthub.io/links: |
     - name: Documentation
       url: https://kuvasz-uptime.dev/setup/helm-deployment/

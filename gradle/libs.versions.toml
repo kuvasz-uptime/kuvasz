@@ -16,15 +16,15 @@ kotlinCoroutines = "1.11.0"
 kotlinHtmx = "0.0.1"
 kotlinxHtml = "0.12.0"
 kover = "0.9.11"
-micronaut = "5.2.10"
+micronaut = "5.2.11"
 micronautGradlePlugin = "5.1.0"
 minify = "2.1.1"
 mockk = "1.14.13"
 mockserver = "9.4.1"
-pebble = "4.2.1"
+pebble = "4.2.2"
 playwright = "1.66.1"
 shadow = "9.6.1"
-simpleJavaMail = "9.3.12"
+simpleJavaMail = "9.3.13"
 testcontainers = "2.0.5"
 versionCatalogUpdate = "1.1.2"
 
@@ -32,7 +32,6 @@ versionCatalogUpdate = "1.1.2"
 detekt-formatting = { module = "io.gitlab.arturbosch.detekt:detekt-formatting", version.ref = "detektFormatting" }
 dnsjava = { module = "dnsjava:dnsjava", version.ref = "dnsjava" }
 i18n4k = { module = "de.comahe.i18n4k:i18n4k-core-jvm", version.ref = "i18n4k" }
-jooq-gradle-plugin = { module = "nu.studer:gradle-jooq-plugin", version.ref = "jooqPlugin" }
 jooq-jackson-extensions = { module = "org.jooq:jooq-jackson3-extensions", version.ref = "jooq" }
 jooq-kotlin = { module = "org.jooq:jooq-kotlin", version.ref = "jooq" }
 jooq-postgres-extensions = { module = "org.jooq:jooq-postgres-extensions", version.ref = "jooq" }
