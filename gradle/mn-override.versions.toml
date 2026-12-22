@@ -1,0 +1,10 @@
+# Overrides of the versions of Micronaut's own catalog (`mn`). They only work for the dependencies declared with the
+# `mn.` notation. A version here is a minimum: a higher one, e.g. of a later Micronaut release, still wins, so an entry
+# can be removed once the Micronaut platform brings at least that version.
+[versions]
+# SNYK-JAVA-TOOLSJACKSONCORE-21761838, -23352470, -24426172, -24426212, -24426274
+jackson = "3.3.1"
+# SNYK-JAVA-ORGPOSTGRESQL-20571163, -20571178, -22911540, -22922528, -22928030, -22941089, -22946104, -22953403, -22957226
+postgres-driver = "42.7.15"
+# SNYK-JAVA-CHQOSLOGBACK-19882330, -20824362
+logback = "1.6.10"
