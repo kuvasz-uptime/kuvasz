@@ -28,6 +28,7 @@ const {
     maintenanceWindowListItem,
     upsertHttpMonitorForm,
     upsertPushMonitorForm,
+    copyToClipboard,
     upsertIcmpMonitorForm,
     upsertTcpMonitorForm,
     upsertDnsMonitorForm,
@@ -2295,15 +2296,15 @@ test('Push validators enforce interval, grace period and client secret rules', (
     const msgs = {
         heartbeatIntervalInvalid: 'HB', gracePeriodInvalid: 'GP', clientSecretInvalid: 'CS',
     };
-    const buildForm = () => upsertPushMonitorForm(null, msgs, 'category-select', false, 0);
+    const buildForm = () => upsertPushMonitorForm(null, msgs, 'category-select', false, {}, 0);
 
     // heartbeatInterval: minimum 10
     assertValidatorBoundaries(buildForm, 'heartbeatInterval', 'validateHeartbeatInterval', 'HB', [
-        [9, true], [10, false], [60, false], [0, true],
+        [9, true], [10, false], [60, false], [0, true], ['15', false], ['abc', true],
     ]);
     // gracePeriod: 0 is valid (unlike the other fields), negatives and blanks are not
     assertValidatorBoundaries(buildForm, 'gracePeriod', 'validateGracePeriod', 'GP', [
-        [0, false], [5, false], [-1, true], ['', true], [undefined, true],
+        [0, false], [5, false], [-1, true], ['', true], [undefined, true], ['5', false], ['abc', true],
     ]);
     // clientSecret: at least 36 characters
     assertValidatorBoundaries(buildForm, 'clientSecret', 'validateClientSecret', 'CS', [
@@ -2376,7 +2377,7 @@ test('HTTP populateFrom copies a source and falls back to defaults', () => {
 });
 
 test('Push populateFrom copies a source and falls back to defaults', () => {
-    const form = upsertPushMonitorForm(null, {}, 'category-select', false, 0);
+    const form = upsertPushMonitorForm(null, {}, 'category-select', false, {}, 0);
 
     form.populateFrom({
         name: 'Src', heartbeatInterval: 30, gracePeriod: 5,
@@ -2404,6 +2405,153 @@ test('Push populateFrom copies a source and falls back to defaults', () => {
     assert.equal(typeof form.clientSecret, 'string');
     assert.ok(form.clientSecret.length >= 36);
     assert.equal(form.heartbeatHistoryEnabled, false);
+});
+
+// --------- copyToClipboard & the heartbeat URL copy of the push form ---------
+
+// Replaces navigator, whose Node global is a getter that a plain assignment can not override
+const stubNavigator = (t, value) => {
+    const original = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+    Object.defineProperty(globalThis, 'navigator', {value, configurable: true, writable: true});
+    t.after(() => {
+        if (original) {
+            Object.defineProperty(globalThis, 'navigator', original);
+        } else {
+            delete globalThis.navigator;
+        }
+    });
+};
+
+// A plain-HTTP browser: no navigator.clipboard, only the execCommand of the document
+const stubInsecureContextCopy = (t, execCommandResult) => {
+    const calls = [];
+    const textArea = {
+        style: {},
+        select() { calls.push('select'); },
+        remove() { calls.push('remove'); },
+    };
+    const originalDocument = globalThis.document;
+    globalThis.document = {
+        ...originalDocument,
+        createElement(tag) {
+            calls.push(`create:${tag}`);
+            return textArea;
+        },
+        execCommand(command) {
+            calls.push(`exec:${command}:${textArea.value}`);
+            return execCommandResult;
+        },
+    };
+    t.after(() => { globalThis.document = originalDocument; });
+    stubNavigator(t, {});
+    const trigger = {
+        parentElement: {appendChild(element) { calls.push(element === textArea ? 'append' : 'append:other'); }},
+        focus() { calls.push('focus'); },
+    };
+    return {calls, textArea, trigger};
+};
+
+test('copyToClipboard uses the Clipboard API where the browser exposes it', async (t) => {
+    const written = [];
+    stubNavigator(t, {clipboard: {writeText: async (text) => written.push(text)}});
+
+    await copyToClipboard('https://kuvasz.example/secret', {});
+
+    assert.deepEqual(written, ['https://kuvasz.example/secret']);
+});
+
+test('copyToClipboard falls back to execCommand on a text area next to the trigger without the Clipboard API', async (t) => {
+    const {calls, textArea, trigger} = stubInsecureContextCopy(t, true);
+
+    await copyToClipboard('http://kuvasz.local/secret', trigger);
+
+    assert.deepEqual(calls, [
+        'create:textarea', 'append', 'select', 'exec:copy:http://kuvasz.local/secret', 'remove', 'focus',
+    ]);
+    assert.equal(textArea.readOnly, true);
+    assert.equal(textArea.style.position, 'fixed');
+    assert.equal(textArea.style.opacity, '0');
+});
+
+test('copyToClipboard rejects, but still cleans up, when the browser refuses to copy', async (t) => {
+    const {calls, trigger} = stubInsecureContextCopy(t, false);
+
+    await assert.rejects(copyToClipboard('http://kuvasz.local/secret', trigger), /refused to copy/);
+
+    assert.deepEqual(calls.slice(-2), ['remove', 'focus']);
+});
+
+// Captures the toasts of showToast, which renders them through a template element and Tabler's Toast component
+const stubToasts = (t) => {
+    const toasts = [];
+    const originalDocument = globalThis.document;
+    const originalTabler = globalThis.tabler;
+    const container = {appendChild(element) { toasts.push({markup: element.markup}); }};
+    globalThis.document = {
+        ...originalDocument,
+        createElement(tag) {
+            assert.equal(tag, 'template');
+            const template = {content: {}};
+            Object.defineProperty(template, 'innerHTML', {set(html) { template.content.firstChild = {markup: html}; }});
+            return template;
+        },
+        querySelector(selector) {
+            assert.equal(selector, '#toast-container');
+            return container;
+        },
+    };
+    globalThis.tabler = {Toast: class { show() { toasts.at(-1).shown = true; } }};
+    t.after(() => {
+        globalThis.document = originalDocument;
+        globalThis.tabler = originalTabler;
+    });
+    return toasts;
+};
+
+const clipboardMessages = {copied: 'Copied!', copyFailed: 'Copy it by hand'};
+
+const buildPushFormForCopy = (t) => {
+    const originalWindow = globalThis.window;
+    globalThis.window = {location: {origin: 'https://kuvasz.example'}};
+    t.after(() => { globalThis.window = originalWindow; });
+    const form = upsertPushMonitorForm(null, {}, 'category-select', false, clipboardMessages, 0);
+    form.clientSecret = 'a'.repeat(36);
+    return form;
+};
+
+const HEARTBEAT_URL = `https://kuvasz.example/api/v2/push-monitors/heartbeats/${'a'.repeat(36)}`;
+
+test('Push copyHeartbeatUrlToClipboard copies the heartbeat URL and confirms it with a dismissing toast', async (t) => {
+    const written = [];
+    stubNavigator(t, {clipboard: {writeText: async (text) => written.push(text)}});
+    const toasts = stubToasts(t);
+    const form = buildPushFormForCopy(t);
+
+    await form.copyHeartbeatUrlToClipboard({});
+
+    assert.deepEqual(written, [HEARTBEAT_URL]);
+    assert.equal(toasts.length, 1);
+    assert.equal(toasts[0].shown, true);
+    assert.match(toasts[0].markup, /status-green/);
+    assert.match(toasts[0].markup, /data-bs-autohide="true"/);
+    assert.match(toasts[0].markup, /<strong class="me-auto">Copied!<\/strong>/);
+    assert.ok(toasts[0].markup.includes(`<div class="toast-body">${HEARTBEAT_URL}</div>`));
+});
+
+test('Push copyHeartbeatUrlToClipboard keeps the URL on a sticky error toast when the copy fails', async (t) => {
+    stubNavigator(t, {clipboard: {writeText: async () => { throw new Error('NotAllowedError'); }}});
+    const toasts = stubToasts(t);
+    const form = buildPushFormForCopy(t);
+    t.mock.method(console, 'error', () => {});
+
+    await form.copyHeartbeatUrlToClipboard({});
+
+    assert.equal(toasts.length, 1);
+    assert.match(toasts[0].markup, /status-red/);
+    assert.match(toasts[0].markup, /data-bs-autohide="false"/);
+    assert.match(toasts[0].markup, /<strong class="me-auto">Copy it by hand<\/strong>/);
+    assert.ok(toasts[0].markup.includes(`<div class="toast-body">${HEARTBEAT_URL}</div>`));
+    assert.equal(console.error.mock.callCount(), 1);
 });
 
 test('ICMP populateFrom copies a source and falls back to defaults', () => {
@@ -2738,7 +2886,7 @@ test('escapeHtml escapes every HTML special character and handles missing values
 test('monitor forms populate and reset the category', () => {
     const forms = [
         upsertHttpMonitorForm(null, {}, 'category-select', false, 'select', [], 'proxy-select', [], '(not configured)', 0),
-        upsertPushMonitorForm(null, {}, 'category-select', false, 0),
+        upsertPushMonitorForm(null, {}, 'category-select', false, {}, 0),
         upsertIcmpMonitorForm(null, {}, 'category-select', false, 0),
         upsertTcpMonitorForm(null, {}, 'category-select', false, 'proxy-select', [], '(not configured)', 0),
         upsertDnsMonitorForm(null, {}, 'category-select', false, 0),
@@ -2754,7 +2902,7 @@ test('monitor forms populate and reset the category', () => {
 test('monitor forms populate, reset and send the display name', () => {
     const forms = [
         upsertHttpMonitorForm(null, {}, 'category-select', false, 'select', [], 'proxy-select', [], '(not configured)', 0),
-        upsertPushMonitorForm(null, {}, 'category-select', false, 0),
+        upsertPushMonitorForm(null, {}, 'category-select', false, {}, 0),
         upsertIcmpMonitorForm(null, {}, 'category-select', false, 0),
         upsertTcpMonitorForm(null, {}, 'category-select', false, 'proxy-select', [], '(not configured)', 0),
         upsertDnsMonitorForm(null, {}, 'category-select', false, 0),
@@ -2773,7 +2921,7 @@ test('monitor forms populate, reset and send the display name', () => {
 
 const everyMonitorForm = (errorMessages = {}) => [
     upsertHttpMonitorForm(null, errorMessages, 'category-select', false, 'select', [], 'proxy-select', [], '(not configured)', 0),
-    upsertPushMonitorForm(null, errorMessages, 'category-select', false, 0),
+    upsertPushMonitorForm(null, errorMessages, 'category-select', false, {}, 0),
     upsertIcmpMonitorForm(null, errorMessages, 'category-select', false, 0),
     upsertTcpMonitorForm(null, errorMessages, 'category-select', false, 'proxy-select', [], '(not configured)', 0),
     upsertDnsMonitorForm(null, errorMessages, 'category-select', false, 0),
@@ -3199,7 +3347,7 @@ test('upsert flags the conflicting fields of each entity', async (t) => {
         nameAlreadyExists: 'NAME', nameOrClientSecretAlreadyExists: 'NAME_OR_SECRET', slugAlreadyExists: 'SLUG',
     };
     const dnsForm = upsertDnsMonitorForm(null, messages, 'category-select', false, 0);
-    const pushForm = upsertPushMonitorForm(null, messages, 'category-select', false, 0);
+    const pushForm = upsertPushMonitorForm(null, messages, 'category-select', false, {}, 0);
     const statusPageForm = upsertStatusPageForm(null, messages, 'monitor-select', 'categories-select');
 
     for (const form of [dnsForm, pushForm, statusPageForm]) {
@@ -3292,7 +3440,7 @@ test('cloneFrom copies the source monitor under the new name, with a fresh clien
     };
     const icmpSource = {name: 'ping', host: 'example.com', packetCount: 5, metaValues: {env: 'prod'}};
     const requests = stubRequests(t, jsonResponse(pushSource), jsonResponse(icmpSource));
-    const pushForm = upsertPushMonitorForm(null, {}, 'category-select', false, 0);
+    const pushForm = upsertPushMonitorForm(null, {}, 'category-select', false, {}, 0);
     const icmpForm = upsertIcmpMonitorForm(null, {}, 'category-select', false, 0);
 
     pushForm.cloneFrom(5, 'job (copy)');
@@ -3397,7 +3545,7 @@ test('HTTP submitForm keeps an invalid request body on its field instead of send
 const monitorFormFactories = {
     http: (monitor = null, isNameLocked = false) =>
         upsertHttpMonitorForm(monitor, {}, 'category-select', isNameLocked, 'select', [], 'proxy-select', [], '(not configured)', 0),
-    push: (monitor = null, isNameLocked = false) => upsertPushMonitorForm(monitor, {}, 'category-select', isNameLocked, 0),
+    push: (monitor = null, isNameLocked = false) => upsertPushMonitorForm(monitor, {}, 'category-select', isNameLocked, {}, 0),
     icmp: (monitor = null, isNameLocked = false) => upsertIcmpMonitorForm(monitor, {}, 'category-select', isNameLocked, 0),
     tcp: (monitor = null, isNameLocked = false) => upsertTcpMonitorForm(monitor, {}, 'category-select', isNameLocked, 'proxy-select', [], '(not configured)', 0),
     dns: (monitor = null, isNameLocked = false) => upsertDnsMonitorForm(monitor, {}, 'category-select', isNameLocked, 0),

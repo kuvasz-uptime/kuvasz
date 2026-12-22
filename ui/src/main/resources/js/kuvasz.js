@@ -177,6 +177,28 @@ const createRandomSecret = () => {
         `${hex.slice(8, 10).join('')}-${hex.slice(10, 16).join('')}`;
 };
 
+const copyToClipboard = async (text, trigger) => {
+    if (navigator.clipboard) {
+        await navigator.clipboard.writeText(text);
+        return;
+    }
+    const textArea = document.createElement('textarea');
+    textArea.value = text;
+    textArea.readOnly = true;
+    textArea.style.position = 'fixed';
+    textArea.style.opacity = '0';
+    trigger.parentElement.appendChild(textArea);
+    try {
+        textArea.select();
+        if (!document.execCommand('copy')) {
+            throw new Error('The browser refused to copy the text');
+        }
+    } finally {
+        textArea.remove();
+        trigger.focus();
+    }
+};
+
 // --------- API layer ---------
 const jsonContentHeaders = {'Content-Type': 'application/json'};
 
@@ -584,7 +606,7 @@ const themeColor = (name, opacity = 1) => {
 
 // Hue (0-360) of a #rrggbb color, or null for a gray (e.g. the inverted accent), which doesn't have one
 const hueOf = (hexColor) => {
-    const [red, green, blue] = [1, 3, 5].map((start) => parseInt(hexColor.slice(start, start + 2), 16) / 255);
+    const [red, green, blue] = [1, 3, 5].map((start) => Number.parseInt(hexColor.slice(start, start + 2), 16) / 255);
     const max = Math.max(red, green, blue);
     const chroma = max - Math.min(red, green, blue);
     if (chroma < 0.15) return null;
@@ -1390,7 +1412,7 @@ const dnsMetricsBlock = (monitorId, isMonitorEnabled, uptimeCheckInterval, chart
 const BYTES_IN_MIB = 1048576;
 
 // Shared by the chart and the stat cards (called from their Alpine expressions), so both show the same figure
-const bytesToMib = (bytes) => bytes != null ? parseFloat((bytes / BYTES_IN_MIB).toFixed(1)) : null;
+const bytesToMib = (bytes) => bytes != null ? Number.parseFloat((bytes / BYTES_IN_MIB).toFixed(1)) : null;
 
 /*
  A container's CPU and memory share one chart on two axes. Neither is capped the way a packet loss percentage is:
@@ -1690,7 +1712,7 @@ const isValidSlug = (slug) => {
 const blankError = (value, message) => !value || value.trim() === '' ? message : null;
 
 const rangeError = (value, min, max, message) =>
-    !value || isNaN(value) || value < min || value > max ? message : null;
+    !value || Number.isNaN(Number(value)) || value < min || value > max ? message : null;
 
 const isBlankNumber = (value) => value === '' || value == null;
 
@@ -1704,7 +1726,7 @@ const initNumberInput = (wrapper) => {
         const value = input.value.trim();
         if (value === '') return true;
         const number = Number(value);
-        return !isNaN(number) && (number < Number(tblrMin) || (tblrMax !== undefined && number > Number(tblrMax)));
+        return !Number.isNaN(number) && (number < Number(tblrMin) || (tblrMax !== undefined && number > Number(tblrMax)));
     };
     ['change', 'blur'].forEach(type => input.addEventListener(type, event => {
         if (isUntouchable()) {
@@ -2163,7 +2185,14 @@ const upsertHttpMonitorForm = (
     },
 });
 
-const upsertPushMonitorForm = (monitor, errorMessages, categorySelectId, isNameLocked, globalIntegrationCount) => ({
+const upsertPushMonitorForm = (
+    monitor,
+    errorMessages,
+    categorySelectId,
+    isNameLocked,
+    clipboardMessages,
+    globalIntegrationCount,
+) => ({
     ...monitorForm({
         api: pushMonitorApi,
         pagePath: '/push-monitors',
@@ -2173,6 +2202,7 @@ const upsertPushMonitorForm = (monitor, errorMessages, categorySelectId, isNameL
         isNameLocked,
         globalIntegrationCount,
     }),
+    clipboardMessages,
 
     populateTypeFields(source) {
         this.heartbeatInterval = source?.heartbeatInterval || 10;
@@ -2190,9 +2220,16 @@ const upsertPushMonitorForm = (monitor, errorMessages, categorySelectId, isNameL
         this.validateClientSecret();
     },
 
-    copyClientSecretToClipboard() {
-        const baseUrl = window.location.protocol + '//' + window.location.host;
-        navigator.clipboard.writeText(baseUrl + '/api/v2/push-monitors/heartbeats/' + this.clientSecret);
+    async copyHeartbeatUrlToClipboard(trigger) {
+        const heartbeatUrl = `${window.location.origin}/api/v2/push-monitors/heartbeats/${this.clientSecret}`;
+        try {
+            await copyToClipboard(heartbeatUrl, trigger);
+            showToast(this.clipboardMessages.copied, heartbeatUrl, 'status-green', true);
+        } catch (error) {
+            console.error('Error copying the heartbeat URL to the clipboard:', error);
+            // The URL stays on the toast, so it can still be copied by hand
+            showToast(this.clipboardMessages.copyFailed, heartbeatUrl, 'status-red', false);
+        }
     },
 
     validateTypeFields() {
@@ -2207,7 +2244,7 @@ const upsertPushMonitorForm = (monitor, errorMessages, categorySelectId, isNameL
     },
 
     validateGracePeriod() {
-        const isInvalid = this.gracePeriod === undefined || this.gracePeriod === '' || isNaN(this.gracePeriod) || this.gracePeriod < 0;
+        const isInvalid = this.gracePeriod === undefined || this.gracePeriod === '' || Number.isNaN(Number(this.gracePeriod)) || this.gracePeriod < 0;
         this.errors.gracePeriod = isInvalid ? this.errorMessages.gracePeriodInvalid : null;
     },
 
@@ -2360,10 +2397,10 @@ const upsertTcpMonitorForm = (
     typeRequestBody() {
         return {
             host: this.host,
-            port: parseInt(this.port),
+            port: Number.parseInt(this.port),
             uptimeCheckInterval: this.uptimeCheckInterval,
             timeoutMs: this.timeoutMs,
-            latencyThresholdMs: isBlankNumber(this.latencyThresholdMs) ? null : parseInt(this.latencyThresholdMs),
+            latencyThresholdMs: isBlankNumber(this.latencyThresholdMs) ? null : Number.parseInt(this.latencyThresholdMs),
             metricsHistoryEnabled: this.metricsHistoryEnabled,
             proxy: this.proxy || null,
         };
@@ -2486,7 +2523,7 @@ const upsertDnsMonitorForm = (monitor, errorMessages, categorySelectId, isNameLo
         return {
             host: this.host,
             resolverHost: this.resolverHost === '' || this.resolverHost == null ? null : this.resolverHost,
-            resolverPort: parseInt(this.resolverPort),
+            resolverPort: Number.parseInt(this.resolverPort),
             transport: this.transport,
             recordMatchers: this.recordMatchers,
             expectedResponseCode: this.expectedResponseCode,
@@ -2495,7 +2532,7 @@ const upsertDnsMonitorForm = (monitor, errorMessages, categorySelectId, isNameLo
             driftRecordTypes: this.driftRecordTypes,
             uptimeCheckInterval: this.uptimeCheckInterval,
             timeoutMs: this.timeoutMs,
-            latencyThresholdMs: isBlankNumber(this.latencyThresholdMs) ? null : parseInt(this.latencyThresholdMs),
+            latencyThresholdMs: isBlankNumber(this.latencyThresholdMs) ? null : Number.parseInt(this.latencyThresholdMs),
             metricsHistoryEnabled: this.metricsHistoryEnabled,
         };
     },
@@ -3232,7 +3269,7 @@ const isoDurationRegex = /^P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(
 const isValidIsoDuration = (value) => {
     if (!value || !isoDurationRegex.test(value)) return false;
     const numbers = value.match(/\d+(?:\.\d+)?/g);
-    return !!numbers && numbers.some(n => parseFloat(n) > 0);
+    return !!numbers && numbers.some(n => Number.parseFloat(n) > 0);
 };
 
 // The milliseconds of the week, day, hour, minute and second components, in the order of isoDurationRegex's groups
@@ -3240,7 +3277,7 @@ const ISO_DURATION_COMPONENT_MILLIS = [7 * 24 * 60 * 60 * 1000, 24 * 60 * 60 * 1
 
 const isoDurationToMillis = (value) => value.match(isoDurationRegex)
     .slice(1)
-    .reduce((millis, amount, index) => millis + parseFloat(amount ?? 0) * ISO_DURATION_COMPONENT_MILLIS[index], 0);
+    .reduce((millis, amount, index) => millis + Number.parseFloat(amount ?? 0) * ISO_DURATION_COMPONENT_MILLIS[index], 0);
 
 // Validates a cron expression server-side against Micronaut's CronExpression parser (the single source of truth).
 // Returns true when valid and false on a 400; network/other errors fail open so the authoritative submit can decide.
@@ -3263,7 +3300,7 @@ const toIsoDate = (date) =>
 const toDateTimeLocalValue = (isoString) => {
     if (!isoString) return '';
     const date = new Date(isoString);
-    if (isNaN(date.getTime())) return '';
+    if (Number.isNaN(date.getTime())) return '';
     const seconds = date.getSeconds() ? `:${padToTwoDigits(date.getSeconds())}` : '';
     return `${toIsoDate(date)}T${padToTwoDigits(date.getHours())}:${padToTwoDigits(date.getMinutes())}${seconds}`;
 };
@@ -3278,8 +3315,8 @@ const anchorPopupToModal = (input, popup) => {
     if (popup.parentElement !== modal) modal.append(popup);
     if (popup.style.top === popup.dataset.anchoredTop && popup.style.left === popup.dataset.anchoredLeft) return;
     const {top, left} = modal.getBoundingClientRect();
-    popup.style.top = `${parseFloat(popup.style.top) - window.scrollY - top + modal.scrollTop}px`;
-    popup.style.left = `${parseFloat(popup.style.left) - window.scrollX - left + modal.scrollLeft}px`;
+    popup.style.top = `${Number.parseFloat(popup.style.top) - window.scrollY - top + modal.scrollTop}px`;
+    popup.style.left = `${Number.parseFloat(popup.style.left) - window.scrollX - left + modal.scrollLeft}px`;
     popup.dataset.anchoredTop = popup.style.top;
     popup.dataset.anchoredLeft = popup.style.left;
 };
@@ -3896,6 +3933,7 @@ if (typeof module !== 'undefined' && module.exports) {
         parseDateTimeValue,
         resolveMaintenanceWindowType,
         createRandomSecret,
+        copyToClipboard,
         // Helpers of the category select
         fetchCategories,
         fetchMonitors,

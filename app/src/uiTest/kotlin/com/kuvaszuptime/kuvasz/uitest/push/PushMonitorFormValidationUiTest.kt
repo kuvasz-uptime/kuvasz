@@ -4,11 +4,14 @@ import com.kuvaszuptime.kuvasz.i18n.Messages
 import com.kuvaszuptime.kuvasz.models.dto.Validation
 import com.kuvaszuptime.kuvasz.uitest.PlaywrightSupport
 import com.kuvaszuptime.kuvasz.uitest.UiTestSpec
+import com.kuvaszuptime.kuvasz.uitest.pages.common.toasts
 import com.kuvaszuptime.kuvasz.uitest.pages.push.PushMonitorFormModal
 import com.kuvaszuptime.kuvasz.uitest.pages.push.PushMonitorListPage
 import com.kuvaszuptime.kuvasz.uitest.shouldAcceptAfterFixing
 import com.kuvaszuptime.kuvasz.uitest.shouldRejectWith
+import com.microsoft.playwright.Page
 import com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat
+import io.kotest.matchers.shouldBe
 import io.micronaut.test.extensions.kotest5.annotation.MicronautTest
 import java.util.regex.Pattern
 
@@ -47,12 +50,64 @@ class PushMonitorFormValidationUiTest : UiTestSpec() {
             modal.setClientSecret(customSecret)
             assertThat(modal.clientSecretInput).hasValue(customSecret)
         }
+
+        "the copy button copies the heartbeat URL and confirms it with a toast" {
+            val page = newPage()
+            page.context().grantPermissions(CLIPBOARD_PERMISSIONS)
+            val modal = openCreateModal(page)
+
+            val heartbeatUrl = modal.copyHeartbeatUrlOfCustomSecret()
+
+            page shouldConfirmCopyOf heartbeatUrl
+            page.evaluate("navigator.clipboard.readText()") shouldBe heartbeatUrl
+        }
+
+        "the copy button falls back to the copy command where the browser has no Clipboard API, e.g. on plain HTTP" {
+            val page = newPage()
+            page.context().grantPermissions(CLIPBOARD_PERMISSIONS)
+            // The test server is on localhost, a secure context, so the API is hidden from the page. The test keeps it,
+            // to read back what the fallback copied.
+            page.addInitScript(
+                """
+                (() => {
+                    const clipboard = navigator.clipboard;
+                    Object.defineProperty(Navigator.prototype, 'clipboard', {get: () => undefined, configurable: true});
+                    window.readClipboardInTest = () => clipboard.readText();
+                })();
+                """.trimIndent()
+            )
+            val modal = openCreateModal(page)
+            page.evaluate("navigator.clipboard === undefined") shouldBe true
+
+            val heartbeatUrl = modal.copyHeartbeatUrlOfCustomSecret()
+
+            page shouldConfirmCopyOf heartbeatUrl
+            page.evaluate("window.readClipboardInTest()") shouldBe heartbeatUrl
+            // The temporary text area of the fallback is gone, and the focus is back on the button
+            assertThat(modal.copyHeartbeatUrlButton.locator("xpath=../textarea")).hasCount(0)
+            assertThat(modal.copyHeartbeatUrlButton).isFocused()
+        }
     }
 
-    private fun openCreateModal(): PushMonitorFormModal {
-        val page = newPage()
+    private fun openCreateModal(page: Page = newPage()): PushMonitorFormModal {
         val list = PushMonitorListPage(page)
         list.navigate()
         return list.openCreateModal()
+    }
+
+    private fun PushMonitorFormModal.copyHeartbeatUrlOfCustomSecret(): String {
+        val secret = "s".repeat(Validation.MIN_CLIENT_SECRET_LENGTH)
+        setClientSecret(secret).copyHeartbeatUrl()
+        return "$baseUrl/api/v2/push-monitors/heartbeats/$secret"
+    }
+
+    private infix fun Page.shouldConfirmCopyOf(heartbeatUrl: String) {
+        assertThat(toasts).hasCount(1)
+        assertThat(toasts.locator(".toast-header")).containsText(Messages.heartbeatUrlCopied())
+        assertThat(toasts.locator(".toast-body")).hasText(heartbeatUrl)
+    }
+
+    private companion object {
+        val CLIPBOARD_PERMISSIONS = listOf("clipboard-read", "clipboard-write")
     }
 }
