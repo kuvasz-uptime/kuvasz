@@ -32,7 +32,11 @@ data class HttpRedirectEvent(
 ) : MonitorEvent<HttpMonitorRecord>() {
 
     override fun toStructuredMessage() = StructuredRedirectMessage(
-        summary = Messages.requestHasBeenRedirected(monitor.effectiveName, monitor.safeDisplayUrl, redirectLocation),
+        summary = Messages.requestHasBeenRedirected(
+            monitor.effectiveName,
+            monitor.safeDisplayUrl,
+            if (monitor.sensitiveUrl) Messages.maskedUrl() else redirectLocation,
+        ),
     )
 }
 

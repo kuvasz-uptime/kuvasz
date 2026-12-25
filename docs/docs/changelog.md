@@ -12,6 +12,7 @@
 
 ### Security
 
+- **Sensitive URLs in the logs and the notifications**: if an HTTP monitor with a [**sensitive URL**](management/http-monitors.md#sensitive-url) was redirected, the target of the redirect could show up in the logs, or, if it was malformed, in the incidents and the notifications too. It's hidden now.
 - **The Docker image is signed**: you can check that the image was really published by _Kuvasz_ ([**details**](setup/installation.md#verifying-the-signature-of-the-image)).
 
 ## 4.11.1 <small>2026-12-22</small> { id="4.11.1" data-toc-label="4.11.1" }

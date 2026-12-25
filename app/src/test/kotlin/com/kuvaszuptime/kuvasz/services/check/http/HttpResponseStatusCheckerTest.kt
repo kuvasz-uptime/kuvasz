@@ -195,6 +195,26 @@ class HttpResponseStatusCheckerTest : ShouldSpec({
             verify { mockDbEventHandler.handleUptimeMonitorEvent(any<HttpMonitorDownEvent>()) }
         }
 
+        should("return Finished and dispatch a DOWN event without the location if the Location header is malformed") {
+            val upSubscriber = dispatcher.upSubscriber()
+            val downSubscriber = dispatcher.downSubscriber()
+            val redirectSubscriber = dispatcher.redirectSubscriber()
+
+            val mockMonitor = mockMonitor(followRedirects = true)
+            val response = mockResponse(HttpStatus.FOUND, "/login?token=secret&next=a b")
+            val visited = mutableListOf("http://example.com".toUri())
+
+            val result = checker.evaluate(responseCheckContext(mockMonitor, response, visited))
+
+            result shouldBe HttpCheckResult.Finished
+            upSubscriber.assertNoValues()
+            redirectSubscriber.assertNoValues()
+            downSubscriber.assertSingleError<InvalidRedirectionException>(
+                "Invalid redirection with a malformed Location header"
+            )
+            verify { mockDbEventHandler.handleUptimeMonitorEvent(any<HttpMonitorDownEvent>()) }
+        }
+
         should("return Finished and dispatch a DOWN event for 3xx status with visited redirection URI") {
             val upSubscriber = dispatcher.upSubscriber()
             val downSubscriber = dispatcher.downSubscriber()
