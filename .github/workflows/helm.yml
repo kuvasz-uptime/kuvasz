@@ -27,13 +27,19 @@ jobs:
         run: |
           VERSION=${GITHUB_REF#refs/tags/}
           VERSION=${VERSION#v}
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::The version has to look like 1.0.0 or 1.0.0-rc1"
+            exit 1
+          fi
           echo "version=$VERSION" >> $GITHUB_OUTPUT
           echo "Publishing version: $VERSION"
       - name: Update Chart version
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
-          sed -i "s/^version:.*/version: ${{ steps.version.outputs.version }}/" helm/kuvasz-uptime/Chart.yaml
-          sed -i "s/^appVersion:.*/appVersion: \"${{ steps.version.outputs.version }}\"/" helm/kuvasz-uptime/Chart.yaml
-          sed -i "s|image: kuvaszmonitoring/kuvasz:.*|image: kuvaszmonitoring/kuvasz:${{ steps.version.outputs.version }}|" helm/kuvasz-uptime/Chart.yaml
+          sed -i "s/^version:.*/version: $VERSION/" helm/kuvasz-uptime/Chart.yaml
+          sed -i "s/^appVersion:.*/appVersion: \"$VERSION\"/" helm/kuvasz-uptime/Chart.yaml
+          sed -i "s|image: kuvaszmonitoring/kuvasz:.*|image: kuvaszmonitoring/kuvasz:$VERSION|" helm/kuvasz-uptime/Chart.yaml
       - name: Package Helm chart
         run: |
           helm package helm/kuvasz-uptime

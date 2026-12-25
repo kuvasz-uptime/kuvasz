@@ -10,6 +10,10 @@
 
 - **Webhook examples in the documentation**: the examples used `escape(strategy="js")`, which creates an invalid _JSON_ payload if the message contains e.g. an apostrophe or an accented letter. If you copied one of them, replace it with `escape(strategy="json")` ([**examples**](management/integrations.md#webhook-examples)).
 
+### Security
+
+- **The Docker image is signed**: you can check that the image was really published by _Kuvasz_ ([**details**](setup/installation.md#verifying-the-signature-of-the-image)).
+
 ## 4.11.1 <small>2026-12-22</small> { id="4.11.1" data-toc-label="4.11.1" }
 
 ### Fixes

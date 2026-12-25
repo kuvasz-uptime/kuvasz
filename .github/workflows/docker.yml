@@ -174,6 +174,9 @@ jobs:
     name: Publish the multi-arch image
     needs: [layers, build]
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: actions/download-artifact@v8
         with:
@@ -186,6 +189,7 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
       - name: Create and push the multi-arch image
+        id: publish
         working-directory: ${{ runner.temp }}/digests
         env:
           VERSION: ${{ needs.layers.outputs.version }}
@@ -201,3 +205,10 @@ jobs:
           done
           docker buildx imagetools create "${tags[@]}" "${images[@]}"
           docker buildx imagetools inspect "$IMAGE:$VERSION"
+          digest=$(docker buildx imagetools inspect "$IMAGE:$VERSION" --format '{{.Manifest.Digest}}')
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Sign the image
+        env:
+          DIGEST: ${{ steps.publish.outputs.digest }}
+        run: cosign sign --yes "$IMAGE@$DIGEST"

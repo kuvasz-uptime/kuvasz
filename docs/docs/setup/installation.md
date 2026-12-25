@@ -226,6 +226,18 @@ Instead of `pgautoupgrade`, you can use the **official** _PostgreSQL_ image (`po
 
 We recommend `pgautoupgrade`, because the upgrades need no extra work. If you'd rather use the official image, you can switch between `pgautoupgrade/pgautoupgrade:19-trixie` and `postgres:19-trixie` at any time (in both directions), because they use the same major version, and they keep the data in the same place. Don't switch to an `alpine` image (e.g. `postgres:19-alpine`) this way though: it sorts text differently, so the indexes of the database would have to be rebuilt. For the same reason, always use the `-trixie` tags, instead of `19` or `19-debian`: these move to the next _Debian_ release later, which can sort text differently too, without an upgrade to a new major version that would rebuild the indexes.
 
+## Verifying the signature of the image
+
+The Docker image is signed from version 4.11.2, so you can check that it was really published by the release workflow of _Kuvasz_, and nobody changed it since then. This is optional, and you need [Cosign](https://docs.sigstore.dev/cosign/system_config/installation/) 3 or newer for it:
+
+```bash
+cosign verify kuvaszmonitoring/kuvasz:<VERSION> \
+  --certificate-identity-regexp '^https://github\.com/kuvasz-uptime/kuvasz/\.github/workflows/docker\.yml@' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+If the signature is valid, the command prints its details. Otherwise, it stops with an error.
+
 ## Readiness/health probes
 
 If you run _Kuvasz_ in a container orchestration system, you can use the `GET /api/v2/health` endpoint as a readiness probe to check if the application is UP and running. The endpoint **doesn't need authentication**, and returns a simple JSON response with the status of the application.
