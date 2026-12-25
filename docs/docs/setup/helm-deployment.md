@@ -308,6 +308,54 @@ config:
         uptime-check-interval: 60
 ```
 
+#### Keeping your secrets in a Kubernetes Secret
+
+The chart stores `config.raw` in a **ConfigMap**, which isn't meant for sensitive values like webhook URLs or tokens. You can keep these in a separate file that comes from a **Secret**, and leave the rest of your configuration in `config.raw`. _Kuvasz_ merges the two files on startup.
+
+First, put the sensitive part of your configuration into its own file:
+
+```yaml title="kuvasz-secrets.yml (don't commit it)"
+integrations:
+  slack:
+    - name: team-notifications
+      webhook-url: 'https://hooks.slack.com/services/XXX/YYY/ZZZ'
+      global: true
+```
+
+Then create a Secret from it:
+
+```bash
+kubectl create secret generic kuvasz-config-secrets -n kuvasz-uptime --from-file kuvasz-secrets.yml
+```
+
+And add the following to your values file:
+
+```yaml title="values.yaml"
+extraVolumes:
+  - name: config-secrets
+    secret:
+      secretName: kuvasz-config-secrets
+
+extraVolumeMounts:
+  - name: config-secrets
+    mountPath: /config/kuvasz-secrets.yml
+    subPath: kuvasz-secrets.yml # (1)!
+    readOnly: true
+
+extraEnv:
+  - name: MICRONAUT_CONFIG_FILES
+    value: "/config/kuvasz.yml,/config/kuvasz-secrets.yml" # (2)!
+```
+
+1. The key of the file in your Secret (with `--from-file`, it's the name of the file you created it from)
+2. The first one is the chart's own file, built from `config.raw`
+
+!!! warning "Keep each list in one file only"
+
+    Don't split the same list (e.g. `integrations.slack`) between `config.raw` and your Secret, because its items would overwrite each other. See [**things to keep in mind**](../management/examples.md#things-to-keep-in-mind) for the details.
+
+You need to **restart the deployment** after changing your Secret.
+
 #### Using your own ConfigMap
 
 If you'd rather keep your configuration separate from your values file, you can manage it in **your own ConfigMap**, mount it into the container with `extraVolumes` and `extraVolumeMounts`, and point _Kuvasz_ to it with the `MICRONAUT_CONFIG_FILES` environment variable.
