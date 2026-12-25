@@ -4,6 +4,12 @@
 
     _Thanks, Adam_
 
+## 4.11.2 <small>Unreleased</small> { id="4.11.2" data-toc-label="4.11.2" }
+
+### Fixes
+
+- **Webhook examples in the documentation**: the examples used `escape(strategy="js")`, which creates an invalid _JSON_ payload if the message contains e.g. an apostrophe or an accented letter. If you copied one of them, replace it with `escape(strategy="json")` ([**examples**](management/integrations.md#webhook-examples)).
+
 ## 4.11.1 <small>2026-12-22</small> { id="4.11.1" data-toc-label="4.11.1" }
 
 ### Fixes
