@@ -7,7 +7,7 @@ theme:
     # Palette toggle for automatic mode
     - media: "(prefers-color-scheme)"
       toggle:
-        icon: material/brightness-auto
+        icon: lucide/sun-moon
         name: Switch to light mode
 
     # Palette toggle for light mode
@@ -16,7 +16,7 @@ theme:
       primary: custom
       accent: custom
       toggle:
-        icon: material/brightness-7
+        icon: lucide/sun
         name: Switch to dark mode
 
     # Palette toggle for dark mode
@@ -25,15 +25,15 @@ theme:
       primary: custom
       accent: custom
       toggle:
-        icon: material/brightness-4
+        icon: lucide/moon
         name: Switch to system preference
   name: material
+  variant: modern
   logo: images/kuvasz-logo.webp
   favicon: images/favicon.png
   custom_dir: overrides
   features:
     - navigation.top
-    - navigation.footer
     - navigation.indexes
     - navigation.path
     - search.suggest
@@ -67,10 +67,12 @@ markdown_extensions:
   - attr_list
   - md_in_html
   - pymdownx.emoji:
-      emoji_index: !!python/name:material.extensions.emoji.twemoji
-      emoji_generator: !!python/name:material.extensions.emoji.to_svg
+      emoji_index: !!python/name:zensical.extensions.emoji.twemoji
+      emoji_generator: !!python/name:zensical.extensions.emoji.to_svg
   - pymdownx.arithmatex:
       generic: true
+  - tools.shortcodes
+  - tools.image_dimensions
 plugins:
   - search
   - social:
@@ -81,6 +83,13 @@ plugins:
       assets: true
       assets_exclude:
         - static.cloudflareinsights.com/beacon.min.js
+        # The theme can load these on demand, but none of the pages need them
+        - cdn.plyr.io/*
+        - player.vimeo.com/*
+        - imasdk.googleapis.com/*
+        - unpkg.com/ace-builds*
+        - unpkg.com/glightbox*
+        - unpkg.com/pyodide*
       links_attr_map:
         target: _blank
   - optimize
@@ -96,11 +105,6 @@ extra:
     description: >-
       We use cookies to render the GitHub widget in the header of this documentation. 
       With your consent, you're helping us to make our documentation better.
-hooks:
-  - overrides/hooks/shortcodes.py
-  - overrides/hooks/image_dimensions.py
-  - overrides/hooks/katex.py
-  - overrides/hooks/home_links.py
 extra_javascript:
   - javascripts/katex.js
   - vendor/katex/katex.min.js
