@@ -1041,6 +1041,8 @@ integrations:
 
 You can **customize the payload of the requests** sent to the target URL by providing a payload template. This template can include any of the available context variables, which will be replaced with their actual values when the request is sent. This allows you to create custom payloads that fit the requirements of your target endpoint.
 
+If you send _JSON_, add `| escape(strategy="json")` to the texts that can contain any character, e.g. `{{ ctx.eventDetails | escape(strategy="json") }}`. Otherwise, some characters can make your payload invalid, or show up incorrectly in the message.
+
 ---
 
 ```yaml title="Webhook integration example"
@@ -1092,7 +1094,7 @@ integrations:
       url: 'http://your-signal-api-host:8080/v2/send'
       payload-template: |
         {
-          "message":    "{{ ctx.eventDetails | escape(strategy="js") }}",
+          "message":    "{{ ctx.eventDetails | escape(strategy="json") }}",
           "number":     "+15550001234",
           "recipients": ["+15550005678"]
         }
@@ -1143,7 +1145,7 @@ integrations:
       payload-template: |
         {
           "topic": "kuvasz_uptime_test",
-          "message": "{{ ctx.eventDetails | escape(strategy="js") }}",
+          "message": "{{ ctx.eventDetails | escape(strategy="json") }}",
           "title": "Kuvasz Uptime Alert",
           "tags": [ "rotating_light" ],
           "priority": 4,
@@ -1195,8 +1197,8 @@ integrations:
       payload-template: |
         {
           "type":        "{{ ctx.type }}",
-          "monitorName": "{{ ctx.monitorName | escape(strategy="js") }}",
-          "message":     "{{ ctx.eventDetails | escape(strategy="js") }}"
+          "monitorName": "{{ ctx.monitorName | escape(strategy="json") }}",
+          "message":     "{{ ctx.eventDetails | escape(strategy="json") }}"
         }
 ```
 
@@ -1221,7 +1223,7 @@ integrations:
       url: 'https://chat.googleapis.com/v1/spaces/SPACE_ID/messages?key=KEY&token=TOKEN'
       payload-template: |
         {
-          "text": "{{ ctx.eventDetails | escape(strategy="js") }}"
+          "text": "{{ ctx.eventDetails | escape(strategy="json") }}"
         }
 ```
 
@@ -1254,7 +1256,7 @@ integrations:
       url: 'https://your-mattermost-instance/hooks/your_webhook_token'
       payload-template: |
         {
-          "text": "{{ ctx.eventDetails | escape(strategy="js") }}"
+          "text": "{{ ctx.eventDetails | escape(strategy="json") }}"
         }
 ```
 
@@ -1270,7 +1272,7 @@ integrations:
           "channel":   "town-square",
           "username":  "Kuvasz",
           "icon_url":  "https://kuvasz-uptime.dev/images/kuvasz-logo.webp",
-          "text":      "{{ ctx.eventDetails | escape(strategy="js") }}"
+          "text":      "{{ ctx.eventDetails | escape(strategy="json") }}"
         }
 ```
 
@@ -1291,7 +1293,7 @@ integrations:
       url: 'https://your-rocketchat-instance/hooks/your_token/your_secret'
       payload-template: |
         {
-          "text": "{{ ctx.eventDetails | escape(strategy="js") }}"
+          "text": "{{ ctx.eventDetails | escape(strategy="json") }}"
         }
 ```
 

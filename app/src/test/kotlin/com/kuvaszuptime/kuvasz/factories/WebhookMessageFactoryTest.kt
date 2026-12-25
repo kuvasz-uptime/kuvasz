@@ -19,6 +19,7 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.micronaut.http.HttpStatus
 import io.micronaut.test.extensions.kotest5.annotation.MicronautTest
+import tools.jackson.module.kotlin.jacksonObjectMapper
 
 @MicronautTest(startApplication = false, environments = ["full-integrations-setup"])
 class WebhookMessageFactoryTest(private val factory: WebhookMessageFactory) : ShouldSpec({
@@ -86,6 +87,25 @@ class WebhookMessageFactoryTest(private val factory: WebhookMessageFactory) : Sh
 
             defaultResult shouldContain "Your monitor &quot;something&quot;"
             jsEscapedResult shouldContain """Your monitor \"something\""""
+        }
+
+        should("render a valid JSON with the json strategy, whatever the texts contain") {
+            val name = """L'été "prod" C:\temp </script>"""
+            val event = HttpMonitorUpEvent(
+                monitor = HttpMonitorRecord().apply {
+                    id = 23423
+                    setName(name)
+                    sensitiveUrl = false
+                    url = "https://irrelevant"
+                },
+                status = HttpStatus.OK,
+                latency = 123,
+                previousEvent = null,
+            )
+
+            val result = factory.fromEvent(event, """{"name": "{{ ctx.monitorName | escape(strategy="json") }}"}""")
+
+            jacksonObjectMapper().readTree(result)["name"].asString() shouldBe name
         }
     }
 

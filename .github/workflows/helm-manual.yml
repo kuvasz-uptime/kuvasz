@@ -26,10 +26,16 @@ jobs:
         run: |
           echo "${{ secrets.GITHUB_TOKEN }}" | helm registry login ghcr.io -u ${{ github.actor }} --password-stdin
       - name: Update Chart version
+        env:
+          VERSION: ${{ inputs.version }}
         run: |
-          sed -i "s/^version:.*/version: ${{ inputs.version }}/" helm/kuvasz-uptime/Chart.yaml
-          sed -i "s/^appVersion:.*/appVersion: \"${{ inputs.version }}\"/" helm/kuvasz-uptime/Chart.yaml
-          sed -i "s|image: kuvaszmonitoring/kuvasz:.*|image: kuvaszmonitoring/kuvasz:${{ inputs.version }}|" helm/kuvasz-uptime/Chart.yaml
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::The version has to look like 1.0.0 or 1.0.0-rc1"
+            exit 1
+          fi
+          sed -i "s/^version:.*/version: $VERSION/" helm/kuvasz-uptime/Chart.yaml
+          sed -i "s/^appVersion:.*/appVersion: \"$VERSION\"/" helm/kuvasz-uptime/Chart.yaml
+          sed -i "s|image: kuvaszmonitoring/kuvasz:.*|image: kuvaszmonitoring/kuvasz:$VERSION|" helm/kuvasz-uptime/Chart.yaml
       - name: Package Helm chart
         run: |
           helm package helm/kuvasz-uptime

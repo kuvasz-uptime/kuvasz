@@ -179,6 +179,21 @@ class LogMessageFormatterTest : BehaviorSpec({
                 formatter.toFormattedMessage(event) shouldBe expectedMessage
             }
         }
+
+        `when`("it gets a RedirectEvent of a monitor with a sensitive URL") {
+            val sensitiveMonitor = HttpMonitorRecord().apply {
+                id = 1111
+                setName("sensitive_monitor")
+                url = "http://test.url?token=secret"
+                sensitiveUrl = true
+            }
+            val event = HttpRedirectEvent(sensitiveMonitor, URI("https://test.url?token=secret"))
+
+            then("it should mask the redirect location too") {
+                formatter.toFormattedMessage(event) shouldBe
+                    "ℹ️ Request to \"sensitive_monitor\" (MASKED URL) has been redirected to MASKED URL"
+            }
+        }
     }
 
     given("toFormattedMessage(event: UptimeMonitorEvent) - Push") {

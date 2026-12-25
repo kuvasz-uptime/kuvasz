@@ -22,42 +22,57 @@ from __future__ import annotations
 
 import posixpath
 import re
-from mkdocs.config.defaults import MkDocsConfig
-from mkdocs.structure.files import File, Files
-from mkdocs.structure.pages import Page
 from re import Match
 
+from markdown import Extension, Markdown
+from markdown.preprocessors import Preprocessor
+from zensical.extensions.context import ContextPreprocessor
+
 
 # -----------------------------------------------------------------------------
-# Hooks, copied over from mkdocs-material to render custom shortcodes as badges (e.g. version, types, flags, etc.)
-# Original: https://github.com/squidfunk/mkdocs-material/blob/master/src/overrides/hooks/shortcodes.py
+# Markdown extension to render custom shortcodes as badges (e.g. version, types, flags, etc.)
+# Based on: https://github.com/squidfunk/mkdocs-material/blob/master/src/overrides/hooks/shortcodes.py
 # -----------------------------------------------------------------------------
-def on_page_markdown(
-        markdown: str, *, page: Page, config: MkDocsConfig, files: Files
-):
+class ShortcodesExtension(Extension):
+    def extendMarkdown(self, md: Markdown):
+        # The shortcodes are HTML comments, so they have to be replaced before anything else processes the page
+        md.preprocessors.register(ShortcodesPreprocessor(md), "kuvasz_shortcodes", 1000)
+
+
+class ShortcodesPreprocessor(Preprocessor):
+    def run(self, lines: list[str]) -> list[str]:
+        page = ContextPreprocessor.from_markdown(self.md).page
+        return render_shortcodes("\n".join(lines), page.path).split("\n")
+
+
+def makeExtension(**kwargs):
+    return ShortcodesExtension(**kwargs)
+
+
+# The links in the badges are relative to the Markdown file of the page, Zensical rewrites them to the final URLs
+def render_shortcodes(markdown: str, page: str) -> str:
     # Replace callback
     def replace(match: Match):
         type, args = match.groups()
         args = args.strip()
         if type == "version":
-            return _badge_for_version(args, page, files)
+            return _badge_for_version(args, page)
         elif type == "flag":
-            return flag(args, page, files)
+            return flag(args, page)
         elif type == "config":
             return _badge_for_configuration(args)
         elif type == "type":
-            return _badge_for_type(args, page, files)
+            return _badge_for_type(args, page)
         elif type == "default":
-            return _badge_for_default(args, page, files)
+            return _badge_for_default(args, page)
         elif type == "required_if":
-            return _badge_for_required_if(args, page, files)
+            return _badge_for_required_if(args, page)
         elif type == "yaml_prop":
-            return _badge_for_yaml_prop(args, page, files)
+            return _badge_for_yaml_prop(args, page)
 
         # Otherwise, raise an error
         raise RuntimeError(f"Unknown shortcode: {type}")
 
-    # Find and replace all external asset URLs in current page
     return re.sub(
         r"<!-- md:(\w+)(.*?) -->",
         replace, markdown, flags=re.I | re.M
@@ -69,12 +84,12 @@ def on_page_markdown(
 # -----------------------------------------------------------------------------
 
 # Create a flag of a specific type
-def flag(args: str, page: Page, files: Files):
+def flag(args: str, page: str):
     type, *_ = args.split(" ", 1)
     if type == "experimental":
-        return _badge_for_experimental(page, files)
+        return _badge_for_experimental(page)
     elif type == "required":
-        return _badge_for_required(page, files)
+        return _badge_for_required(page)
     raise RuntimeError(f"Unknown type: {type}")
 
 
@@ -92,19 +107,9 @@ def flag(args: str, page: Page, files: Files):
 
 # -----------------------------------------------------------------------------
 
-# Resolve path of file relative to given page - the posixpath always includes
-# one additional level of `..` which we need to remove
-def _resolve_path(path: str, page: Page, files: Files):
-    path, anchor, *_ = f"{path}#".split("#")
-    path = _resolve(files.get_file_from_path(path), page)
-    return "#".join([path, anchor]) if anchor else path
-
-
-# Resolve path of file relative to given page - the posixpath always includes
-# one additional level of `..` which we need to remove
-def _resolve(file: File, page: Page):
-    path = posixpath.relpath(file.src_uri, page.file.src_uri)
-    return posixpath.sep.join(path.split(posixpath.sep)[1:])
+# Resolve path of file relative to given page
+def _resolve_path(path: str, page: str):
+    return posixpath.relpath(path, posixpath.dirname(page) or ".")
 
 
 # -----------------------------------------------------------------------------
@@ -121,16 +126,16 @@ def _badge(icon: str, text: str = "", type: str = ""):
 
 
 # Create badge for version
-def _badge_for_version(text: str, page: Page, files: Files):
+def _badge_for_version(text: str, page: str):
     spec = text
     path = f"changelog.md#{spec}"
 
     # Return badge
     icon = "material-tag-outline"
-    href = _resolve_path("conventions.md#version", page, files)
+    href = _resolve_path("conventions.md#version", page)
     return _badge(
         icon=f"[:{icon}:]({href} 'Minimum version')",
-        text=f"[{text}]({_resolve_path(path, page, files)})" if spec else ""
+        text=f"[{text}]({_resolve_path(path, page)})" if spec else ""
     )
 
 # Create badge for configuration docs link
@@ -141,18 +146,18 @@ def _badge_for_configuration(href: str):
     )
 
 # Create badge for type
-def _badge_for_type(text: str, page: Page, files: Files):
+def _badge_for_type(text: str, page: str):
     icon = "material-function"
-    href = _resolve_path("conventions.md#type", page, files)
+    href = _resolve_path("conventions.md#type", page)
     return _badge(
         icon=f"[:{icon}:]({href} 'Type')",
         text=text
     )
 
 # Create badge for default value
-def _badge_for_default(text: str, page: Page, files: Files):
+def _badge_for_default(text: str, page: str):
     icon = "material-backup-restore"
-    href = _resolve_path("conventions.md#default", page, files)
+    href = _resolve_path("conventions.md#default", page)
     return _badge(
         icon=f"[:{icon}:]({href} 'Default value')",
         text=text
@@ -160,27 +165,27 @@ def _badge_for_default(text: str, page: Page, files: Files):
 
 
 # Create badge for YAML property name
-def _badge_for_yaml_prop(text: str, page: Page, files: Files):
+def _badge_for_yaml_prop(text: str, page: str):
     icon = "material-code-tags"
-    href = _resolve_path("conventions.md#yaml_property", page, files)
+    href = _resolve_path("conventions.md#yaml_property", page)
     return _badge(
         icon=f"[:{icon}:]({href} 'YAML property')",
         text=text
     )
 
 # Create badge for required value flag
-def _badge_for_required(page: Page, files: Files):
+def _badge_for_required(page: str):
     icon = "material-alert"
-    href = _resolve_path("conventions.md#required", page, files)
+    href = _resolve_path("conventions.md#required", page)
     return _badge(
         icon=f"[:{icon}:]({href} 'Required')"
     )
 
 
 # Create badge for conditionally required value flag
-def _badge_for_required_if(text: str, page: Page, files: Files):
+def _badge_for_required_if(text: str, page: str):
     icon = "material-alert-minus"
-    href = _resolve_path("conventions.md#required_if", page, files)
+    href = _resolve_path("conventions.md#required_if", page)
     return _badge(
         icon=f"[:{icon}:]({href} 'Required if')",
         text=text
@@ -188,9 +193,9 @@ def _badge_for_required_if(text: str, page: Page, files: Files):
 
 
 # Create badge for experimental flag
-def _badge_for_experimental(page: Page, files: Files):
+def _badge_for_experimental(page: str):
     icon = "material-flask-outline"
-    href = _resolve_path("conventions.md#experimental", page, files)
+    href = _resolve_path("conventions.md#experimental", page)
     return _badge(
         icon=f"[:{icon}:]({href} 'Experimental')"
     )

@@ -102,7 +102,6 @@ class HttpUptimeChecker(
         uri: URI,
         cookieJar: HttpCheckCookieJar,
     ): HttpCheckResponse {
-        logger.debug("Sending HTTP request to $uri (${monitor.name})")
         val client = clientFor(monitor)
         val request = checkRequestConfigurator.fromMonitor(monitor, uri, cookieJar)
         val start = System.currentTimeMillis()
