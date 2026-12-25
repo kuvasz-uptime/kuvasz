@@ -89,6 +89,27 @@ If it's set to `false`, the authentication will be completely disabled, and you 
 
 The **maximum age of the authentication token** in seconds, default is 24 hours (86400 seconds). After this time, the admin user will need to log in again on the web UI.
 
+### Secure session cookie
+
+<!-- md:default `false` -->
+<!-- md:type `boolean` -->
+
+=== "YAML"
+
+    ```yaml
+    micronaut.security.token.cookie.cookie-secure: true
+    ```
+
+=== "ENV"
+
+    ```bash
+    MICRONAUT_SECURITY_TOKEN_COOKIE_COOKIE_SECURE=true
+    ```
+
+If you **always open _Kuvasz_ over HTTPS**, it's recommended to set it to `true`. Your browser will only send the session cookie over HTTPS then, so nobody can steal it from an unencrypted connection.
+
+Don't turn it on if you also open _Kuvasz_ over plain HTTP, because you **won't be able to log in** there.
+
 ### JWT signing secret
 
 <!-- md:default _a random value generated on each startup_ -->

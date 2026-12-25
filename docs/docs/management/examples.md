@@ -293,6 +293,9 @@ If you can't (or don't want to) change your reverse proxy's configuration, you c
 !!! note
     Once these are set, **only the configured headers are used** for the host resolution, the `X-Forwarded-Host` and `Forwarded` headers are ignored.
 
+!!! tip
+    If you only open _Kuvasz_ over HTTPS, it's recommended to make the [**session cookie secure**](../setup/configuration.md#secure-session-cookie) too.
+
 ### Verifying the result
 
 Open your browser's developer tools, click the **"Login (OIDC)"** button on the login page, and check the `redirect_uri` parameter in the `Location` header of the `/oauth/login/oidc` response. It should start with the same `https://your-kuvasz-host` you're using in the browser, and it should be **exactly the same** as the one you registered at your OIDC provider.
