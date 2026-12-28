@@ -1,4 +1,5 @@
 .cache
 site
-overrides/hooks/__pycache__
+__pycache__
 .venv
+docs/vendor

@@ -12,8 +12,13 @@
 }
 
 .md-header {
-  background: var(--kz-hero-gradient) !important;
+  background: var(--kz-hero-gradient);
   box-shadow: none;
+}
+
+/* The theme underlines every link, but these don't look like text links */
+.md-typeset :is(.kz-button, .kz-type, .kz-card, .kz-chip) {
+  text-decoration: none;
 }
 
 /* Hero */
@@ -194,6 +199,11 @@
   font-weight: 800;
   letter-spacing: -0.01em;
   text-align: center;
+}
+
+/* The same as the headings of the theme */
+[data-md-color-scheme="slate"] .md-typeset :is(.kz-section__title, .kz-since h3) {
+  color: #fff;
 }
 
 .md-typeset .kz-section__lead {

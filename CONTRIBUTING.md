@@ -32,26 +32,37 @@ For a successful contribution, all tests should be green and there shouldn't be 
 
 ## Working on the documentation
 
-The documentation lives under `docs` and is built with [mkdocs-material](https://squidfunk.github.io/mkdocs-material/). It
-requires Python (see `docs/.python-version`), and the following system libraries:
-
-- [Cairo](https://www.cairographics.org/) for generating the social cards
-- [pngquant](https://pngquant.org/) for optimizing the PNG images
+The documentation lives under `docs` and is built with [Zensical](https://zensical.org/). It requires Python (see
+`docs/.python-version`), and [pngquant](https://pngquant.org/) for optimizing the PNG images.
 
 On macOS (with Homebrew):
 
 ```bash
-brew install cairo pngquant
-# Homebrew's libraries are not on the default library path on Apple Silicon
-export DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib
+brew install pngquant
 
 cd docs
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 
-mkdocs serve
+# Downloads KaTeX, which renders the formulas on the pages
+python -m tools.katex
+python -m zensical serve
 ```
+
+Always use `python -m zensical` instead of the `zensical` command, because that one doesn't find our own Markdown
+extensions under `docs/tools`.
+
+The preview doesn't fail on problems like broken links, so run the same checks as the CI before opening a pull request:
+
+```bash
+python -m unittest
+python -m zensical build --clean --strict
+python -m tools.check_home_links
+```
+
+The rendered pages are cached under `docs/.cache`. If you change something under `docs/tools`, or replace an image with one
+that has a different size, run a build with `--clean` to see the result.
 
 ## Changing the DB schema
 

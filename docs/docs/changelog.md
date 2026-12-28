@@ -4,6 +4,17 @@
 
     _Thanks, Adam_
 
+## 4.11.2 <small>Unreleased</small> { id="4.11.2" data-toc-label="4.11.2" }
+
+### Fixes
+
+- **Webhook examples in the documentation**: the examples used `escape(strategy="js")`, which creates an invalid _JSON_ payload if the message contains e.g. an apostrophe or an accented letter. If you copied one of them, replace it with `escape(strategy="json")` ([**examples**](management/integrations.md#webhook-examples)).
+
+### Security
+
+- **Sensitive URLs in the logs and the notifications**: if an HTTP monitor with a [**sensitive URL**](management/http-monitors.md#sensitive-url) was redirected, the target of the redirect could show up in the logs, or, if it was malformed, in the incidents and the notifications too. It's hidden now.
+- **The Docker image is signed**: you can check that the image was really published by _Kuvasz_ ([**details**](setup/installation.md#verifying-the-signature-of-the-image)).
+
 ## 4.11.1 <small>2026-12-22</small> { id="4.11.1" data-toc-label="4.11.1" }
 
 ### Fixes
@@ -251,7 +262,7 @@ The new [**connectivity check**](features/connectivity-check.md) periodically di
 
 - **Interactive install script**: on _Linux_ and _macOS_, the new [**install script**](setup/installation.md#interactive-install-script) sets up the _Docker Compose_ stack for you: it asks for the credentials, the database, the timezone, the authentication mode, the API keys, the MCP server, and whether to run as non-root or mount the Docker socket, then writes the files and starts _Kuvasz_. No more default secrets left in the compose file by accident.
 - **Connecting to PostgreSQL through its unix socket**: if [`DATABASE_HOST`](setup/configuration.md#connecting-through-a-unix-socket) points to the **directory of the socket** (e.g. `/var/run/postgresql`), _Kuvasz_ connects through it instead of TCP, just like `psql` does. So when your database runs on the same host, you can mount its socket into the container and don't need to expose _PostgreSQL_ on the network at all.
-- **Virtual thread scheduling** (experimental, disabled by default): the scheduled checks can run on [**virtual threads**](setup/configuration.md#virtual-thread-scheduling) now, so a lot of unreachable TCP, DNS or Docker targets waiting for their timeout can't delay the checks of your other monitors anymore.
+- **Virtual thread scheduling** (experimental, disabled by default): the scheduled checks can run on [**virtual threads**](setup/sizing.md#good-to-know) now, so a lot of unreachable TCP, DNS or Docker targets waiting for their timeout can't delay the checks of your other monitors anymore.
 - **UI refresh**: Tabler UI has been bumped to **1.6.x**, which brings sharper focus indicators and a lot of small visual improvements, while keeping the familiar color scheme. If you'd like a different one, you can pick a **gray palette** and an **accent color** on the **Settings** page now: your choice is saved in your browser (just like the dark/light mode). The public status pages aren't affected by it, but each of them can get its own [**gray palette**](management/status-pages.md#gray-palette_1) instead (the default one [included](management/status-pages.md#gray-palette)). The start of a **one-off maintenance window** is picked with a proper **date and time picker** now (it can still be typed in, as `YYYY-MM-DD HH:mm`, or with seconds, as `YYYY-MM-DD HH:mm:ss`, which the picker itself can't select).
 - **A more locked-down Helm chart**: the chart runs _Kuvasz_ with a **non-root group** too (`1000:1000`, instead of `1000:0`), and with a **read-only root filesystem** by default. Since the only place _Kuvasz_ writes to is `/tmp`, the chart always mounts an `emptyDir` volume there. If you've added your own `/tmp` volume via `extraVolumes` and `extraVolumeMounts`, **remove it before upgrading**, otherwise _Kubernetes_ rejects the deployment because of the duplicate mount. See the [**security context**](setup/helm-deployment.md#security-context) of the chart for the details, including a fix for **ICMP monitors on older container runtimes**.
 - **Lower memory usage on the database side**: _Kuvasz_ keeps only **2 idle database connections** open instead of 10, which saves **a few megabytes of memory** on your _PostgreSQL_ server while there's nothing to do. The pool still grows (up to 10 connections) when it's needed.
