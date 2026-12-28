@@ -17,19 +17,16 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: 3.14
-      - run: echo "cache_id=$(date --utc '+%V')" >> $GITHUB_ENV
-      # The optimize plugin's cache is deliberately not cached: on a cache hit, its worker thread rewrites file.src_path
-      # while the main thread is still calling files.remove(file) -> intermittent "not in collection" ValueError
-      - uses: actions/cache@v6
-        with:
-          key: mkdocs-material-v2-${{ env.cache_id }}
-          path: |
-            docs/.cache/plugin/social
-            docs/.cache/plugin/privacy
-          restore-keys: |
-            mkdocs-material-v2-
       - run: sudo apt-get update && sudo apt-get install -y pngquant
       - run: pip install -r requirements.txt
         working-directory: docs
-      - run: mkdocs gh-deploy --force
+      - run: python -m unittest
+        working-directory: docs
+      - run: python -m tools.katex
+        working-directory: docs
+      - run: python -m zensical build --clean --strict
+        working-directory: docs
+      - run: python -m tools.check_home_links
+        working-directory: docs
+      - run: ghp-import --no-jekyll --push --force --message "Deploy ${GITHUB_REF_NAME}" site
         working-directory: docs

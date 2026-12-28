@@ -15,6 +15,8 @@ class PushMonitorFormModal(page: Page) : ModalView(page) {
 
     val heartbeatHistoryToggle: Locator get() = modal.locator("input[name='heartbeatHistoryEnabled']")
 
+    val copyHeartbeatUrlButton: Locator get() = modal.getByTestId("copy-heartbeat-url-button")
+
     fun setName(value: String): PushMonitorFormModal {
         nameInput.fill(value)
         return this
@@ -37,6 +39,11 @@ class PushMonitorFormModal(page: Page) : ModalView(page) {
 
     fun setClientSecret(value: String): PushMonitorFormModal {
         clientSecretInput.fill(value)
+        return this
+    }
+
+    fun copyHeartbeatUrl(): PushMonitorFormModal {
+        copyHeartbeatUrlButton.click()
         return this
     }
 

@@ -18,6 +18,9 @@ internal fun Locator.byRole(role: AriaRole, name: String): Locator =
 internal fun Locator.tooltipText(): String? =
     evaluate("element => element.getAttribute('data-bs-original-title') ?? element.getAttribute('title')") as String?
 
+// The toasts of the page, which the layout renders in one container, outside any modal
+internal val Page.toasts: Locator get() = locator("#toast-container .toast")
+
 // The class of a field with an invalid value, among its other classes
 internal val IS_INVALID: Pattern = Pattern.compile(".*is-invalid.*")
 

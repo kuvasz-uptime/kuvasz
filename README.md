@@ -5,8 +5,8 @@
 [![Artifact Hub](https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/kuvasz-uptime)](https://artifacthub.io/packages/helm/kuvasz-uptime/kuvasz-uptime)
 [![CI](https://github.com/kuvasz-uptime/kuvasz/actions/workflows/main.yml/badge.svg)](https://github.com/kuvasz-uptime/kuvasz/actions/workflows/main.yml)
 [![codecov](https://codecov.io/gh/kuvasz-uptime/kuvasz/branch/main/graph/badge.svg?token=67X0CD3CGY)](https://codecov.io/gh/kuvasz-uptime/kuvasz)
-[![GitHub known bugs](https://img.shields.io/github/issues-search/kuvasz-uptime/kuvasz?query=is%3Aopen%20label%3Abug&label=known%20bugs&color=red)](https://github.com/kuvasz-uptime/kuvasz/issues?q=is%3Aissue%20state%3Aopen%20label%3Abug)
-![no vibe coded](https://img.shields.io/badge/vibe_coding-0%25-green)
+[![Quality gate status](https://sonarcloud.io/api/project_badges/measure?project=kuvasz-uptime_kuvasz&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=kuvasz-uptime_kuvasz)
+[![Reliability Rating](https://sonarcloud.io/api/project_badges/measure?project=kuvasz-uptime_kuvasz&metric=reliability_rating)](https://sonarcloud.io/summary/new_code?id=kuvasz-uptime_kuvasz)
 [![FOSSA Status](https://app.fossa.com/api/projects/git%2Bgithub.com%2Fkuvasz-uptime%2Fkuvasz.svg?type=shield)](https://app.fossa.com/projects/git%2Bgithub.com%2Fkuvasz-uptime%2Fkuvasz?ref=badge_shield)
 
 ---

@@ -22,6 +22,12 @@ internal fun FlowContent.pushMonitorCreateUpdateModal(
         monitor = monitor,
         globals = globals,
         createTitle = Messages.createNewPushMonitor(),
+        extraFormArgs = listOf(
+            mapOf(
+                "copied" to Messages.heartbeatUrlCopied(),
+                "copyFailed" to Messages.heartbeatUrlCopyFailed(),
+            ).asJsonString(),
+        ),
         errorMessages = mapOf(
             "nameRequired" to Messages.errorNameRequired(),
             "categoryTooLong" to Messages.errorCategoryTooLong(),
@@ -113,7 +119,8 @@ internal fun FlowContent.pushMonitorCreateUpdateModal(
                 div {
                     classes(COL_AUTO)
                     compactIconButton(Icon.CLIPBOARD) {
-                        xOnClick("copyClientSecretToClipboard()")
+                        xOnClick("copyHeartbeatUrlToClipboard(\$el)")
+                        testId("copy-heartbeat-url-button")
                     }
                 }
             }

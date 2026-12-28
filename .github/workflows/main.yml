@@ -139,7 +139,7 @@ jobs:
       - name: Generate code coverage report for Codecov
         run: ./gradlew koverXmlReport
       - name: Codecov
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           token: ${{ secrets.CODECOV_UPLOAD_TOKEN }}
           files: ./build/reports/kover/report.xml
@@ -198,7 +198,7 @@ jobs:
           path: ~/.gradle/caches/build-cache-1
       - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version: 26
       - name: Run JS unit tests
         run: ./gradlew :ui:jsTest
       - name: Run UI E2E suite

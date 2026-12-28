@@ -88,7 +88,8 @@ class HttpResponseStatusChecker(
         if (ctx.visitedUrls.size > maxRedirects) {
             return dispatchDownEvent(ctx, TooManyRedirectsException(maxRedirects))
         }
-        val redirectionUri = ctx.response.httpResponse.getRedirectionUri(currentUri = ctx.currentUri)
+        val location = ctx.response.httpResponse.header(HttpHeaders.LOCATION)
+        val redirectionUri = location?.let { ctx.currentUri.resolveOrNull(it) }
 
         return if (redirectionUri != null) {
             eventDispatcher.dispatch(
@@ -104,8 +105,9 @@ class HttpResponseStatusChecker(
                 HttpCheckResult.Redirected(redirectionUri, ctx.visitedUrls)
             }
         } else {
-            // If the response is a redirect but does not contain a Location header, we cannot follow it
-            dispatchDownEvent(ctx, InvalidRedirectionException("Invalid redirection without a Location header"))
+            // If the response is a redirect but does not contain a usable Location header, we cannot follow it
+            val problem = if (location == null) "without a Location header" else "with a malformed Location header"
+            dispatchDownEvent(ctx, InvalidRedirectionException("Invalid redirection $problem"))
         }
     }
 
@@ -128,12 +130,11 @@ class HttpResponseStatusChecker(
         return isTolerated
     }
 
-    private fun HttpResponse<*>.getRedirectionUri(currentUri: URI): URI? =
-        header(HttpHeaders.LOCATION)?.let { locationHeader ->
-            // Absolute locations are returned by resolve() as they are, relative ones are resolved against the URL of
-            // the hop that returned them
-            currentUri.resolve(locationHeader)
-        }
+    /**
+     * Absolute locations are returned as they are, relative ones are resolved against the URL of the hop that returned
+     * them. The parsing error is dropped on purpose: it contains the whole location, which can be sensitive.
+     */
+    private fun URI.resolveOrNull(location: String): URI? = runCatching { resolve(location) }.getOrNull()
 
     /**
      * Checks if the response status code is acceptable for the monitor with the following rules, in order:
