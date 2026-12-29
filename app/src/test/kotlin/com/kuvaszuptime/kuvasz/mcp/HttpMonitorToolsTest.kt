@@ -304,6 +304,29 @@ class HttpMonitorToolsTest(
                 }
             }
 
+            listOf(
+                "25" to "Invalid integration ID format: 25. Expected format is 'type:name'.",
+                "slack:ghost" to "Non-existing integration ID found: slack:ghost.",
+            ).forEach { (integrationId, expectedMessage) ->
+
+                `when`("create-http-monitor is called with '$integrationId' in integrations") {
+                    val response = callTool(
+                        CREATE_HTTP_MONITOR,
+                        mapOf(
+                            "name" to "mcp-created-monitor-with-invalid-integration",
+                            "url" to "https://example.com",
+                            "uptimeCheckInterval" to 60,
+                            "integrations" to listOf(integrationId),
+                        )
+                    )
+
+                    then("it should return an invalid-params protocol error and not create the monitor") {
+                        response.shouldHaveError(McpSchema.ErrorCodes.INVALID_PARAMS, expectedMessage)
+                        httpMonitorRepository.findByName("mcp-created-monitor-with-invalid-integration").shouldBeNull()
+                    }
+                }
+            }
+
             `when`("create-http-monitor is called with an invalid meta value key") {
                 val response = callTool(
                     CREATE_HTTP_MONITOR,

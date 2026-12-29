@@ -2,11 +2,20 @@ package com.kuvaszuptime.kuvasz.mcp
 
 import com.kuvaszuptime.kuvasz.models.DuplicationException
 import com.kuvaszuptime.kuvasz.models.MonitorCannotBeDeletedException
+import com.kuvaszuptime.kuvasz.models.PersistenceException
 import com.kuvaszuptime.kuvasz.models.ReadOnlyIncidentNoteException
 import com.kuvaszuptime.kuvasz.models.ReadOnlyMaintenanceWindowException
 import com.kuvaszuptime.kuvasz.models.ReadOnlyMcpServerException
 import com.kuvaszuptime.kuvasz.models.ReadOnlyMonitorException
 import com.kuvaszuptime.kuvasz.models.ResourceNotFoundException
+import com.kuvaszuptime.kuvasz.models.SchedulingException
+import com.kuvaszuptime.kuvasz.models.handlers.InvalidIntegrationIDException
+import com.kuvaszuptime.kuvasz.models.monitor.InvalidMonitorIdException
+import com.kuvaszuptime.kuvasz.util.errorWithId
+import com.kuvaszuptime.kuvasz.util.loggerFor
+import com.kuvaszuptime.kuvasz.validation.NonExistingIntegrationIdException
+import io.micronaut.core.annotation.Order
+import io.micronaut.core.order.Ordered
 import io.micronaut.mcp.server.exceptions.McpErrorExceptionMapper
 import io.modelcontextprotocol.spec.McpError
 import io.modelcontextprotocol.spec.McpSchema
@@ -112,4 +121,61 @@ internal class ValidationExceptionMcpMapper : McpErrorExceptionMapper<Validation
         McpError.builder(McpSchema.ErrorCodes.INVALID_PARAMS)
             .message(exception.message)
             .build()
+}
+
+@Singleton
+internal class InvalidMonitorIdExceptionMcpMapper : McpErrorExceptionMapper<InvalidMonitorIdException> {
+    override fun canMap(clazz: Class<out Throwable>) =
+        InvalidMonitorIdException::class.java.isAssignableFrom(clazz)
+
+    override fun map(exception: InvalidMonitorIdException): McpError =
+        McpError.builder(McpSchema.ErrorCodes.INVALID_PARAMS)
+            .message(exception.message)
+            .build()
+}
+
+@Singleton
+internal class InvalidIntegrationIDExceptionMcpMapper : McpErrorExceptionMapper<InvalidIntegrationIDException> {
+    override fun canMap(clazz: Class<out Throwable>) =
+        InvalidIntegrationIDException::class.java.isAssignableFrom(clazz)
+
+    override fun map(exception: InvalidIntegrationIDException): McpError =
+        McpError.builder(McpSchema.ErrorCodes.INVALID_PARAMS)
+            .message(exception.message)
+            .build()
+}
+
+@Singleton
+internal class NonExistingIntegrationIdExceptionMcpMapper : McpErrorExceptionMapper<NonExistingIntegrationIdException> {
+    override fun canMap(clazz: Class<out Throwable>) =
+        NonExistingIntegrationIdException::class.java.isAssignableFrom(clazz)
+
+    override fun map(exception: NonExistingIntegrationIdException): McpError =
+        McpError.builder(McpSchema.ErrorCodes.INVALID_PARAMS)
+            .message(exception.message)
+            .build()
+}
+
+@Singleton
+@Order(Ordered.LOWEST_PRECEDENCE)
+internal class FallbackExceptionMcpMapper : McpErrorExceptionMapper<Throwable> {
+
+    companion object {
+        const val DEFAULT_MESSAGE = "Something unexpected happened"
+        private val logger = loggerFor<FallbackExceptionMcpMapper>()
+    }
+
+    override fun canMap(clazz: Class<out Throwable>) = true
+
+    override fun map(exception: Throwable): McpError {
+        val genericMessage = when (exception) {
+            is PersistenceException -> PersistenceException.DEFAULT_MESSAGE
+            is SchedulingException -> SchedulingException.DEFAULT_MESSAGE
+            else -> DEFAULT_MESSAGE
+        }
+        val errorId = logger.errorWithId("MCP request (${exception::class.simpleName})", exception)
+        return McpError.builder(McpSchema.ErrorCodes.INTERNAL_ERROR)
+            .message("$genericMessage (error ID: $errorId)")
+            .build()
+    }
 }

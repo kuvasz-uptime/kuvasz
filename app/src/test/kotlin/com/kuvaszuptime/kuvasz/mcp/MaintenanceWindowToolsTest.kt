@@ -14,6 +14,7 @@ import com.kuvaszuptime.kuvasz.mocks.createMaintenanceWindow
 import com.kuvaszuptime.kuvasz.models.MonitorType
 import com.kuvaszuptime.kuvasz.models.monitor.MonitorID
 import com.kuvaszuptime.kuvasz.repositories.HttpMonitorRepository
+import com.kuvaszuptime.kuvasz.repositories.MaintenanceWindowRepository
 import com.kuvaszuptime.kuvasz.testutils.shouldHaveError
 import com.kuvaszuptime.kuvasz.testutils.shouldHaveInputValidationError
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -31,8 +32,9 @@ import io.modelcontextprotocol.spec.McpSchema
 
 @MicronautTest
 class MaintenanceWindowToolsTest(
-    @param:Client("/") private val client: HttpClient,
-    private val httpMonitorRepository: HttpMonitorRepository,
+    @Client("/") client: HttpClient,
+    httpMonitorRepository: HttpMonitorRepository,
+    maintenanceWindowRepository: MaintenanceWindowRepository,
     mcpClient: McpSyncClient,
 ) : McpToolTest(client, mcpClient) {
 
@@ -221,6 +223,25 @@ class MaintenanceWindowToolsTest(
 
                 then("it should return an invalid-params protocol error with no result") {
                     response.shouldHaveError(McpSchema.ErrorCodes.INVALID_PARAMS)
+                }
+            }
+
+            listOf(
+                Triple("monitors", "25", "Invalid monitor ID format: 25. Expected format is 'type:name'."),
+                Triple("integrations", "25", "Invalid integration ID format: 25. Expected format is 'type:name'."),
+                Triple("integrations", "slack:ghost", "Non-existing integration ID found: slack:ghost."),
+            ).forEach { (field, reference, expectedMessage) ->
+
+                `when`("create-maintenance-window is called with '$reference' in $field") {
+                    val response = callTool(
+                        CREATE_MAINTENANCE_WINDOW,
+                        mapOf("name" to "invalid-reference", field to listOf(reference)),
+                    )
+
+                    then("it should return an invalid-params protocol error and not create the window") {
+                        response.shouldHaveError(McpSchema.ErrorCodes.INVALID_PARAMS, expectedMessage)
+                        maintenanceWindowRepository.fetchAll().shouldBeEmpty()
+                    }
                 }
             }
 

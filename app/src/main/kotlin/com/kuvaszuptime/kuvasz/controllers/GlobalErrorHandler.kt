@@ -17,6 +17,7 @@ import com.kuvaszuptime.kuvasz.models.handlers.InvalidIntegrationIDException
 import com.kuvaszuptime.kuvasz.models.monitor.InvalidMonitorIdException
 import com.kuvaszuptime.kuvasz.security.ui.AlreadyLoggedInError
 import com.kuvaszuptime.kuvasz.security.ui.WebAuthError
+import com.kuvaszuptime.kuvasz.util.errorWithId
 import com.kuvaszuptime.kuvasz.util.loggerFor
 import com.kuvaszuptime.kuvasz.util.toUri
 import com.kuvaszuptime.kuvasz.validation.NonExistingIntegrationIdException
@@ -30,7 +31,6 @@ import io.micronaut.http.annotation.Error
 import io.micronaut.views.htmx.http.HtmxRequestHeaders.HX_REQUEST
 import io.micronaut.views.htmx.http.HtmxResponseHeaders
 import jakarta.validation.ValidationException
-import java.util.UUID
 
 @Controller
 class GlobalErrorHandler {
@@ -80,10 +80,7 @@ class GlobalErrorHandler {
         ex: Exception,
         genericMessage: String,
     ): HttpResponse<ServiceError> {
-        val errorId = UUID.randomUUID().toString().substringBefore("-")
-        // PostgreSQL lists the values of the failing row in the lines after the error (e.g. URLs, headers with secrets)
-        val error = ex.message?.lineSequence()?.first() ?: ex::class.simpleName
-        logger.error("[error ID: $errorId] ${request.method} [${request.path}] failed: $error")
+        val errorId = logger.errorWithId("${request.method} [${request.path}]", ex)
         return HttpResponse.status<ServiceError>(HttpStatus.INTERNAL_SERVER_ERROR)
             .body(ServiceError("$genericMessage (error ID: $errorId)"))
     }
