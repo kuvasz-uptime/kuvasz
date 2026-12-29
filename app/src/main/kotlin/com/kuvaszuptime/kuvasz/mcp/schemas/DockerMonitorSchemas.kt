@@ -1,7 +1,9 @@
 package com.kuvaszuptime.kuvasz.mcp.schemas
 
 import com.fasterxml.jackson.annotation.JsonInclude
+import com.fasterxml.jackson.annotation.JsonPropertyDescription
 import com.kuvaszuptime.kuvasz.jooq.enums.UptimeStatus
+import com.kuvaszuptime.kuvasz.mcp.ReferenceDescriptions
 import com.kuvaszuptime.kuvasz.models.dto.Validation
 import com.kuvaszuptime.kuvasz.models.dto.monitor.DockerMonitorDetailsDto
 import com.kuvaszuptime.kuvasz.models.dto.monitor.docker.CpuUsageStatsDto
@@ -229,6 +231,7 @@ data class DockerMonitorCreatorSchema(
     val ignoreConnectivityCheck: Boolean?,
     val metaValues: Map<String, String>?,
     val enabled: Boolean?,
+    @get:JsonPropertyDescription(ReferenceDescriptions.INTEGRATIONS)
     val integrations: List<String>?,
     val metricsHistoryEnabled: Boolean?,
     val restartAlertEnabled: Boolean?,

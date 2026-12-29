@@ -9,6 +9,7 @@
 ### Fixes
 
 - **Webhook examples in the documentation**: the examples used `escape(strategy="js")`, which creates an invalid _JSON_ payload if the message contains e.g. an apostrophe or an accented letter. If you copied one of them, replace it with `escape(strategy="json")` ([**examples**](management/integrations.md#webhook-examples)).
+- **Clear errors from the MCP server**: if an AI assistant referenced a monitor or an integration in a wrong format, it only got a `message must not be empty` error. It gets the real reason now, and the tools describe the expected format too ([**details**](features/mcp-server.md#maintenance-windows)).
 
 ### Security
 

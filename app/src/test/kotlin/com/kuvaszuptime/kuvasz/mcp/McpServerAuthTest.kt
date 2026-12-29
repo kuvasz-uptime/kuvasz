@@ -75,6 +75,7 @@ import io.modelcontextprotocol.spec.McpSchema.METHOD_INITIALIZE
 import io.modelcontextprotocol.spec.McpSchema.METHOD_TOOLS_LIST
 import io.modelcontextprotocol.spec.ProtocolVersions
 import kotlinx.coroutines.reactive.awaitFirst
+import tools.jackson.databind.JsonNode
 import tools.jackson.module.kotlin.jacksonObjectMapper
 import tools.jackson.module.kotlin.readValue
 
@@ -94,7 +95,7 @@ class McpServerAuthTest(
         val result: ToolsResult? = null,
     ) {
         data class ToolsResult(val tools: List<ToolInfo> = emptyList())
-        data class ToolInfo(val name: String, val description: String)
+        data class ToolInfo(val name: String, val description: String, val inputSchema: JsonNode)
     }
 
     data class McpInitializeResponse(
@@ -178,6 +179,25 @@ class McpServerAuthTest(
                 val request = toolsRequest().header("X-API-KEY", TEST_MCP_API_KEY)
                 val body = client.exchange(request, String::class.java).awaitFirst().body().shouldNotBeNull()
                 val response = objectMapper.readValue<McpToolsListResponse>(body)
+
+                then("the format of the monitor and integration references should be described") {
+                    val tools = response.result.shouldNotBeNull().tools.associateBy { it.name }
+                    fun descriptionOf(toolName: String, argument: String) = tools.getValue(toolName)
+                        .inputSchema.path("properties").path(argument).path("description").asString()
+
+                    descriptionOf(CREATE_MAINTENANCE_WINDOW, "monitors") shouldBe ReferenceDescriptions.MONITORS
+                    listOf(
+                        CREATE_MAINTENANCE_WINDOW,
+                        CREATE_HTTP_MONITOR,
+                        CREATE_PUSH_MONITOR,
+                        CREATE_ICMP_MONITOR,
+                        CREATE_TCP_MONITOR,
+                        CREATE_DNS_MONITOR,
+                        CREATE_DOCKER_MONITOR,
+                    ).forEach { toolName ->
+                        descriptionOf(toolName, "integrations") shouldBe ReferenceDescriptions.INTEGRATIONS
+                    }
+                }
 
                 then("it should return all registered MCP tools") {
                     val toolNames = response.result.shouldNotBeNull().tools.map { it.name }

@@ -1,9 +1,11 @@
 package com.kuvaszuptime.kuvasz.mcp.schemas
 
 import com.fasterxml.jackson.annotation.JsonInclude
+import com.fasterxml.jackson.annotation.JsonPropertyDescription
 import com.kuvaszuptime.kuvasz.jooq.enums.HttpMethod
 import com.kuvaszuptime.kuvasz.jooq.enums.SslStatus
 import com.kuvaszuptime.kuvasz.jooq.enums.UptimeStatus
+import com.kuvaszuptime.kuvasz.mcp.ReferenceDescriptions
 import com.kuvaszuptime.kuvasz.models.dto.Validation
 import com.kuvaszuptime.kuvasz.models.dto.monitor.HttpMonitorDetailsDto
 import com.kuvaszuptime.kuvasz.models.dto.monitor.MonitorDefaults
@@ -292,6 +294,7 @@ data class HttpMonitorCreatorSchema(
     val proxy: String? = null,
     @get:PositiveOrZero
     val sslExpiryThreshold: Int?,
+    @get:JsonPropertyDescription(ReferenceDescriptions.INTEGRATIONS)
     val integrations: List<String>?,
     val expectedStatusCodes: List<Int>?,
     @get:Positive
