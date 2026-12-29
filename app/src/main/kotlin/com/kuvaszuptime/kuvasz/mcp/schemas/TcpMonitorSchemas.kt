@@ -1,7 +1,9 @@
 package com.kuvaszuptime.kuvasz.mcp.schemas
 
 import com.fasterxml.jackson.annotation.JsonInclude
+import com.fasterxml.jackson.annotation.JsonPropertyDescription
 import com.kuvaszuptime.kuvasz.jooq.enums.UptimeStatus
+import com.kuvaszuptime.kuvasz.mcp.ReferenceDescriptions
 import com.kuvaszuptime.kuvasz.models.dto.Validation
 import com.kuvaszuptime.kuvasz.models.dto.monitor.MonitorDefaults
 import com.kuvaszuptime.kuvasz.models.dto.monitor.TcpMonitorDetailsDto
@@ -218,6 +220,7 @@ data class TcpMonitorCreatorSchema(
     val metaValues: Map<String, String>?,
     val proxy: String? = null,
     val enabled: Boolean?,
+    @get:JsonPropertyDescription(ReferenceDescriptions.INTEGRATIONS)
     val integrations: List<String>?,
     val metricsHistoryEnabled: Boolean?,
 ) {

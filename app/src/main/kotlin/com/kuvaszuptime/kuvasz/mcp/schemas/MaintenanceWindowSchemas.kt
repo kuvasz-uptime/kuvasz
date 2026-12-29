@@ -1,6 +1,8 @@
 package com.kuvaszuptime.kuvasz.mcp.schemas
 
 import com.fasterxml.jackson.annotation.JsonInclude
+import com.fasterxml.jackson.annotation.JsonPropertyDescription
+import com.kuvaszuptime.kuvasz.mcp.ReferenceDescriptions
 import com.kuvaszuptime.kuvasz.models.dto.maintenance.MaintenanceWindowCreateDto
 import com.kuvaszuptime.kuvasz.models.dto.maintenance.MaintenanceWindowDefaults
 import com.kuvaszuptime.kuvasz.models.dto.maintenance.MaintenanceWindowDetailsDto
@@ -114,8 +116,10 @@ data class MaintenanceWindowCreatorSchema(
     val start: OffsetDateTime? = null,
     @get:ValidDuration
     val duration: String? = null,
+    @get:JsonPropertyDescription(ReferenceDescriptions.MONITORS)
     val monitors: List<String>?,
     val categories: List<String>?,
+    @get:JsonPropertyDescription(ReferenceDescriptions.INTEGRATIONS)
     val integrations: List<String>?,
 ) {
     fun toDto() = MaintenanceWindowCreateDto(

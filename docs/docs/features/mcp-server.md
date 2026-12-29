@@ -173,6 +173,8 @@ The MCP server exposes the following tools to connected clients:
 | `toggle-maintenance-window`      | Enable or disable a maintenance window via its master `enabled` switch                                                                              |
 | `delete-maintenance-window`      | Permanently delete a maintenance window by ID                                                                                                       |
 
+In `create-maintenance-window`, the monitors are referenced by their type and name, in the format `<type>:<name>`, e.g. `http:Payments API`, and not by their numeric ID. Monitors that don't exist are left out of the window, so check the `monitors` in the result to see which ones it covers.
+
 The `maintenanceWindows` affecting a monitor (and whether it is currently `inMaintenance`) are also surfaced on the `get-*-monitor-details` tool outputs.
 
 ### Docker hosts and proxies
