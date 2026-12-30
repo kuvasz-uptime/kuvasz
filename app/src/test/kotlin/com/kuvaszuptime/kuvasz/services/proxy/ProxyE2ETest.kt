@@ -1,6 +1,7 @@
 package com.kuvaszuptime.kuvasz.services.proxy
 
 import com.kuvaszuptime.kuvasz.config.ConnectivityCheckConfig
+import com.kuvaszuptime.kuvasz.i18n.Messages
 import com.kuvaszuptime.kuvasz.jooq.enums.SslStatus
 import com.kuvaszuptime.kuvasz.jooq.enums.UptimeStatus
 import com.kuvaszuptime.kuvasz.jooq.tables.records.HttpMonitorRecord
@@ -477,7 +478,7 @@ class ProxyE2ETest : BehaviorSpec({
 
             then("the SSL check should blame the certificate, not the proxy") {
                 ssl.sslStatus shouldBe SslStatus.INVALID
-                ssl.sslError.shouldNotBeNull() shouldContain "validity check failed"
+                ssl.sslError shouldBe Messages.checkErrorCertificateExpired()
             }
         }
 
@@ -486,7 +487,7 @@ class ProxyE2ETest : BehaviorSpec({
 
             then("the SSL check should verify the name of the target, not the one of the proxy") {
                 ssl.sslStatus shouldBe SslStatus.INVALID
-                ssl.sslError.shouldNotBeNull() shouldContain "No subject alternative DNS name matching $HTTPS_TARGET"
+                ssl.sslError shouldBe Messages.checkErrorCertificateHostMismatch()
             }
         }
     }
@@ -658,7 +659,7 @@ class ProxyE2ETest : BehaviorSpec({
             val details = tcpMonitor(HTTPS_TARGET, HTTPS_PORT, proxy = null).checkUptime()
 
             then("it should be DOWN, as its name only resolves behind the proxies") {
-                details.shouldBeDownWith(HTTPS_TARGET)
+                details.shouldBeDownWith(Messages.checkErrorUnknownHost())
             }
         }
 

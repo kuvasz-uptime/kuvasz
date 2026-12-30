@@ -2,6 +2,7 @@ package com.kuvaszuptime.kuvasz.services.check.http
 
 import com.kuvaszuptime.kuvasz.config.AppConfig
 import com.kuvaszuptime.kuvasz.handlers.DatabaseEventHandler
+import com.kuvaszuptime.kuvasz.i18n.Messages
 import com.kuvaszuptime.kuvasz.jooq.tables.records.HttpMonitorRecord
 import com.kuvaszuptime.kuvasz.models.IneligibleStatusCodeException
 import com.kuvaszuptime.kuvasz.models.InvalidRedirectionException
@@ -64,10 +65,12 @@ class HttpResponseStatusChecker(
             }
         } else {
             logger.debug(
-                "Status check failed for monitor with ID: ${monitor.id} with status ${response.httpResponse.status}"
+                "Status check failed for monitor with ID: {} with status {}",
+                monitor.id,
+                response.httpResponse.status
             )
             val error = if (response.httpResponse.isRedirected() && !monitor.followRedirects) {
-                InvalidRedirectionException("The request was redirected, but following redirects is disabled")
+                InvalidRedirectionException(Messages.checkErrorRedirectsDisabled())
             } else {
                 IneligibleStatusCodeException(response.httpResponse.status.code)
             }
@@ -106,8 +109,12 @@ class HttpResponseStatusChecker(
             }
         } else {
             // If the response is a redirect but does not contain a usable Location header, we cannot follow it
-            val problem = if (location == null) "without a Location header" else "with a malformed Location header"
-            dispatchDownEvent(ctx, InvalidRedirectionException("Invalid redirection $problem"))
+            val problem = if (location == null) {
+                Messages.checkErrorRedirectWithoutLocation()
+            } else {
+                Messages.checkErrorRedirectMalformedLocation()
+            }
+            dispatchDownEvent(ctx, InvalidRedirectionException(problem))
         }
     }
 

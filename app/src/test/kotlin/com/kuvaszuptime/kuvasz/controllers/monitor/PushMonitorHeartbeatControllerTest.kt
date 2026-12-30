@@ -70,6 +70,18 @@ class PushMonitorHeartbeatControllerTest(
             }
         }
 
+        `when`("it is called with a blank error in the body") {
+            val testSecret = "secret123"
+            val actionMock = getMock(monitorActions)
+            every { actionMock.signalFailure(testSecret, any()) } returns monitor
+
+            shouldNotThrowAny { client.signalFailureViaPost(testSecret, PushMonitorFailureDetailsDto(" \n")) }
+
+            then("it should use the default reason") {
+                verify(exactly = 1) { actionMock.signalFailure(testSecret, Messages.signaledExplicitError()) }
+            }
+        }
+
         `when`("it is called with an explicit error in the body") {
             val testSecret = "secret123"
             val actionMock = getMock(monitorActions)

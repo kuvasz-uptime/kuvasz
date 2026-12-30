@@ -68,7 +68,8 @@ class PushMonitorHeartbeatController(
     override fun signalFailureViaPost(clientSecret: String, failureDetails: PushMonitorFailureDetailsDto?) {
         monitorActions.signalFailure(
             clientSecret,
-            error = failureDetails?.error?.sanitizeAsError() ?: Messages.signaledExplicitError(),
+            error = failureDetails?.error?.sanitizeAsError()?.takeIf { it.isNotBlank() }
+                ?: Messages.signaledExplicitError(),
         )?.also { it.logFailureAcceptance() }
     }
 

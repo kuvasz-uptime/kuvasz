@@ -1,6 +1,7 @@
 package com.kuvaszuptime.kuvasz.services.check.http
 
 import com.kuvaszuptime.kuvasz.handlers.DatabaseEventHandler
+import com.kuvaszuptime.kuvasz.i18n.Messages
 import com.kuvaszuptime.kuvasz.models.ExpectedKeywordNotFoundException
 import com.kuvaszuptime.kuvasz.models.checks.HttpCheckResult
 import com.kuvaszuptime.kuvasz.repositories.HttpUptimeEventRepository
@@ -38,7 +39,7 @@ class HttpResponseBodyChecker(
             val responseBody = response.httpResponse.getBodyAs<String>()
                 ?: return dispatchDownEvent(
                     ctx,
-                    error = ExpectedKeywordNotFoundException("Response body is empty or not a string")
+                    error = ExpectedKeywordNotFoundException(Messages.checkErrorBodyEmpty())
                 )
 
             val containsKeyword = if (monitor.expectedKeywordCaseSensitive) {
@@ -52,14 +53,14 @@ class HttpResponseBodyChecker(
                     "Response body check failed for monitor with ID: ${monitor.id}, expected keyword: $expectedKeyword"
                 )
                 val caseSensitiveHint = if (monitor.expectedKeywordCaseSensitive) {
-                    "(case-sensitive)"
+                    Messages.checkErrorCaseSensitiveHint()
                 } else {
-                    "(case-insensitive)"
+                    Messages.checkErrorCaseInsensitiveHint()
                 }
                 val errorMessage = if (monitor.expectedKeywordNegated) {
-                    "Response body should not contain the expected keyword: $expectedKeyword $caseSensitiveHint"
+                    Messages.checkErrorKeywordPresent(expectedKeyword, caseSensitiveHint)
                 } else {
-                    "Response body does not contain the expected keyword: $expectedKeyword $caseSensitiveHint"
+                    Messages.checkErrorKeywordMissing(expectedKeyword, caseSensitiveHint)
                 }
                 dispatchDownEvent(ctx, error = ExpectedKeywordNotFoundException(errorMessage))
             } else {
@@ -73,7 +74,7 @@ class HttpResponseBodyChecker(
             val message = "Error while checking response body for monitor with ID: ${monitor.id}, " +
                 "expected keyword: $expectedKeyword, error: ${ex.message}"
             logger.error(message, ex)
-            dispatchDownEvent(ctx, error = ExpectedKeywordNotFoundException(message))
+            dispatchDownEvent(ctx, error = ExpectedKeywordNotFoundException(Messages.checkErrorBodyUnreadable()))
         }
     }
 }

@@ -9,7 +9,6 @@ import com.kuvaszuptime.kuvasz.repositories.HttpUptimeEventRepository
 import com.kuvaszuptime.kuvasz.repositories.PendingFailureRepository
 import com.kuvaszuptime.kuvasz.services.EventDispatcher
 import com.kuvaszuptime.kuvasz.services.check.isDownNow
-import io.micronaut.http.client.exceptions.HttpClientException
 import io.micronaut.http.client.exceptions.HttpClientResponseException
 import jakarta.inject.Singleton
 import java.net.URI
@@ -76,25 +75,14 @@ class HttpCheckResponseEvaluator(
      * @param error The exception that occurred during the HTTP check
      * @return An instance of [HttpCheckResult.Finished] indicating that the evaluation is complete.
      */
-    @Suppress("TooGenericExceptionCaught")
     fun evaluateError(
         monitor: HttpMonitorRecord,
         error: Exception,
     ): HttpCheckResult.Finished {
-        var clarifiedError = error
-        val status = try {
-            (error as? HttpClientResponseException)?.status
-        } catch (ex: Exception) {
-            // Invalid status codes (e.g. 498) are throwing an IllegalArgumentException for example
-            // Better to have an explicit error, because the status won't be visible later, so it would be
-            // harder for the users to figure out what was failing during the check
-            clarifiedError = HttpClientException(ex.message.orEmpty(), ex)
-            null
-        }
         HttpMonitorDownEvent(
             monitor = monitor,
-            status = status,
-            error = clarifiedError,
+            status = (error as? HttpClientResponseException)?.status,
+            error = error,
             previousEvent = uptimeEventRepository.getPreviousEventByMonitorId(monitorId = monitor.id)
         ).also { event ->
             if (event.isDownNow(pendingFailureRepository)) {

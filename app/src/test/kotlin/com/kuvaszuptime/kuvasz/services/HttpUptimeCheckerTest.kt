@@ -1,6 +1,7 @@
 package com.kuvaszuptime.kuvasz.services
 
 import com.kuvaszuptime.kuvasz.DatabaseBehaviorSpec
+import com.kuvaszuptime.kuvasz.i18n.Messages
 import com.kuvaszuptime.kuvasz.jooq.enums.HttpMethod
 import com.kuvaszuptime.kuvasz.jooq.enums.UptimeStatus
 import com.kuvaszuptime.kuvasz.jooq.tables.records.HttpMonitorRecord
@@ -28,13 +29,18 @@ import io.kotest.matchers.comparables.shouldBeGreaterThan
 import io.kotest.matchers.comparables.shouldBeLessThan
 import io.kotest.matchers.shouldBe
 import io.micronaut.core.io.buffer.ByteBuffer
+import io.micronaut.http.HttpResponse
 import io.micronaut.http.HttpStatus
 import io.micronaut.http.simple.SimpleHttpResponseFactory
 import io.micronaut.test.extensions.kotest5.annotation.MicronautTest
 import io.mockk.clearAllMocks
 import io.mockk.coEvery
+import io.mockk.every
+import io.mockk.mockk
 import io.mockk.spyk
 import io.reactivex.rxjava3.subscribers.TestSubscriber
+import org.jooq.exception.DataAccessException
+import java.net.SocketException
 import java.net.URI
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.cancellation.CancellationException
@@ -141,6 +147,37 @@ class HttpUptimeCheckerTest(
                     }
                     uptimeEventRepository.fetchByMonitorId(monitor.id).shouldBeEmpty()
                     doAfterCalled.get().shouldBeFalse()
+                }
+            }
+
+            listOf(true, false).forEach { isUrlSensitive ->
+
+                `when`("the response can't be processed, because of an internal failure (sensitive: $isUrlSensitive)") {
+                    val monitor =
+                        createHttpMonitor(monitorRepository, proxy = "some-proxy", sensitiveUrl = isUrlSensitive)
+                    val subscriber = TestSubscriber<HttpMonitorDownEvent>()
+                    eventDispatcher.subscribeToHttpMonitorDownEvents { it.forwardToSubscriber(subscriber) }
+                    val databaseError =
+                        DataAccessException("insert into latency_log", SocketException("Connection reset"))
+                    val httpResponse = mockk<HttpResponse<ByteBuffer<*>>>()
+                    every { httpResponse.headers } throws databaseError
+                    coEvery {
+                        uptimeCheckerSpy.sendHttpRequest(
+                            any<HttpMonitorRecord>(),
+                            any<URI>(),
+                            any<HttpCheckCookieJar>(),
+                        )
+                    } returns HttpCheckResponse(httpResponse, latency = 10)
+
+                    uptimeCheckerSpy.check(monitor)
+
+                    then("the reason should neither blame the target or the proxy, nor contain the original error") {
+                        val event = subscriber.awaitCount(1).values().first()
+
+                        event.toStructuredMessage().error shouldBe
+                            Messages.reasonExplanation(Messages.checkErrorUnexpected())
+                        event.error.cause shouldBe databaseError
+                    }
                 }
             }
 

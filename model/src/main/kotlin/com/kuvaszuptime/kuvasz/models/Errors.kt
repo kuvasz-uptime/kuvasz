@@ -1,5 +1,6 @@
 package com.kuvaszuptime.kuvasz.models
 
+import com.kuvaszuptime.kuvasz.i18n.Messages
 import io.micronaut.core.annotation.Introspected
 
 @Introspected
@@ -42,7 +43,7 @@ class SchedulingException(
 sealed class UptimeCheckException : Exception()
 
 class RedirectLoopException(
-    override val message: String? = "Redirect loop detected"
+    override val message: String? = Messages.checkErrorRedirectLoop()
 ) : UptimeCheckException()
 
 class InvalidRedirectionException(
@@ -51,26 +52,47 @@ class InvalidRedirectionException(
 
 class TooManyRedirectsException(
     val limit: Int,
-    override val message: String? = "The redirect chain was longer than the allowed maximum of $limit redirect(s)"
+    override val message: String? = Messages.checkErrorTooManyRedirects(limit.toString())
 ) : UptimeCheckException()
 
 class IneligibleStatusCodeException(
     val statusCode: Int,
-    override val message: String? = "Response status code [$statusCode] was unexpected"
+    override val message: String? = Messages.checkErrorUnexpectedStatusCode(statusCode.toString())
+) : UptimeCheckException()
+
+/**
+ * The status code is not a standard one (e.g. 489), so there is no [io.micronaut.http.HttpStatus] for it
+ */
+class InvalidStatusCodeException(
+    val statusCode: Int,
+    override val message: String? = Messages.checkErrorInvalidStatusCode(statusCode.toString())
 ) : UptimeCheckException()
 
 class ResponseTimeThresholdExceededException(
     val responseTimeMillis: Int,
     val thresholdMillis: Int,
     override val message: String? =
-        "Response time exceeded the threshold of $thresholdMillis ms (actual: $responseTimeMillis ms)"
+        Messages.checkErrorResponseTimeExceeded(thresholdMillis.toString(), responseTimeMillis.toString())
 ) : UptimeCheckException()
 
 class ExpectedKeywordNotFoundException(override val message: String) : UptimeCheckException()
 
 class ExpectedHeaderNotFoundException(
     val failingHeaders: List<String>,
-    override val message: String? = "Response headers did not match the expected headers: $failingHeaders"
+    override val message: String? = Messages.checkErrorHeadersMismatch(failingHeaders.toString())
+) : UptimeCheckException()
+
+class ProxyNotConfiguredException(
+    proxy: String,
+    override val message: String? = Messages.proxyNotConfigured(proxy)
+) : UptimeCheckException()
+
+/**
+ * A failure of the connection or the client, already translated by the checker that met it
+ */
+class CheckFailedException(
+    override val message: String,
+    override val cause: Throwable,
 ) : UptimeCheckException()
 
 class StatusPageDuplicatedException(

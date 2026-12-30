@@ -1,5 +1,6 @@
 package com.kuvaszuptime.kuvasz.services.docker.client
 
+import com.kuvaszuptime.kuvasz.i18n.Messages
 import com.kuvaszuptime.kuvasz.services.docker.DockerCgroupVersion
 import com.kuvaszuptime.kuvasz.services.docker.DockerContainerListing
 import com.kuvaszuptime.kuvasz.services.docker.DockerContainerStatus
@@ -18,8 +19,15 @@ import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import java.io.IOException
+import java.net.ConnectException
+import java.net.NoRouteToHostException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import java.nio.file.Path
+import java.security.cert.CertificateExpiredException
 import java.time.OffsetDateTime
+import java.util.concurrent.TimeoutException
+import javax.net.ssl.SSLException
 
 private val LOCAL_HOST = DockerHost(
     name = "local",
@@ -386,6 +394,27 @@ class DockerApiClientTest : BehaviorSpec({
             then("it should be reported as unreachable, carrying the transport's reason") {
                 result.shouldBeInstanceOf<DockerInspectResult.Unreachable>()
                 result.error shouldBe "Connection refused"
+            }
+        }
+
+        listOf(
+            UnknownHostException("docker.internal") to Messages.checkErrorUnknownHost(),
+            SocketTimeoutException("Read timed out") to Messages.checkErrorResponseTimeout(),
+            IOException("too slow", TimeoutException()) to Messages.checkErrorResponseTimeout(),
+            NoRouteToHostException("No route to host") to Messages.checkErrorHostUnreachable(),
+            ConnectException("Connection refused") to Messages.checkErrorConnectionRefused(),
+            SSLException("Received fatal alert: bad_certificate") to
+                Messages.checkErrorTlsFailedWithMessage("Received fatal alert: bad_certificate"),
+            SSLException("handshake", CertificateExpiredException()) to Messages.checkErrorCertificateExpired(),
+        ).forEachIndexed { index, (failure, reason) ->
+
+            `when`("the transport fails with a known failure #$index (${failure.javaClass.simpleName})") {
+                val result = clientFailingWith(failure).inspectContainer(LOCAL_HOST, "my-app", TIMEOUT_MS)
+
+                then("it should be reported as unreachable with the reason: $reason") {
+                    result.shouldBeInstanceOf<DockerInspectResult.Unreachable>()
+                    result.error shouldBe reason
+                }
             }
         }
 

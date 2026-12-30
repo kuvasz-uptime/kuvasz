@@ -1,5 +1,6 @@
 package com.kuvaszuptime.kuvasz.services.check.dns
 
+import com.kuvaszuptime.kuvasz.i18n.Messages
 import com.kuvaszuptime.kuvasz.jooq.enums.DnsResponseCode
 import com.kuvaszuptime.kuvasz.jooq.enums.DnsTransport
 import com.kuvaszuptime.kuvasz.models.monitor.dns.DnsMatchType
@@ -37,9 +38,14 @@ import org.xbill.DNS.Resolver
 import org.xbill.DNS.Section
 import org.xbill.DNS.TXTRecord
 import java.io.IOException
+import java.net.ConnectException
 import java.net.InetAddress
+import java.net.NoRouteToHostException
+import java.net.PortUnreachableException
+import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import java.time.Duration
+import java.util.concurrent.TimeoutException
 
 private fun name(fqdn: String) = Name.fromConstantString(fqdn)
 
@@ -214,6 +220,34 @@ class DnsResolveExecutorTest : BehaviorSpec({
             }
         }
 
+        listOf(
+            SocketTimeoutException("Query timed out") to Messages.checkErrorResponseTimeout(),
+            IOException("too slow", TimeoutException()) to Messages.checkErrorResponseTimeout(),
+            NoRouteToHostException("No route to host") to Messages.checkErrorHostUnreachable(),
+            ConnectException("Connection refused") to Messages.checkErrorConnectionRefused(),
+            PortUnreachableException() to Messages.checkErrorConnectionRefused(),
+        ).forEachIndexed { index, (failure, reason) ->
+
+            `when`("the query fails with a known failure #$index (${failure.javaClass.simpleName})") {
+                val resolver = mockk<Resolver>(relaxed = true)
+                every { resolver.send(any()) } throws failure
+
+                val result = executorReturning(resolver).execute(
+                    host = "example.com",
+                    recordTypes = emptySet(),
+                    resolverHost = null,
+                    resolverPort = 53,
+                    transport = DnsTransport.TCP,
+                    timeoutMs = 5000,
+                    includeAllSections = false,
+                )
+
+                then("it reports the reason: $reason") {
+                    result.error shouldBe reason
+                }
+            }
+        }
+
         `when`("the custom resolver itself cannot be resolved") {
             val factory = mockk<DnsResolverFactory>()
             every { factory.create(any(), any()) } throws
@@ -230,7 +264,8 @@ class DnsResolveExecutorTest : BehaviorSpec({
             )
 
             then("it reports the error instead of letting it escape, so the monitor still gets a verdict") {
-                result.error.shouldNotBeNull() shouldBe "not-a-real-resolver.invalid"
+                result.error shouldBe
+                    "The address of the DNS resolver \"not-a-real-resolver.invalid\" could not be resolved"
                 result.latencyMs.shouldBeNull()
                 result.responseCode.shouldBeNull()
                 result.records.shouldBeEmpty()

@@ -5,6 +5,7 @@ import com.kuvaszuptime.kuvasz.i18n.Messages
 import com.kuvaszuptime.kuvasz.jooq.tables.records.IcmpMonitorRecord
 import com.kuvaszuptime.kuvasz.models.events.IcmpMonitorDownEvent
 import com.kuvaszuptime.kuvasz.models.events.IcmpMonitorUpEvent
+import com.kuvaszuptime.kuvasz.models.events.sanitizeAsError
 import com.kuvaszuptime.kuvasz.models.monitor.InvalidMonitorTargetException
 import com.kuvaszuptime.kuvasz.models.monitor.displayTarget
 import com.kuvaszuptime.kuvasz.models.monitor.icmp.resolvedHost
@@ -14,6 +15,7 @@ import com.kuvaszuptime.kuvasz.repositories.IcmpUptimeEventRepository
 import com.kuvaszuptime.kuvasz.repositories.PendingFailureRepository
 import com.kuvaszuptime.kuvasz.services.EventDispatcher
 import com.kuvaszuptime.kuvasz.services.check.isDownNow
+import com.kuvaszuptime.kuvasz.services.check.unknownReason
 import com.kuvaszuptime.kuvasz.util.loggerFor
 import jakarta.inject.Singleton
 
@@ -45,7 +47,7 @@ class IcmpUptimeChecker(
             monitor.failedPingResult(ex.message.orEmpty())
         } catch (ex: Exception) {
             logger.error("Failed to execute ping for monitor [${monitor.name}]: ${ex.message}", ex)
-            monitor.failedPingResult(ex.message ?: ex.javaClass.simpleName)
+            monitor.failedPingResult(ex.unknownReason())
         }
 
         if (monitor.metricsHistoryEnabled) {
@@ -88,7 +90,7 @@ class IcmpUptimeChecker(
                     packetsReceived,
                 )
             } else {
-                rawOutput
+                rawOutput.toSingleLine().sanitizeAsError()
             }
             val event = IcmpMonitorDownEvent(
                 monitor = monitor,
@@ -113,6 +115,9 @@ class IcmpUptimeChecker(
             eventDispatcher.dispatch(event)
         }
     }
+
+    private fun String.toSingleLine(): String =
+        lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.joinToString(" ")
 
     companion object {
         private val logger = loggerFor<IcmpUptimeChecker>()

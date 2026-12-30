@@ -242,7 +242,7 @@ class IcmpUptimeCheckerTest(
                     packetLossThreshold = 100,
                 )
                 val pingExecutorMock = getMock(pingExecutor)
-                val rawOutput = "ping: unknown host does-not-exist.invalid"
+                val rawOutput = "ping: unknown host does-not-exist.invalid\n\n  Try again later\n"
                 every {
                     pingExecutorMock.execute(monitor.host, monitor.packetCount, monitor.timeoutSeconds)
                 } returns PingResult(
@@ -259,11 +259,12 @@ class IcmpUptimeCheckerTest(
 
                 uptimeChecker.check(monitor)
 
-                then("a DOWN event should be dispatched with rawOutput as the error") {
+                then("a DOWN event should be dispatched with rawOutput as the error, in a single line") {
                     downSubscriber.awaitCount(1)
                     downSubscriber.values().shouldHaveSize(1)
                     val downEvent = downSubscriber.values().first()
-                    downEvent.error shouldBe rawOutput
+                    downEvent.error shouldBe
+                        "ping: unknown host does-not-exist.invalid Try again later"
                     downEvent.packetLossPercentage shouldBe 100
                 }
             }

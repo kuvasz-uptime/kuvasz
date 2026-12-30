@@ -1,9 +1,12 @@
 package com.kuvaszuptime.kuvasz.services.check.dns
 
+import com.kuvaszuptime.kuvasz.i18n.Messages
 import com.kuvaszuptime.kuvasz.jooq.enums.DnsResponseCode
 import com.kuvaszuptime.kuvasz.jooq.enums.DnsTransport
 import com.kuvaszuptime.kuvasz.models.dto.monitor.dns.DnsSnapshotRecords
 import com.kuvaszuptime.kuvasz.models.monitor.dns.DnsRecordType
+import com.kuvaszuptime.kuvasz.services.check.findReason
+import com.kuvaszuptime.kuvasz.services.check.unknownReason
 import com.kuvaszuptime.kuvasz.util.elapsedMsSince
 import com.kuvaszuptime.kuvasz.util.loggerFor
 import jakarta.inject.Singleton
@@ -17,7 +20,13 @@ import org.xbill.DNS.Section
 import org.xbill.DNS.SimpleResolver
 import org.xbill.DNS.Type
 import java.io.IOException
+import java.net.ConnectException
+import java.net.NoRouteToHostException
+import java.net.PortUnreachableException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import java.time.Duration
+import java.util.concurrent.TimeoutException
 
 /**
  * The result of resolving a name for a DNS monitor.
@@ -76,12 +85,13 @@ class DnsResolveExecutor(private val resolverFactory: DnsResolverFactory) {
             resolverFactory.create(resolverHost, transport).apply {
                 setPort(resolverPort)
             }
-        } catch (ex: IOException) {
+        } catch (ex: UnknownHostException) {
+            logger.debug("The DNS resolver [$resolverHost] could not be resolved", ex)
             return DnsCheckResult(
                 records = emptyMap(),
                 responseCode = null,
                 latencyMs = null,
-                error = ex.message ?: ex.javaClass.simpleName,
+                error = Messages.checkErrorUnknownDnsResolver(resolverHost.orEmpty()),
             )
         }
 
@@ -111,11 +121,12 @@ class DnsResolveExecutor(private val resolverFactory: DnsResolverFactory) {
             val response = try {
                 sendWithinBudget(host, type, start, timeoutMs)
             } catch (ex: IOException) {
+                logger.debug("DNS lookup of $type for [$host] failed", ex)
                 return DnsCheckResult(
                     records = records,
                     responseCode = null,
                     latencyMs = null,
-                    error = ex.message ?: ex.javaClass.simpleName,
+                    error = ex.findReason { it.dnsReason() } ?: ex.unknownReason(),
                 )
             }
             val rcode = response.rcode.toDnsResponseCode()
@@ -186,6 +197,14 @@ class DnsResolveExecutor(private val resolverFactory: DnsResolverFactory) {
         val readsOtherSections = sections.any { it != Section.ANSWER }
         val uniqueValues = if (readsOtherSections) values.distinct() else values
         return uniqueValues.sorted()
+    }
+
+    private fun Throwable.dnsReason(): String? = when (this) {
+        is SocketTimeoutException, is TimeoutException -> Messages.checkErrorResponseTimeout()
+        is NoRouteToHostException -> Messages.checkErrorHostUnreachable()
+        // The latter is the closed port of a resolver that is queried over UDP
+        is ConnectException, is PortUnreachableException -> Messages.checkErrorConnectionRefused()
+        else -> null
     }
 
     private fun queryFor(host: String, dnsType: Int): Message =

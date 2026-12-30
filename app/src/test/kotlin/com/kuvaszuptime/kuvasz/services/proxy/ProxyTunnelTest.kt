@@ -237,6 +237,16 @@ class ProxyTunnelTest : ShouldSpec({
             exception.message shouldBe "The proxy sent an invalid response to CONNECT: [SSH-2.0-OpenSSH_9.6]"
         }
 
+        should("reject a response with a negative status code") {
+            val fake = FakeProxy { input, output ->
+                input.readHead()
+                output.send("HTTP/1.1 -5 Whatever\r\n\r\n")
+            }
+            val exception = shouldThrow<IOException> { openThrough(fake, ProxyType.HTTP) }
+
+            exception.message shouldBe "The proxy sent an invalid response to CONNECT: [HTTP/1.1 -5 Whatever]"
+        }
+
         should("reject a response head that never ends") {
             val fake = FakeProxy { input, output ->
                 input.readHead()
