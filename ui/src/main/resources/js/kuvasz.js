@@ -1716,20 +1716,19 @@ const rangeError = (value, min, max, message) =>
 
 const isBlankNumber = (value) => value === '' || value == null;
 
-// Tabler's number input restores the last value when its field is emptied, and clamps a typed one into its range. The
-// forms need both as they are to flag them with their own errors, so the change and blur events of such values are
-// swallowed before the plugin could see them. The buttons still keep to the range.
+// Tabler's number input clamps a typed value into its range. The forms need it as it is to flag it with their own error,
+// so the change and blur events of such a value are swallowed before the plugin could see them. The buttons still keep
+// to the range.
 const initNumberInput = (wrapper) => {
     const input = wrapper.querySelector('input');
     const {tblrMin, tblrMax} = wrapper.dataset;
-    const isUntouchable = () => {
-        const value = input.value.trim();
-        if (value === '') return true;
-        const number = Number(value);
-        return !Number.isNaN(number) && (number < Number(tblrMin) || (tblrMax !== undefined && number > Number(tblrMax)));
+    const isOutOfRange = () => {
+        // The plugin has to read it, as a typed value can have thousands separators
+        const number = tabler.NumberInput.getOrCreateInstance(wrapper).getValue();
+        return number !== null && (number < Number(tblrMin) || (tblrMax !== undefined && number > Number(tblrMax)));
     };
     ['change', 'blur'].forEach(type => input.addEventListener(type, event => {
-        if (isUntouchable()) {
+        if (isOutOfRange()) {
             event.stopImmediatePropagation();
         }
     }));

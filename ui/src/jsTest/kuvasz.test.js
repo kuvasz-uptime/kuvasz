@@ -270,14 +270,19 @@ test('createRandomSecret falls back to getRandomValues in non-secure contexts', 
 });
 
 
+// The value is the one that the plugin reads from the input
 const numberInputFixture = (value, dataset = {tblrMin: '1', tblrMax: '10'}) => {
     const listeners = {};
-    const input = {
-        value,
-        addEventListener: (type, listener) => listeners[type] = listener,
-    };
+    const input = {addEventListener: (type, listener) => listeners[type] = listener};
     const initialized = [];
-    globalThis.tabler = {NumberInput: {getOrCreateInstance: (element) => initialized.push(element)}};
+    globalThis.tabler = {
+        NumberInput: {
+            getOrCreateInstance: (element) => {
+                initialized.push(element);
+                return {getValue: () => value};
+            },
+        },
+    };
     const wrapper = {querySelector: () => input, dataset};
     initNumberInput(wrapper);
     return {wrapper, listeners, initialized};
@@ -290,33 +295,30 @@ const isSwallowed = (listener) => {
 };
 
 test('initNumberInput creates the Tabler number input on the wrapper', () => {
-    const {wrapper, initialized} = numberInputFixture('5');
+    const {wrapper, initialized} = numberInputFixture(5);
     assert.deepEqual(initialized, [wrapper]);
 });
 
-test('initNumberInput swallows the change and blur events of a blank input', () => {
-    const {listeners} = numberInputFixture('  ');
-    assert.equal(isSwallowed(listeners.change), true);
-    assert.equal(isSwallowed(listeners.blur), true);
-});
-
 test('initNumberInput swallows the events of an input below its minimum or above its maximum', () => {
-    assert.equal(isSwallowed(numberInputFixture('0').listeners.change), true);
-    assert.equal(isSwallowed(numberInputFixture('11').listeners.change), true);
+    [0, 11].forEach(value => {
+        const {listeners} = numberInputFixture(value);
+        assert.equal(isSwallowed(listeners.change), true);
+        assert.equal(isSwallowed(listeners.blur), true);
+    });
 });
 
 test('initNumberInput lets the events of an in-range input through', () => {
-    const {listeners} = numberInputFixture('10');
+    const {listeners} = numberInputFixture(10);
     assert.equal(isSwallowed(listeners.change), false);
     assert.equal(isSwallowed(listeners.blur), false);
 });
 
 test('initNumberInput treats an input without a maximum as unbounded above', () => {
-    const {listeners} = numberInputFixture('99999', {tblrMin: '1'});
+    const {listeners} = numberInputFixture(99999, {tblrMin: '1'});
     assert.equal(isSwallowed(listeners.change), false);
 });
 
-test('initNumberInput lets the events of a non-numeric input through for the plugin to restore it', () => {
-    const {listeners} = numberInputFixture('abc');
+test('initNumberInput lets the events of an empty or non-numeric input through for the plugin to handle them', () => {
+    const {listeners} = numberInputFixture(null);
     assert.equal(isSwallowed(listeners.change), false);
 });

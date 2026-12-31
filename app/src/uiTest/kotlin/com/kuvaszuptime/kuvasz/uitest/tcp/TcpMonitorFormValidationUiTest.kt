@@ -63,6 +63,35 @@ class TcpMonitorFormValidationUiTest : UiTestSpec() {
             assertThat(modal.portIncrementButton).isDisabled()
         }
 
+        "a port typed with a thousands separator is read as a whole number" {
+            val modal = openCreateModal()
+
+            modal.portInput.pressSequentially("8,080")
+            modal.portInput.blur()
+            assertThat(modal.portInput).hasValue("8080")
+            modal shouldAcceptAfterFixing Messages.errorPortInvalid()
+        }
+
+        "an out-of-range port typed with a thousands separator is flagged, instead of being changed" {
+            val modal = openCreateModal()
+
+            modal.portInput.pressSequentially("70,000")
+            modal.portInput.blur()
+            assertThat(modal.portInput).hasValue("70,000")
+            modal shouldRejectWith Messages.errorPortInvalid()
+        }
+
+        "an emptied port stays empty and is flagged" {
+            val modal = openCreateModal()
+
+            modal.setPort("443")
+            modal.portInput.blur()
+            modal.portInput.clear()
+            modal.portInput.blur()
+            assertThat(modal.portInput).hasValue("")
+            modal shouldRejectWith Messages.errorPortInvalid()
+        }
+
         "an accordion with an invalid field is flagged with an icon, even when it's collapsed" {
             val modal = openCreateModal()
 
