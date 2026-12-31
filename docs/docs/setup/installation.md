@@ -256,6 +256,13 @@ If you run _Kuvasz_ in a container orchestration system, you can use the `GET /a
 
 If you use another container orchestration system (e.g. _Kubernetes without Helm_, _Docker Swarm_, etc.), you can still use the same image and the same configuration options. Just make sure to set the environment variables and mount the configuration file as shown in the Docker Compose example above.
 
+### TrueNAS
+
+_Kuvasz_ is available in the **community apps** of _TrueNAS_, together with its own _PostgreSQL_ database. Search for [**Kuvasz Uptime**](https://apps.truenas.com/catalog/kuvasz-uptime_community/){target="_blank"} on the _Discover Apps_ screen of your _TrueNAS_, set at least the admin password and the database password, and install it.
+
+- **Integrations and other settings**: edit the `kuvasz.yml` file in the _Configuration Storage_ of the app, then restart the app. You can also add [**environment variables**](configuration.md) in the settings of the app.
+- **Docker monitors**: turn on _Mount Docker Socket_ to monitor the containers on your _TrueNAS_. The app adds it to _Kuvasz_ as the `tn-local` [**Docker host**](../management/docker-hosts.md). Read the [**security considerations**](../management/docker-hosts.md#security-considerations) before you turn it on.
+
 ### Unofficial guides
 
 !!!warning

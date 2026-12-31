@@ -3,6 +3,13 @@ on:
   push:
     tags:
       - '*'
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Git ref to deploy the docs from (branch, tag or full commit SHA)'
+        required: true
+        default: main
+        type: string
 permissions:
   contents: write
 jobs:
@@ -10,6 +17,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.ref }}
       - name: Configure Git Credentials
         run: |
           git config user.name github-actions[bot]
@@ -28,5 +37,7 @@ jobs:
         working-directory: docs
       - run: python -m tools.check_home_links
         working-directory: docs
-      - run: ghp-import --no-jekyll --push --force --message "Deploy ${GITHUB_REF_NAME}" site
+      - run: ghp-import --no-jekyll --push --force --message "Deploy ${DOCS_REF} ($(git rev-parse --short HEAD))" site
         working-directory: docs
+        env:
+          DOCS_REF: ${{ inputs.ref || github.ref_name }}
