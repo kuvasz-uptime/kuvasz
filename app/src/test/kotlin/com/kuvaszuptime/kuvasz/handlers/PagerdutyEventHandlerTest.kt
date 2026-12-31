@@ -150,7 +150,7 @@ class PagerdutyEventHandlerTest(
                         // The source identifies the monitor, so it stays its name, even if it has a display name
                         request.payload.source shouldBe monitor.name
                         request.payload.summary shouldContain "Payments API"
-                        request.payload.summary shouldBe event.toStructuredMessage().summary
+                        request.payload.summary shouldBe event.toStructuredMessage().run { "$summary. $error" }
                     }
                     slot.forOne { fromGlobalConfig ->
                         fromGlobalConfig.routingKey shouldBe globalPagerdutyConfig.integrationKey
@@ -255,7 +255,7 @@ class PagerdutyEventHandlerTest(
                         request.dedupKey shouldBe "kuvasz_uptime_${monitor.id}"
                         request.payload.severity shouldBe PagerdutySeverity.CRITICAL
                         request.payload.source shouldBe monitor.name
-                        request.payload.summary shouldBe firstEvent.toStructuredMessage().summary
+                        request.payload.summary shouldBe firstEvent.toStructuredMessage().run { "$summary. $error" }
                     }
 
                     triggerSlot.forOne { fromGlobalConfig ->
@@ -311,6 +311,30 @@ class PagerdutyEventHandlerTest(
         }
 
         given("the PagerdutyEventHandler - PUSH UPTIME events") {
+            listOf(
+                "backup failed" to "Your monitor \"backup-job\" is DOWN. Reason: backup failed",
+                // The limit of the PagerDuty API is 1024 characters
+                "x".repeat(2000) to "Your monitor \"backup-job\" is DOWN. Reason: ".padEnd(1023, 'x') + "…",
+            ).forEach { (reason, expectedSummary) ->
+                `when`("it receives a MonitorDownEvent with a reason of ${reason.length} characters") {
+                    val monitor = createPushMonitor(
+                        pushMonitorRepository,
+                        monitorName = "backup-job",
+                        integrations = listOf(globalPagerdutyConfig.id),
+                    )
+                    mockSuccessfulTriggerResponse()
+
+                    eventDispatcher.testDispatch(PushMonitorDownEvent(monitor, reason, null))
+
+                    then("the summary of the alert should have it, up to the limit of PagerDuty") {
+                        val slot = slot<PagerdutyTriggerRequest>()
+
+                        verify(exactly = 1) { mockClient.triggerAlert(capture(slot)) }
+                        slot.captured.payload.summary shouldBe expectedSummary
+                    }
+                }
+            }
+
             `when`("it receives a MonitorUpEvent and there is no previous event for the monitor") {
                 val monitor = createPushMonitor(pushMonitorRepository)
                 val event = PushMonitorUpEvent(
@@ -352,7 +376,7 @@ class PagerdutyEventHandlerTest(
                         request.dedupKey shouldBe "kuvasz_uptime_${monitor.id}"
                         request.payload.severity shouldBe PagerdutySeverity.CRITICAL
                         request.payload.source shouldBe monitor.name
-                        request.payload.summary shouldBe event.toStructuredMessage().summary
+                        request.payload.summary shouldBe event.toStructuredMessage().run { "$summary. $error" }
                     }
                     slot.forOne { fromGlobalConfig ->
                         fromGlobalConfig.routingKey shouldBe globalPagerdutyConfig.integrationKey
@@ -448,7 +472,7 @@ class PagerdutyEventHandlerTest(
                         request.dedupKey shouldBe "kuvasz_uptime_${monitor.id}"
                         request.payload.severity shouldBe PagerdutySeverity.CRITICAL
                         request.payload.source shouldBe monitor.name
-                        request.payload.summary shouldBe firstEvent.toStructuredMessage().summary
+                        request.payload.summary shouldBe firstEvent.toStructuredMessage().run { "$summary. $error" }
                     }
 
                     triggerSlot.forOne { fromGlobalConfig ->
@@ -545,7 +569,7 @@ class PagerdutyEventHandlerTest(
                         request.dedupKey shouldBe "kuvasz_uptime_${monitor.id}"
                         request.payload.severity shouldBe PagerdutySeverity.CRITICAL
                         request.payload.source shouldBe monitor.name
-                        request.payload.summary shouldBe event.toStructuredMessage().summary
+                        request.payload.summary shouldBe event.toStructuredMessage().run { "$summary. $error" }
                     }
                     slot.forOne { fromGlobalConfig ->
                         fromGlobalConfig.routingKey shouldBe globalPagerdutyConfig.integrationKey
@@ -650,7 +674,7 @@ class PagerdutyEventHandlerTest(
                         request.dedupKey shouldBe "kuvasz_uptime_${monitor.id}"
                         request.payload.severity shouldBe PagerdutySeverity.CRITICAL
                         request.payload.source shouldBe monitor.name
-                        request.payload.summary shouldBe firstEvent.toStructuredMessage().summary
+                        request.payload.summary shouldBe firstEvent.toStructuredMessage().run { "$summary. $error" }
                     }
                     triggerSlot.forOne { fromGlobalConfig ->
                         fromGlobalConfig.routingKey shouldBe globalPagerdutyConfig.integrationKey
@@ -747,7 +771,7 @@ class PagerdutyEventHandlerTest(
                         request.dedupKey shouldBe "kuvasz_uptime_${monitor.id}"
                         request.payload.severity shouldBe PagerdutySeverity.CRITICAL
                         request.payload.source shouldBe monitor.name
-                        request.payload.summary shouldBe event.toStructuredMessage().summary
+                        request.payload.summary shouldBe event.toStructuredMessage().run { "$summary. $error" }
                     }
                     slot.forOne { fromGlobalConfig ->
                         fromGlobalConfig.routingKey shouldBe globalPagerdutyConfig.integrationKey
@@ -846,7 +870,7 @@ class PagerdutyEventHandlerTest(
                         request.dedupKey shouldBe "kuvasz_uptime_${monitor.id}"
                         request.payload.severity shouldBe PagerdutySeverity.CRITICAL
                         request.payload.source shouldBe monitor.name
-                        request.payload.summary shouldBe firstEvent.toStructuredMessage().summary
+                        request.payload.summary shouldBe firstEvent.toStructuredMessage().run { "$summary. $error" }
                     }
                     triggerSlot.forOne { fromGlobalConfig ->
                         fromGlobalConfig.routingKey shouldBe globalPagerdutyConfig.integrationKey
@@ -941,7 +965,7 @@ class PagerdutyEventHandlerTest(
                         request.dedupKey shouldBe "kuvasz_uptime_${monitor.id}"
                         request.payload.severity shouldBe PagerdutySeverity.CRITICAL
                         request.payload.source shouldBe monitor.name
-                        request.payload.summary shouldBe event.toStructuredMessage().summary
+                        request.payload.summary shouldBe event.toStructuredMessage().run { "$summary. $error" }
                     }
                     slot.forOne { fromGlobalConfig ->
                         fromGlobalConfig.routingKey shouldBe globalPagerdutyConfig.integrationKey
@@ -1040,7 +1064,7 @@ class PagerdutyEventHandlerTest(
                         request.dedupKey shouldBe "kuvasz_uptime_${monitor.id}"
                         request.payload.severity shouldBe PagerdutySeverity.CRITICAL
                         request.payload.source shouldBe monitor.name
-                        request.payload.summary shouldBe firstEvent.toStructuredMessage().summary
+                        request.payload.summary shouldBe firstEvent.toStructuredMessage().run { "$summary. $error" }
                     }
                     triggerSlot.forOne { fromGlobalConfig ->
                         fromGlobalConfig.routingKey shouldBe globalPagerdutyConfig.integrationKey
@@ -1135,7 +1159,7 @@ class PagerdutyEventHandlerTest(
                         request.dedupKey shouldBe "kuvasz_uptime_${monitor.id}"
                         request.payload.severity shouldBe PagerdutySeverity.CRITICAL
                         request.payload.source shouldBe monitor.name
-                        request.payload.summary shouldBe event.toStructuredMessage().summary
+                        request.payload.summary shouldBe event.toStructuredMessage().run { "$summary. $error" }
                     }
                     slot.forOne { fromGlobalConfig ->
                         fromGlobalConfig.routingKey shouldBe globalPagerdutyConfig.integrationKey
@@ -1234,7 +1258,7 @@ class PagerdutyEventHandlerTest(
                         request.dedupKey shouldBe "kuvasz_uptime_${monitor.id}"
                         request.payload.severity shouldBe PagerdutySeverity.CRITICAL
                         request.payload.source shouldBe monitor.name
-                        request.payload.summary shouldBe firstEvent.toStructuredMessage().summary
+                        request.payload.summary shouldBe firstEvent.toStructuredMessage().run { "$summary. $error" }
                     }
                     triggerSlot.forOne { fromGlobalConfig ->
                         fromGlobalConfig.routingKey shouldBe globalPagerdutyConfig.integrationKey
@@ -1506,7 +1530,7 @@ class PagerdutyEventHandlerTest(
                         request.dedupKey shouldBe "kuvasz_ssl_${monitor.id}"
                         request.payload.severity shouldBe PagerdutySeverity.CRITICAL
                         request.payload.source shouldBe monitor.name
-                        request.payload.summary shouldBe event.toStructuredMessage().summary
+                        request.payload.summary shouldBe event.toStructuredMessage().run { "$summary. $error" }
                     }
                     slot.forOne { fromGlobalConfig ->
                         fromGlobalConfig.routingKey shouldBe globalPagerdutyConfig.integrationKey
@@ -1595,7 +1619,8 @@ class PagerdutyEventHandlerTest(
                     triggerSlot.captured.eventAction shouldBe PagerdutyEventAction.TRIGGER
                     triggerSlot.captured.payload.severity shouldBe PagerdutySeverity.CRITICAL
                     triggerSlot.captured.payload.source shouldBe monitor.name
-                    triggerSlot.captured.payload.summary shouldBe firstEvent.toStructuredMessage().summary
+                    triggerSlot.captured.payload.summary shouldBe
+                        firstEvent.toStructuredMessage().run { "$summary. $error" }
                     triggerSlot.captured.routingKey shouldBe globalPagerdutyConfig.integrationKey
 
                     resolveSlot.captured.eventAction shouldBe PagerdutyEventAction.RESOLVE

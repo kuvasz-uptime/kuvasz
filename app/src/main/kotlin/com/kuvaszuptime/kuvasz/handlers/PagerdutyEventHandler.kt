@@ -20,6 +20,8 @@ import com.kuvaszuptime.kuvasz.models.events.SSLInvalidEvent
 import com.kuvaszuptime.kuvasz.models.events.SSLMonitorEvent
 import com.kuvaszuptime.kuvasz.models.events.SSLValidEvent
 import com.kuvaszuptime.kuvasz.models.events.SSLWillExpireEvent
+import com.kuvaszuptime.kuvasz.models.events.StructuredDownMessage
+import com.kuvaszuptime.kuvasz.models.events.StructuredSSLInvalidMessage
 import com.kuvaszuptime.kuvasz.models.events.TcpMonitorDownEvent
 import com.kuvaszuptime.kuvasz.models.events.TcpMonitorUpEvent
 import com.kuvaszuptime.kuvasz.models.events.UptimeMonitorEvent
@@ -34,6 +36,7 @@ import com.kuvaszuptime.kuvasz.services.EventDispatcher
 import com.kuvaszuptime.kuvasz.services.integrations.IntegrationRepository
 import com.kuvaszuptime.kuvasz.services.integrations.PagerdutyAPIClient
 import com.kuvaszuptime.kuvasz.util.loggerFor
+import com.kuvaszuptime.kuvasz.util.truncatedTo
 import io.micronaut.context.annotation.Context
 import io.micronaut.context.annotation.Requires
 import java.util.UUID
@@ -207,16 +210,31 @@ class PagerdutyEventHandler(
             routingKey = serviceKey,
             dedupKey = deduplicationKey,
             payload = PagerdutyTriggerPayload(
-                summary = toStructuredMessage().summary,
+                summary = toAlertSummary(),
                 // The unique name, which doesn't change with the display name, so the routing rules keep matching
                 source = monitor.name,
                 severity = severity
             )
         )
 
+    private fun MonitorEvent<*>.toAlertSummary(): String {
+        val message = toStructuredMessage()
+        val reason = when (message) {
+            is StructuredDownMessage -> message.error
+            is StructuredSSLInvalidMessage -> message.error
+            else -> null
+        }
+        return listOfNotNull(message.summary, reason).joinToString(". ").truncatedTo(SUMMARY_MAX_LENGTH)
+    }
+
     private fun createResolveRequest(serviceKey: String, deduplicationKey: String) =
         PagerdutyResolveRequest(
             routingKey = serviceKey,
             dedupKey = deduplicationKey
         )
+
+    companion object {
+        // PagerDuty rejects the alerts with a longer summary
+        private const val SUMMARY_MAX_LENGTH = 1024
+    }
 }

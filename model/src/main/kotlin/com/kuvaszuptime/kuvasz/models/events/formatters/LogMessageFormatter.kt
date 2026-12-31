@@ -1,96 +1,40 @@
 package com.kuvaszuptime.kuvasz.models.events.formatters
 
-import com.kuvaszuptime.kuvasz.models.events.DnsMonitorDownEvent
-import com.kuvaszuptime.kuvasz.models.events.DnsMonitorUpEvent
-import com.kuvaszuptime.kuvasz.models.events.DockerMonitorDownEvent
-import com.kuvaszuptime.kuvasz.models.events.DockerMonitorUpEvent
 import com.kuvaszuptime.kuvasz.models.events.DnsRecordsChangedEvent
 import com.kuvaszuptime.kuvasz.models.events.DockerContainerRestartedEvent
-import com.kuvaszuptime.kuvasz.models.events.HttpMonitorDownEvent
-import com.kuvaszuptime.kuvasz.models.events.HttpMonitorUpEvent
 import com.kuvaszuptime.kuvasz.models.events.HttpRedirectEvent
-import com.kuvaszuptime.kuvasz.models.events.IcmpMonitorDownEvent
-import com.kuvaszuptime.kuvasz.models.events.IcmpMonitorUpEvent
 import com.kuvaszuptime.kuvasz.models.events.MaintenanceWindowEvent
-import com.kuvaszuptime.kuvasz.models.events.PushMonitorDownEvent
-import com.kuvaszuptime.kuvasz.models.events.PushMonitorUpEvent
 import com.kuvaszuptime.kuvasz.models.events.SSLInvalidEvent
 import com.kuvaszuptime.kuvasz.models.events.SSLMonitorEvent
 import com.kuvaszuptime.kuvasz.models.events.SSLValidEvent
 import com.kuvaszuptime.kuvasz.models.events.SSLWillExpireEvent
+import com.kuvaszuptime.kuvasz.models.events.StructuredDnsMonitorUpMessage
+import com.kuvaszuptime.kuvasz.models.events.StructuredDockerMonitorUpMessage
+import com.kuvaszuptime.kuvasz.models.events.StructuredDownMessage
+import com.kuvaszuptime.kuvasz.models.events.StructuredHttpMonitorUpMessage
+import com.kuvaszuptime.kuvasz.models.events.StructuredIcmpMonitorUpMessage
 import com.kuvaszuptime.kuvasz.models.events.StructuredMaintenanceEndMessage
 import com.kuvaszuptime.kuvasz.models.events.StructuredMaintenanceStartMessage
-import com.kuvaszuptime.kuvasz.models.events.TcpMonitorDownEvent
-import com.kuvaszuptime.kuvasz.models.events.TcpMonitorUpEvent
+import com.kuvaszuptime.kuvasz.models.events.StructuredMonitorMessage
+import com.kuvaszuptime.kuvasz.models.events.StructuredPushMonitorUpMessage
+import com.kuvaszuptime.kuvasz.models.events.StructuredTcpMonitorUpMessage
 import com.kuvaszuptime.kuvasz.models.events.UptimeMonitorEvent
 
 object LogMessageFormatter : TextMessageFormatter {
 
-    override fun toFormattedMessage(event: UptimeMonitorEvent): String {
-        val messageParts: List<String> = when (event) {
-            is HttpMonitorUpEvent -> event.toParts()
-            is HttpMonitorDownEvent -> event.toParts()
-            is PushMonitorDownEvent -> event.toParts()
-            is PushMonitorUpEvent -> event.toParts()
-            is IcmpMonitorUpEvent -> event.toParts()
-            is IcmpMonitorDownEvent -> event.toParts()
-            is TcpMonitorUpEvent -> event.toParts()
-            is TcpMonitorDownEvent -> event.toParts()
-            is DnsMonitorUpEvent -> event.toParts()
-            is DnsMonitorDownEvent -> event.toParts()
-            is DockerMonitorUpEvent -> event.toParts()
-            is DockerMonitorDownEvent -> event.toParts()
-        }
+    override fun toFormattedMessage(event: UptimeMonitorEvent): String =
+        event.toStructuredMessage().let { message ->
+            listOf(event.getEmoji() + " " + message.summary) + message.toDetails()
+        }.assemble()
 
-        return messageParts.assemble()
-    }
-
-    private fun HttpMonitorUpEvent.toParts() = toStructuredMessage().let { details ->
-        listOfNotNull(getEmoji() + " " + details.summary, details.latency, details.previousDownTime)
-    }
-
-    private fun HttpMonitorDownEvent.toParts() = toStructuredMessage().let { details ->
-        listOfNotNull(getEmoji() + " " + details.summary, details.error, details.previousUpTime)
-    }
-
-    private fun PushMonitorDownEvent.toParts() = toStructuredMessage().let { details ->
-        listOfNotNull(getEmoji() + " " + details.summary, details.error, details.previousUpTime)
-    }
-
-    private fun PushMonitorUpEvent.toParts() = toStructuredMessage().let { details ->
-        listOfNotNull(getEmoji() + " " + details.summary, details.previousDownTime)
-    }
-
-    private fun IcmpMonitorUpEvent.toParts() = toStructuredMessage().let { details ->
-        listOfNotNull(getEmoji() + " " + details.summary, details.latency, details.packetLoss, details.previousDownTime)
-    }
-
-    private fun IcmpMonitorDownEvent.toParts() = toStructuredMessage().let { details ->
-        listOfNotNull(getEmoji() + " " + details.summary, details.error, details.packetLoss, details.previousUpTime)
-    }
-
-    private fun TcpMonitorUpEvent.toParts() = toStructuredMessage().let { details ->
-        listOfNotNull(getEmoji() + " " + details.summary, details.latency, details.previousDownTime)
-    }
-
-    private fun TcpMonitorDownEvent.toParts() = toStructuredMessage().let { details ->
-        listOfNotNull(getEmoji() + " " + details.summary, details.error, details.previousUpTime)
-    }
-
-    private fun DockerMonitorUpEvent.toParts() = toStructuredMessage().let { details ->
-        listOfNotNull(getEmoji() + " " + details.summary, details.previousDownTime)
-    }
-
-    private fun DockerMonitorDownEvent.toParts() = toStructuredMessage().let { details ->
-        listOfNotNull(getEmoji() + " " + details.summary, details.error, details.previousUpTime)
-    }
-
-    private fun DnsMonitorUpEvent.toParts() = toStructuredMessage().let { details ->
-        listOfNotNull(getEmoji() + " " + details.summary, details.latency, details.previousDownTime)
-    }
-
-    private fun DnsMonitorDownEvent.toParts() = toStructuredMessage().let { details ->
-        listOfNotNull(getEmoji() + " " + details.summary, details.error, details.previousUpTime)
+    private fun StructuredMonitorMessage.toDetails(): List<String> = when (this) {
+        is StructuredHttpMonitorUpMessage -> listOfNotNull(latency, previousDownTime)
+        is StructuredPushMonitorUpMessage -> listOfNotNull(previousDownTime)
+        is StructuredDownMessage -> listOfNotNull(error, extraDetail, previousUpTime)
+        is StructuredIcmpMonitorUpMessage -> listOfNotNull(latency, packetLoss, previousDownTime)
+        is StructuredTcpMonitorUpMessage -> listOfNotNull(latency, previousDownTime)
+        is StructuredDnsMonitorUpMessage -> listOfNotNull(latency, previousDownTime)
+        is StructuredDockerMonitorUpMessage -> listOfNotNull(previousDownTime)
     }
 
     override fun toFormattedMessage(event: SSLMonitorEvent): String {

@@ -311,7 +311,8 @@ class AppriseEventHandlerTest(
                     verify(inverse = true) { appriseServiceSpy.sendMessage(disabledAppriseConfig, any()) }
 
                     slot.forAll { message ->
-                        message.allText() shouldBe "🚨 ${monitor.name}\nYour monitor \"${monitor.name}\" is DOWN"
+                        message.allText() shouldBe "🚨 ${monitor.name}\nYour monitor \"${monitor.name}\" is DOWN\n" +
+                            "Reason: down error"
                     }
                 }
             }
@@ -358,7 +359,8 @@ class AppriseEventHandlerTest(
                     val slot = slot<AppriseMessage>()
 
                     verify(exactly = 1) { appriseServiceSpy.sendMessage(globalAppriseConfig, capture(slot)) }
-                    slot.captured.allText() shouldBe "🚨 ${monitor.name}\nYour monitor \"${monitor.name}\" is DOWN"
+                    slot.captured.allText() shouldBe "🚨 ${monitor.name}\nYour monitor \"${monitor.name}\" is DOWN\n" +
+                        "Reason: First error"
                 }
             }
 
@@ -389,7 +391,7 @@ class AppriseEventHandlerTest(
                         )
                     }
                     notificationsSent[0].allText() shouldBe
-                        "🚨 ${monitor.name}\nYour monitor \"${monitor.name}\" is DOWN"
+                        "🚨 ${monitor.name}\nYour monitor \"${monitor.name}\" is DOWN\nReason: error"
                     notificationsSent[1].allText() shouldStartWith
                         "✅ ${monitor.name}\nYour monitor \"${monitor.name}\" is UP\nWas down for "
                 }
@@ -422,7 +424,8 @@ class AppriseEventHandlerTest(
                         )
                     }
                     notificationSent.captured.allText() shouldStartWith
-                        "🚨 ${monitor.name}\nYour monitor \"${monitor.name}\" is DOWN\nWas up for "
+                        "🚨 ${monitor.name}\nYour monitor \"${monitor.name}\" is DOWN\n" +
+                            "Reason: missed heartbeat\nWas up for "
                 }
             }
         }

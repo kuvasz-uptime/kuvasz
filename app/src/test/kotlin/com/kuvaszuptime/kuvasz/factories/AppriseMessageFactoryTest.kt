@@ -140,11 +140,11 @@ class AppriseMessageFactoryTest(
 
         should("carry nothing but the summary in the body of an event without any detail") {
             val message = factory.fromUptimeEvent(
-                HttpMonitorDownEvent(monitor, HttpStatus.INTERNAL_SERVER_ERROR, Exception("Boom"), null)
+                PushMonitorUpEvent(PushMonitorRecord().setId(6666).setName("test_monitor"), null)
             )
 
-            message.title shouldBe "🚨 test_monitor"
-            message.body shouldContain "Your monitor \"test_monitor\" (https://test.url) is DOWN (500)"
+            message.title shouldBe "✅ test_monitor"
+            message.body shouldContain "Your monitor \"test_monitor\" is UP"
             message.detailLines() shouldBe emptyList()
         }
 
@@ -204,7 +204,7 @@ class AppriseMessageFactoryTest(
             factory.fromUptimeEvent(IcmpMonitorUpEvent(icmpMonitor, null, 300, 0)).detailLines() shouldBe
                 listOf("Avg. latency: 300 ms", "Packet loss: 0%")
             factory.fromUptimeEvent(IcmpMonitorDownEvent(icmpMonitor, "icmp error", null, 100)).detailLines() shouldBe
-                listOf("Packet loss: 100%")
+                listOf("Reason: icmp error", "Packet loss: 100%")
         }
 
         should("omit the latency of an event that has none") {
@@ -221,25 +221,16 @@ class AppriseMessageFactoryTest(
                 listOf("Resolution latency: 300 ms")
         }
 
-        should("not surface the error of a down event, just like the other chat integrations") {
+        should("carry the reason of a down event") {
             factory.fromUptimeEvent(TcpMonitorDownEvent(tcpMonitor, "tcp error", null)).detailLines() shouldBe
-                emptyList()
+                listOf("Reason: tcp error")
             factory.fromUptimeEvent(DnsMonitorDownEvent(dnsMonitor, "dns error", null)).detailLines() shouldBe
-                emptyList()
+                listOf("Reason: dns error")
             factory.fromUptimeEvent(PushMonitorDownEvent(pushMonitor, "push error", null)).detailLines() shouldBe
-                emptyList()
-        }
-
-        // The Docker API latency times the daemon, not the container, so it is the one type whose up event carries
-        // no latency line at all
-        should("omit the API latency of a Docker event") {
-            factory.fromUptimeEvent(DockerMonitorUpEvent(dockerMonitor, null, 300)).detailLines() shouldBe emptyList()
-        }
-
-        should("not surface the error of a Docker down event either") {
+                listOf("Reason: push error")
             factory
                 .fromUptimeEvent(DockerMonitorDownEvent(dockerMonitor, "The container exited (137)", null))
-                .detailLines() shouldBe emptyList()
+                .detailLines() shouldBe listOf("Reason: The container exited (137)")
         }
 
         should("carry the duration of the previous, ended event of a Docker monitor") {

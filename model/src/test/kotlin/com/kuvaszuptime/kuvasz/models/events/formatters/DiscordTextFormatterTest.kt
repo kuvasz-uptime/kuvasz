@@ -10,6 +10,7 @@ import com.kuvaszuptime.kuvasz.jooq.tables.records.HttpMonitorRecord
 import com.kuvaszuptime.kuvasz.jooq.tables.records.HttpUptimeEventRecord
 import com.kuvaszuptime.kuvasz.jooq.tables.records.IcmpMonitorRecord
 import com.kuvaszuptime.kuvasz.jooq.tables.records.IcmpUptimeEventRecord
+import com.kuvaszuptime.kuvasz.jooq.tables.records.PushMonitorRecord
 import com.kuvaszuptime.kuvasz.jooq.tables.records.SslEventRecord
 import com.kuvaszuptime.kuvasz.jooq.tables.records.TcpMonitorRecord
 import com.kuvaszuptime.kuvasz.jooq.tables.records.TcpUptimeEventRecord
@@ -23,6 +24,7 @@ import com.kuvaszuptime.kuvasz.models.events.HttpMonitorDownEvent
 import com.kuvaszuptime.kuvasz.models.events.HttpMonitorUpEvent
 import com.kuvaszuptime.kuvasz.models.events.IcmpMonitorDownEvent
 import com.kuvaszuptime.kuvasz.models.events.IcmpMonitorUpEvent
+import com.kuvaszuptime.kuvasz.models.events.PushMonitorDownEvent
 import com.kuvaszuptime.kuvasz.models.events.SSLInvalidEvent
 import com.kuvaszuptime.kuvasz.models.events.SSLValidEvent
 import com.kuvaszuptime.kuvasz.models.events.SSLWillExpireEvent
@@ -34,7 +36,9 @@ import com.kuvaszuptime.kuvasz.util.diffToDuration
 import com.kuvaszuptime.kuvasz.util.getCurrentTimestamp
 import com.kuvaszuptime.kuvasz.util.toDurationString
 import io.kotest.core.spec.style.BehaviorSpec
+import io.kotest.matchers.ints.shouldBeLessThanOrEqual
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldEndWith
 import io.micronaut.http.HttpStatus
 
 private const val DOCKER_ERROR = "The container exited (137)"
@@ -103,7 +107,8 @@ class DiscordTextFormatterTest : BehaviorSpec(
 
                 then("it should return the correct message") {
                     val expectedMessage =
-                        "🚨 **Your monitor \"test_monitor\" (https://test.url) is DOWN (400)**"
+                        "🚨 **Your monitor \"test_monitor\" (https://test.url) is DOWN (400)**\n" +
+                            "*Reason: 400 Bad Request: uptime error*"
                     formatter.toFormattedMessage(event) shouldBe expectedMessage
                 }
             }
@@ -119,7 +124,8 @@ class DiscordTextFormatterTest : BehaviorSpec(
 
                 then("it should return the correct message") {
                     val expectedMessage =
-                        "🚨 **Your monitor \"test_monitor\" (https://test.url) is DOWN (400)**"
+                        "🚨 **Your monitor \"test_monitor\" (https://test.url) is DOWN (400)**\n" +
+                            "*Reason: 400 Bad Request: uptime error*"
                     formatter.toFormattedMessage(event) shouldBe expectedMessage
                 }
             }
@@ -139,6 +145,7 @@ class DiscordTextFormatterTest : BehaviorSpec(
                         previousEvent.startedAt.diffToDuration(event.dispatchedAt).toDurationString()
                     val expectedMessage =
                         "🚨 **Your monitor \"test_monitor\" (https://test.url) is DOWN (400)**\n" +
+                            "*Reason: 400 Bad Request: uptime error*\n" +
                             "Was up for $expectedDurationString"
                     formatter.toFormattedMessage(event) shouldBe expectedMessage
                 }
@@ -203,7 +210,7 @@ class DiscordTextFormatterTest : BehaviorSpec(
 
                 then("it should return the correct message") {
                     val expectedMessage =
-                        "🚨 **Your monitor \"test_icmp_monitor\" is DOWN**\nPacket loss: 100%"
+                        "🚨 **Your monitor \"test_icmp_monitor\" is DOWN**\n*Reason: icmp error*\nPacket loss: 100%"
                     formatter.toFormattedMessage(event) shouldBe expectedMessage
                 }
             }
@@ -214,7 +221,7 @@ class DiscordTextFormatterTest : BehaviorSpec(
 
                 then("it should return the correct message") {
                     val expectedMessage =
-                        "🚨 **Your monitor \"test_icmp_monitor\" is DOWN**\nPacket loss: 100%"
+                        "🚨 **Your monitor \"test_icmp_monitor\" is DOWN**\n*Reason: icmp error*\nPacket loss: 100%"
                     formatter.toFormattedMessage(event) shouldBe expectedMessage
                 }
             }
@@ -228,7 +235,8 @@ class DiscordTextFormatterTest : BehaviorSpec(
                     val expectedDurationString =
                         previousEvent.startedAt.diffToDuration(event.dispatchedAt).toDurationString()
                     val expectedMessage =
-                        "🚨 **Your monitor \"test_icmp_monitor\" is DOWN**\nPacket loss: 100%\n" +
+                        "🚨 **Your monitor \"test_icmp_monitor\" is DOWN**\n" +
+                            "*Reason: icmp error*\nPacket loss: 100%\n" +
                             "Was up for $expectedDurationString"
                     formatter.toFormattedMessage(event) shouldBe expectedMessage
                 }
@@ -291,7 +299,7 @@ class DiscordTextFormatterTest : BehaviorSpec(
                 val event = TcpMonitorDownEvent(tcpMonitor, "tcp error", null)
 
                 then("it should return the correct message") {
-                    val expectedMessage = "🚨 **Your monitor \"test_tcp_monitor\" is DOWN**"
+                    val expectedMessage = "🚨 **Your monitor \"test_tcp_monitor\" is DOWN**\n*Reason: tcp error*"
                     formatter.toFormattedMessage(event) shouldBe expectedMessage
                 }
             }
@@ -301,7 +309,7 @@ class DiscordTextFormatterTest : BehaviorSpec(
                 val event = TcpMonitorDownEvent(tcpMonitor, "tcp error", previousEvent)
 
                 then("it should return the correct message") {
-                    val expectedMessage = "🚨 **Your monitor \"test_tcp_monitor\" is DOWN**"
+                    val expectedMessage = "🚨 **Your monitor \"test_tcp_monitor\" is DOWN**\n*Reason: tcp error*"
                     formatter.toFormattedMessage(event) shouldBe expectedMessage
                 }
             }
@@ -315,7 +323,8 @@ class DiscordTextFormatterTest : BehaviorSpec(
                     val expectedDurationString =
                         previousEvent.startedAt.diffToDuration(event.dispatchedAt).toDurationString()
                     val expectedMessage =
-                        "🚨 **Your monitor \"test_tcp_monitor\" is DOWN**\nWas up for $expectedDurationString"
+                        "🚨 **Your monitor \"test_tcp_monitor\" is DOWN**\n" +
+                            "*Reason: tcp error*\nWas up for $expectedDurationString"
                     formatter.toFormattedMessage(event) shouldBe expectedMessage
                 }
             }
@@ -369,7 +378,8 @@ class DiscordTextFormatterTest : BehaviorSpec(
                 val event = DockerMonitorDownEvent(dockerMonitor, DOCKER_ERROR, null)
 
                 then("it should return the correct message") {
-                    val expectedMessage = "🚨 **Your monitor \"test_docker_monitor\" is DOWN**"
+                    val expectedMessage = "🚨 **Your monitor \"test_docker_monitor\" is DOWN**\n" +
+                        "*Reason: The container exited (137)*"
                     formatter.toFormattedMessage(event) shouldBe expectedMessage
                 }
             }
@@ -379,7 +389,8 @@ class DiscordTextFormatterTest : BehaviorSpec(
                 val event = DockerMonitorDownEvent(dockerMonitor, DOCKER_ERROR, previousEvent)
 
                 then("it should return the correct message") {
-                    val expectedMessage = "🚨 **Your monitor \"test_docker_monitor\" is DOWN**"
+                    val expectedMessage = "🚨 **Your monitor \"test_docker_monitor\" is DOWN**\n" +
+                        "*Reason: The container exited (137)*"
                     formatter.toFormattedMessage(event) shouldBe expectedMessage
                 }
             }
@@ -394,6 +405,7 @@ class DiscordTextFormatterTest : BehaviorSpec(
                     val expectedDurationString =
                         previousEvent.startedAt.diffToDuration(event.dispatchedAt).toDurationString()
                     val expectedMessage = "🚨 **Your monitor \"test_docker_monitor\" is DOWN**\n" +
+                        "*Reason: The container exited (137)*\n" +
                             "Was up for $expectedDurationString"
                     formatter.toFormattedMessage(event) shouldBe expectedMessage
                 }
@@ -456,7 +468,7 @@ class DiscordTextFormatterTest : BehaviorSpec(
                 val event = DnsMonitorDownEvent(dnsMonitor, "dns error", null)
 
                 then("it should return the correct message") {
-                    val expectedMessage = "🚨 **Your monitor \"test_dns_monitor\" is DOWN**"
+                    val expectedMessage = "🚨 **Your monitor \"test_dns_monitor\" is DOWN**\n*Reason: dns error*"
                     formatter.toFormattedMessage(event) shouldBe expectedMessage
                 }
             }
@@ -466,7 +478,7 @@ class DiscordTextFormatterTest : BehaviorSpec(
                 val event = DnsMonitorDownEvent(dnsMonitor, "dns error", previousEvent)
 
                 then("it should return the correct message") {
-                    val expectedMessage = "🚨 **Your monitor \"test_dns_monitor\" is DOWN**"
+                    val expectedMessage = "🚨 **Your monitor \"test_dns_monitor\" is DOWN**\n*Reason: dns error*"
                     formatter.toFormattedMessage(event) shouldBe expectedMessage
                 }
             }
@@ -480,7 +492,8 @@ class DiscordTextFormatterTest : BehaviorSpec(
                     val expectedDurationString =
                         previousEvent.startedAt.diffToDuration(event.dispatchedAt).toDurationString()
                     val expectedMessage =
-                        "🚨 **Your monitor \"test_dns_monitor\" is DOWN**\nWas up for $expectedDurationString"
+                        "🚨 **Your monitor \"test_dns_monitor\" is DOWN**\n" +
+                            "*Reason: dns error*\nWas up for $expectedDurationString"
                     formatter.toFormattedMessage(event) shouldBe expectedMessage
                 }
             }
@@ -498,7 +511,20 @@ class DiscordTextFormatterTest : BehaviorSpec(
 
                 then("it should return the correct message") {
                     formatter.toFormattedMessage(event) shouldBe
-                        "ℹ️ **DNS records changed for monitor \"drift_monitor\"**\nA: [1.1.1.1] → [2.2.2.2]"
+                        "ℹ️ **DNS records changed for monitor \"drift_monitor\"**\nA: \\[1.1.1.1] → \\[2.2.2.2]"
+                }
+            }
+
+            `when`("a record looks like a mention or a link") {
+                val event = DnsRecordsChangedEvent(
+                    monitor = monitor,
+                    previousRecords = mapOf(DnsRecordType.TXT to listOf("v1")),
+                    currentRecords = mapOf(DnsRecordType.TXT to listOf("@everyone [login](https://evil.example)")),
+                )
+
+                then("it should neither mention anyone, nor become a link") {
+                    formatter.toFormattedMessage(event).lines()[1] shouldBe
+                        "TXT: \\[v1] → \\[@\u200Beveryone \\[login](https://evil.example)]"
                 }
             }
         }
@@ -602,6 +628,51 @@ class DiscordTextFormatterTest : BehaviorSpec(
                         "⚠️ **Your SSL certificate for \"test_monitor\" will expire soon**\n" +
                             "*Expiry date: ${event.certInfo.validTo}*"
                     formatter.toFormattedMessage(event) shouldBe expectedMessage
+                }
+            }
+        }
+
+        given("a reason that comes from outside") {
+            val pushMonitor = PushMonitorRecord().setId(6666L).setName("test_push_monitor")
+            fun reasonLineOf(reason: String) =
+                formatter.toFormattedMessage(PushMonitorDownEvent(pushMonitor, reason, null)).lines()[1]
+
+            listOf(
+                "backup failed" to "backup failed",
+                "**bold** __x__ ~~y~~ ||z|| `code`" to
+                    "\\*\\*bold\\*\\* \\_\\_x\\_\\_ \\~\\~y\\~\\~ \\|\\|z\\|\\| \\`code\\`",
+                "[docs](https://evil.example)" to "\\[docs](https://evil.example)",
+                "@everyone <@123> <#456>" to "@\u200Beveryone \\<@\u200B123> \\<#456>",
+                "C:\\backup" to "C:\\\\backup",
+                "see https://ci.example/nightly_backup_1 for *more*" to
+                    "see https://ci.example/nightly_backup_1 for \\*more\\*",
+                "@ops https://git.example/@ops/my_job" to "@\u200Bops https://git.example/%40ops/my_job",
+            ).forEach { (reason, expected) ->
+                `when`("it is: $reason") {
+                    then("it should be shown as it is, without any markdown or mention") {
+                        reasonLineOf(reason) shouldBe "*Reason: $expected*"
+                    }
+                }
+            }
+
+            `when`("it is an SSL error") {
+                val event = SSLInvalidEvent(monitor, SSLValidationError("@everyone"), null)
+
+                then("it should be escaped too") {
+                    formatter.toFormattedMessage(event).lines()[1] shouldBe "*Reason: @\u200Beveryone*"
+                }
+            }
+
+            `when`("it would be too long after the escaping") {
+                then("it should be cut, without escaping the end of the italic text") {
+                    val reasonLine = reasonLineOf("*".repeat(1000))
+                    // The extra character makes the cut fall between a backslash and the character it escapes
+                    val oddReasonLine = reasonLineOf("a" + "*".repeat(1000))
+
+                    listOf(reasonLine, oddReasonLine).forEach { line ->
+                        line.length shouldBeLessThanOrEqual 1503
+                        line shouldEndWith "\\*…*"
+                    }
                 }
             }
         }
