@@ -4,7 +4,7 @@
 
     _Thanks, Adam_
 
-## 4.12.0 <small>Unreleased</small> { id="4.12.0" data-toc-label="4.12.0" }
+## 4.12.0 <small>2026-12-31</small> { id="4.12.0" data-toc-label="4.12.0" }
 
 ### Improvements
 
