@@ -163,6 +163,7 @@ class SSLValidatorTest : StringSpec(
             ConnectException() to Messages.checkErrorConnectionRefused(),
             SocketException("Connection reset") to Messages.checkErrorConnectionReset(),
             SocketException() to Messages.checkErrorUnexpected(),
+            IOException("Something unknown") to Messages.checkErrorUnexpected(),
             SSLException("handshake", CertificateExpiredException()) to Messages.checkErrorCertificateExpired(),
         ).forEachIndexed { index, (failure, reason) ->
             "connection failure #$index (${failure.javaClass.simpleName}) should have the reason: $reason" {

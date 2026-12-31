@@ -12,16 +12,17 @@ import com.kuvaszuptime.kuvasz.testutils.TestConnectProxy
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.booleans.shouldBeTrue
+import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.ints.shouldBeGreaterThanOrEqual
 import io.kotest.matchers.ints.shouldBeLessThan
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
-import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.mockk.every
 import io.mockk.mockk
 import org.mockserver.integration.ClientAndServer
+import java.io.IOException
 import java.net.InetAddress
 import java.net.NoRouteToHostException
 import java.net.SocketTimeoutException
@@ -266,7 +267,8 @@ class TcpConnectExecutorTest : BehaviorSpec({
         listOf(
             SocketTimeoutException("Read timed out") to Messages.checkErrorConnectionTimeout(),
             NoRouteToHostException("No route to host") to Messages.checkErrorHostUnreachable(),
-        ).forEach { (failure, reason) ->
+            IOException("Something unknown") to "Something unknown",
+        ).forEach { [failure, reason] ->
 
             `when`("the connection fails with a ${failure.javaClass.simpleName}") {
                 val failingTunnel = mockk<ProxyTunnel>()

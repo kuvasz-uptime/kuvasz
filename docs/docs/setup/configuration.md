@@ -768,10 +768,10 @@ Toggles the log based event handler, which **writes the uptime & SSL events** co
 **Examples**:
 
 - `✅ Your monitor "test_up" (https://test.com) is UP (200). Latency was: 1826ms.`
-- `🚨 Your monitor "test_down" (https://test2.com) is DOWN. Reason: Connect Error: Connection refused: test2.com`
+- `🚨 Your monitor "test_down" (https://test2.com) is DOWN. Reason: The connection was refused`
 - `ℹ Request to "test_redirected" (https://redirected.com) has been redirected`
 - `🔒️ Your site "test_good_ssl" (https://good-ssl.com) has a VALID certificate`
-- `🚨 Your site "test_bad_ssl" (https://no-subject.badssl.com/) has an INVALID certificate. Reason: PKIX path validation failed`
+- `🚨 Your site "test_bad_ssl" (https://expired.badssl.com/) has an INVALID certificate. Reason: The certificate has expired`
 
 ### Language
 

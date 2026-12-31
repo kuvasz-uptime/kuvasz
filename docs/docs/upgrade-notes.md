@@ -1,3 +1,15 @@
+## Upgrade to v4.12.0
+
+!!!tip
+
+    You don't need to change your configuration to upgrade to version 4.12.0. See the [**changelog**](changelog.md#4.12.0) for every change.
+
+### The texts of the errors have changed
+
+The reason of a DOWN monitor or an invalid certificate is a short text in the [**language**](setup/configuration.md#language) of _Kuvasz_ now, e.g. `The connection was refused` instead of `Connect Error: Connection refused: example.com`. You only need to do something if a script, a log filter or the receiver of a [**webhook**](management/integrations.md#webhooks) looks for one of the old texts. The incidents that are already in your history keep their original text.
+
+On _PagerDuty_, the reason is part of the **summary** of the alerts now, so check your rules if they compare the whole summary. The alerts that are open during the upgrade are still resolved.
+
 ## Upgrade to v4.11.0
 
 !!!tip

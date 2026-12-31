@@ -222,6 +222,8 @@ curl '[YOUR_HOST]/api/v2/push-monitors/heartbeats/[CLIENT_SECRET]/failure' \
 }'
 ```
 
+If the failure makes the monitor DOWN, your error message is shown in the **notifications** and in the incident, so you can see right away what went wrong. It can be up to 255 characters long, the rest is cut off. Don't put passwords or other secrets in it.
+
 !!!tip
 
     You can also find these details in the [**API documentation**](https://api-docs.kuvasz-uptime.dev).

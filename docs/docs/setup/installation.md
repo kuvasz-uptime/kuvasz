@@ -228,7 +228,7 @@ We recommend `pgautoupgrade`, because the upgrades need no extra work. If you'd 
 
 ## Verifying the signature of the image
 
-The Docker image is signed from version 4.11.2, so you can check that it was really published by the release workflow of _Kuvasz_, and nobody changed it since then. This is optional, and you need [Cosign](https://docs.sigstore.dev/cosign/system_config/installation/) 3 or newer for it:
+The Docker image is signed from version 4.12.0, so you can check that it was really published by the release workflow of _Kuvasz_, and nobody changed it since then. This is optional, and you need [Cosign](https://docs.sigstore.dev/cosign/system_config/installation/) 3 or newer for it:
 
 ```bash
 cosign verify kuvaszmonitoring/kuvasz:<VERSION> \
