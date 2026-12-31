@@ -1,14 +1,23 @@
 package com.kuvaszuptime.kuvasz.services.check.tcp
 
 import com.kuvaszuptime.kuvasz.i18n.Messages
+import com.kuvaszuptime.kuvasz.services.check.findReason
+import com.kuvaszuptime.kuvasz.services.check.unknownReason
 import com.kuvaszuptime.kuvasz.services.network.BoundedHostnameResolver
 import com.kuvaszuptime.kuvasz.services.proxy.ConfiguredProxy
+import com.kuvaszuptime.kuvasz.services.proxy.ProxyRefusedException
 import com.kuvaszuptime.kuvasz.services.proxy.ProxyTunnel
 import com.kuvaszuptime.kuvasz.util.elapsedMsSince
+import com.kuvaszuptime.kuvasz.util.loggerFor
 import jakarta.inject.Singleton
 import java.io.IOException
+import java.net.ConnectException
 import java.net.InetSocketAddress
+import java.net.NoRouteToHostException
 import java.net.Socket
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
+import java.util.concurrent.TimeoutException
 
 data class TcpCheckResult(
     val isConnected: Boolean,
@@ -37,7 +46,7 @@ class TcpConnectExecutor(
         val address = try {
             hostnameResolver.resolve(host, timeoutMs)
         } catch (ex: IOException) {
-            return failure(ex.errorMessage)
+            return failure(ex)
         }
 
         return try {
@@ -49,7 +58,7 @@ class TcpConnectExecutor(
                 TcpCheckResult(isConnected = true, latencyMs = elapsedMsSince(connectStart), error = null)
             }
         } catch (ex: IOException) {
-            failure(ex.errorMessage)
+            failure(ex)
         }
     }
 
@@ -60,16 +69,32 @@ class TcpConnectExecutor(
                 TcpCheckResult(isConnected = true, latencyMs = elapsedMsSince(start), error = null)
             }
         } catch (ex: IOException) {
-            failure(Messages.proxyCheckFailed(proxy.name, ex.errorMessage))
+            failure(ex) { reason -> Messages.proxyCheckFailed(proxy.name, reason) }
         }
     }
 
-    private fun failure(error: String) = TcpCheckResult(isConnected = false, latencyMs = null, error = error)
+    private fun failure(error: IOException, describe: (String) -> String = { it }): TcpCheckResult {
+        logger.debug("TCP check failed", error)
+        return TcpCheckResult(
+            isConnected = false,
+            latencyMs = null,
+            error = describe(error.findReason { it.tcpReason() } ?: error.unknownReason()),
+        )
+    }
 
-    private val IOException.errorMessage: String
-        get() = message ?: javaClass.simpleName
+    private fun Throwable.tcpReason(): String? = when (this) {
+        is UnknownHostException -> Messages.checkErrorUnknownHost()
+        // Only the name resolution fails with this type
+        is TimeoutException -> Messages.checkErrorHostResolutionTimeout()
+        is SocketTimeoutException -> Messages.checkErrorConnectionTimeout()
+        is NoRouteToHostException -> Messages.checkErrorHostUnreachable()
+        is ConnectException -> Messages.checkErrorConnectionRefused()
+        is ProxyRefusedException -> Messages.checkErrorProxyRefused(answer)
+        else -> null
+    }
 
     companion object {
         private const val MIN_CONNECT_TIMEOUT_MS = 1
+        private val logger = loggerFor<TcpConnectExecutor>()
     }
 }

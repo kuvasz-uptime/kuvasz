@@ -10,6 +10,7 @@ import com.kuvaszuptime.kuvasz.jooq.tables.records.HttpMonitorRecord
 import com.kuvaszuptime.kuvasz.jooq.tables.records.HttpUptimeEventRecord
 import com.kuvaszuptime.kuvasz.jooq.tables.records.IcmpMonitorRecord
 import com.kuvaszuptime.kuvasz.jooq.tables.records.IcmpUptimeEventRecord
+import com.kuvaszuptime.kuvasz.jooq.tables.records.PushMonitorRecord
 import com.kuvaszuptime.kuvasz.jooq.tables.records.SslEventRecord
 import com.kuvaszuptime.kuvasz.jooq.tables.records.TcpMonitorRecord
 import com.kuvaszuptime.kuvasz.jooq.tables.records.TcpUptimeEventRecord
@@ -23,6 +24,7 @@ import com.kuvaszuptime.kuvasz.models.events.HttpMonitorDownEvent
 import com.kuvaszuptime.kuvasz.models.events.HttpMonitorUpEvent
 import com.kuvaszuptime.kuvasz.models.events.IcmpMonitorDownEvent
 import com.kuvaszuptime.kuvasz.models.events.IcmpMonitorUpEvent
+import com.kuvaszuptime.kuvasz.models.events.PushMonitorDownEvent
 import com.kuvaszuptime.kuvasz.models.events.SSLInvalidEvent
 import com.kuvaszuptime.kuvasz.models.events.SSLValidEvent
 import com.kuvaszuptime.kuvasz.models.events.SSLWillExpireEvent
@@ -118,7 +120,8 @@ class TelegramTextFormatterTest : BehaviorSpec(
 
                 then("it should return the correct message") {
                     val expectedMessage =
-                        "🚨 <b>Your monitor \"test_monitor\" (https://test.url) is DOWN (400)</b>"
+                        "🚨 <b>Your monitor \"test_monitor\" (https://test.url) is DOWN (400)</b>\n" +
+                            "<i>Reason: 400 Bad Request: uptime error</i>"
                     formatter.toFormattedMessage(event) shouldBe expectedMessage
                 }
             }
@@ -134,7 +137,8 @@ class TelegramTextFormatterTest : BehaviorSpec(
 
                 then("it should return the correct message") {
                     val expectedMessage =
-                        "🚨 <b>Your monitor \"test_monitor\" (https://test.url) is DOWN (400)</b>"
+                        "🚨 <b>Your monitor \"test_monitor\" (https://test.url) is DOWN (400)</b>\n" +
+                            "<i>Reason: 400 Bad Request: uptime error</i>"
                     formatter.toFormattedMessage(event) shouldBe expectedMessage
                 }
             }
@@ -154,6 +158,7 @@ class TelegramTextFormatterTest : BehaviorSpec(
                         previousEvent.startedAt.diffToDuration(event.dispatchedAt).toDurationString()
                     val expectedMessage =
                         "🚨 <b>Your monitor \"test_monitor\" (https://test.url) is DOWN (400)</b>\n" +
+                            "<i>Reason: 400 Bad Request: uptime error</i>\n" +
                             "Was up for $expectedDurationString"
                     formatter.toFormattedMessage(event) shouldBe expectedMessage
                 }
@@ -218,7 +223,8 @@ class TelegramTextFormatterTest : BehaviorSpec(
 
                 then("it should return the correct message") {
                     val expectedMessage =
-                        "🚨 <b>Your monitor \"test_icmp_monitor\" is DOWN</b>\nPacket loss: 100%"
+                        "🚨 <b>Your monitor \"test_icmp_monitor\" is DOWN</b>\n" +
+                            "<i>Reason: icmp error</i>\nPacket loss: 100%"
                     formatter.toFormattedMessage(event) shouldBe expectedMessage
                 }
             }
@@ -229,7 +235,8 @@ class TelegramTextFormatterTest : BehaviorSpec(
 
                 then("it should return the correct message") {
                     val expectedMessage =
-                        "🚨 <b>Your monitor \"test_icmp_monitor\" is DOWN</b>\nPacket loss: 100%"
+                        "🚨 <b>Your monitor \"test_icmp_monitor\" is DOWN</b>\n" +
+                            "<i>Reason: icmp error</i>\nPacket loss: 100%"
                     formatter.toFormattedMessage(event) shouldBe expectedMessage
                 }
             }
@@ -243,7 +250,8 @@ class TelegramTextFormatterTest : BehaviorSpec(
                     val expectedDurationString =
                         previousEvent.startedAt.diffToDuration(event.dispatchedAt).toDurationString()
                     val expectedMessage =
-                        "🚨 <b>Your monitor \"test_icmp_monitor\" is DOWN</b>\nPacket loss: 100%\n" +
+                        "🚨 <b>Your monitor \"test_icmp_monitor\" is DOWN</b>\n" +
+                            "<i>Reason: icmp error</i>\nPacket loss: 100%\n" +
                             "Was up for $expectedDurationString"
                     formatter.toFormattedMessage(event) shouldBe expectedMessage
                 }
@@ -306,7 +314,8 @@ class TelegramTextFormatterTest : BehaviorSpec(
                 val event = TcpMonitorDownEvent(tcpMonitor, "tcp error", null)
 
                 then("it should return the correct message") {
-                    val expectedMessage = "🚨 <b>Your monitor \"test_tcp_monitor\" is DOWN</b>"
+                    val expectedMessage = "🚨 <b>Your monitor \"test_tcp_monitor\" is DOWN</b>\n" +
+                        "<i>Reason: tcp error</i>"
                     formatter.toFormattedMessage(event) shouldBe expectedMessage
                 }
             }
@@ -316,7 +325,8 @@ class TelegramTextFormatterTest : BehaviorSpec(
                 val event = TcpMonitorDownEvent(tcpMonitor, "tcp error", previousEvent)
 
                 then("it should return the correct message") {
-                    val expectedMessage = "🚨 <b>Your monitor \"test_tcp_monitor\" is DOWN</b>"
+                    val expectedMessage = "🚨 <b>Your monitor \"test_tcp_monitor\" is DOWN</b>\n" +
+                        "<i>Reason: tcp error</i>"
                     formatter.toFormattedMessage(event) shouldBe expectedMessage
                 }
             }
@@ -330,7 +340,8 @@ class TelegramTextFormatterTest : BehaviorSpec(
                     val expectedDurationString =
                         previousEvent.startedAt.diffToDuration(event.dispatchedAt).toDurationString()
                     val expectedMessage =
-                        "🚨 <b>Your monitor \"test_tcp_monitor\" is DOWN</b>\nWas up for $expectedDurationString"
+                        "🚨 <b>Your monitor \"test_tcp_monitor\" is DOWN</b>\n" +
+                            "<i>Reason: tcp error</i>\nWas up for $expectedDurationString"
                     formatter.toFormattedMessage(event) shouldBe expectedMessage
                 }
             }
@@ -384,7 +395,8 @@ class TelegramTextFormatterTest : BehaviorSpec(
                 val event = DockerMonitorDownEvent(dockerMonitor, DOCKER_ERROR, null)
 
                 then("it should return the correct message") {
-                    val expectedMessage = "🚨 <b>Your monitor \"test_docker_monitor\" is DOWN</b>"
+                    val expectedMessage = "🚨 <b>Your monitor \"test_docker_monitor\" is DOWN</b>\n" +
+                        "<i>Reason: The container exited (137)</i>"
                     formatter.toFormattedMessage(event) shouldBe expectedMessage
                 }
             }
@@ -394,7 +406,8 @@ class TelegramTextFormatterTest : BehaviorSpec(
                 val event = DockerMonitorDownEvent(dockerMonitor, DOCKER_ERROR, previousEvent)
 
                 then("it should return the correct message") {
-                    val expectedMessage = "🚨 <b>Your monitor \"test_docker_monitor\" is DOWN</b>"
+                    val expectedMessage = "🚨 <b>Your monitor \"test_docker_monitor\" is DOWN</b>\n" +
+                        "<i>Reason: The container exited (137)</i>"
                     formatter.toFormattedMessage(event) shouldBe expectedMessage
                 }
             }
@@ -409,6 +422,7 @@ class TelegramTextFormatterTest : BehaviorSpec(
                     val expectedDurationString =
                         previousEvent.startedAt.diffToDuration(event.dispatchedAt).toDurationString()
                     val expectedMessage = "🚨 <b>Your monitor \"test_docker_monitor\" is DOWN</b>\n" +
+                        "<i>Reason: The container exited (137)</i>\n" +
                             "Was up for $expectedDurationString"
                     formatter.toFormattedMessage(event) shouldBe expectedMessage
                 }
@@ -471,7 +485,8 @@ class TelegramTextFormatterTest : BehaviorSpec(
                 val event = DnsMonitorDownEvent(dnsMonitor, "dns error", null)
 
                 then("it should return the correct message") {
-                    val expectedMessage = "🚨 <b>Your monitor \"test_dns_monitor\" is DOWN</b>"
+                    val expectedMessage = "🚨 <b>Your monitor \"test_dns_monitor\" is DOWN</b>\n" +
+                        "<i>Reason: dns error</i>"
                     formatter.toFormattedMessage(event) shouldBe expectedMessage
                 }
             }
@@ -481,7 +496,8 @@ class TelegramTextFormatterTest : BehaviorSpec(
                 val event = DnsMonitorDownEvent(dnsMonitor, "dns error", previousEvent)
 
                 then("it should return the correct message") {
-                    val expectedMessage = "🚨 <b>Your monitor \"test_dns_monitor\" is DOWN</b>"
+                    val expectedMessage = "🚨 <b>Your monitor \"test_dns_monitor\" is DOWN</b>\n" +
+                        "<i>Reason: dns error</i>"
                     formatter.toFormattedMessage(event) shouldBe expectedMessage
                 }
             }
@@ -495,7 +511,8 @@ class TelegramTextFormatterTest : BehaviorSpec(
                     val expectedDurationString =
                         previousEvent.startedAt.diffToDuration(event.dispatchedAt).toDurationString()
                     val expectedMessage =
-                        "🚨 <b>Your monitor \"test_dns_monitor\" is DOWN</b>\nWas up for $expectedDurationString"
+                        "🚨 <b>Your monitor \"test_dns_monitor\" is DOWN</b>\n" +
+                            "<i>Reason: dns error</i>\nWas up for $expectedDurationString"
                     formatter.toFormattedMessage(event) shouldBe expectedMessage
                 }
             }
@@ -631,6 +648,21 @@ class TelegramTextFormatterTest : BehaviorSpec(
                         "⚠️ <b>Your SSL certificate for \"test_monitor\" will expire soon</b>\n" +
                             "<i>Expiry date: ${event.certInfo.validTo}</i>"
                     formatter.toFormattedMessage(event) shouldBe expectedMessage
+                }
+            }
+        }
+
+        given("a reason that comes from outside") {
+            `when`("it has characters that Telegram would interpret as markup") {
+                val event = PushMonitorDownEvent(
+                    PushMonitorRecord().setId(6666L).setName("test_push_monitor"),
+                    "<!channel> & <b>x</b>",
+                    null
+                )
+
+                then("it should escape them") {
+                    formatter.toFormattedMessage(event).lines()[1] shouldBe
+                        "<i>Reason: &lt;!channel&gt; &amp; &lt;b&gt;x&lt;/b&gt;</i>"
                 }
             }
         }

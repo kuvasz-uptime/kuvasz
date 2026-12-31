@@ -6,26 +6,22 @@ import com.kuvaszuptime.kuvasz.models.events.DockerContainerRestartedEvent
 import com.kuvaszuptime.kuvasz.models.events.MaintenanceWindowEvent
 import com.kuvaszuptime.kuvasz.models.events.MonitorEvent
 import com.kuvaszuptime.kuvasz.models.events.SSLMonitorEvent
-import com.kuvaszuptime.kuvasz.models.events.StructuredDnsMonitorDownMessage
 import com.kuvaszuptime.kuvasz.models.events.StructuredDnsMonitorUpMessage
 import com.kuvaszuptime.kuvasz.models.events.StructuredDnsRecordsChangedMessage
 import com.kuvaszuptime.kuvasz.models.events.StructuredDockerContainerRestartedMessage
-import com.kuvaszuptime.kuvasz.models.events.StructuredDockerMonitorDownMessage
 import com.kuvaszuptime.kuvasz.models.events.StructuredDockerMonitorUpMessage
+import com.kuvaszuptime.kuvasz.models.events.StructuredDownMessage
 import com.kuvaszuptime.kuvasz.models.events.StructuredHttpMonitorUpMessage
-import com.kuvaszuptime.kuvasz.models.events.StructuredIcmpMonitorDownMessage
 import com.kuvaszuptime.kuvasz.models.events.StructuredIcmpMonitorUpMessage
 import com.kuvaszuptime.kuvasz.models.events.StructuredMaintenanceEndMessage
 import com.kuvaszuptime.kuvasz.models.events.StructuredMaintenanceMessage
 import com.kuvaszuptime.kuvasz.models.events.StructuredMaintenanceStartMessage
-import com.kuvaszuptime.kuvasz.models.events.StructuredMonitorDownMessage
 import com.kuvaszuptime.kuvasz.models.events.StructuredMonitorMessage
 import com.kuvaszuptime.kuvasz.models.events.StructuredPushMonitorUpMessage
 import com.kuvaszuptime.kuvasz.models.events.StructuredSSLInvalidMessage
 import com.kuvaszuptime.kuvasz.models.events.StructuredSSLMessage
 import com.kuvaszuptime.kuvasz.models.events.StructuredSSLValidMessage
 import com.kuvaszuptime.kuvasz.models.events.StructuredSSLWillExpireMessage
-import com.kuvaszuptime.kuvasz.models.events.StructuredTcpMonitorDownMessage
 import com.kuvaszuptime.kuvasz.models.events.StructuredTcpMonitorUpMessage
 import com.kuvaszuptime.kuvasz.models.events.UptimeMonitorEvent
 import com.kuvaszuptime.kuvasz.models.events.formatters.Emoji
@@ -37,6 +33,7 @@ import com.kuvaszuptime.kuvasz.models.handlers.pushover.PushoverMessage
 import com.kuvaszuptime.kuvasz.models.handlers.pushover.PushoverPriority
 import com.kuvaszuptime.kuvasz.models.monitor.effectiveName
 import com.kuvaszuptime.kuvasz.util.AppInfo
+import com.kuvaszuptime.kuvasz.util.truncatedTo
 import io.micronaut.context.annotation.Requires
 import jakarta.inject.Singleton
 
@@ -92,6 +89,7 @@ class PushoverMessageFactory {
         severity: MessageSeverity,
     ): PushoverMessage =
         PushoverMessage(
+            // Pushover answers with a 4xx instead of trimming, and a long enough monitor URL fits into a summary easily
             title = title.truncatedTo(TITLE_MAX_LENGTH),
             // The title only names the subject of the event, so the summary has to lead the body
             message = (listOf(summary) + details).joinToString("\n").truncatedTo(MESSAGE_MAX_LENGTH),
@@ -103,22 +101,14 @@ class PushoverMessageFactory {
         MessageSeverity.WARNING, MessageSeverity.OK, MessageSeverity.INFO -> PushoverPriority.NORMAL
     }
 
-    // Pushover answers with a 4xx instead of trimming, and a long enough monitor URL fits into a summary easily
-    private fun String.truncatedTo(maxLength: Int): String =
-        if (length <= maxLength) this else take(maxLength - 1).trimEnd() + "…"
-
     private fun StructuredMonitorMessage.toDetails(): List<String> = when (this) {
         is StructuredHttpMonitorUpMessage -> listOfNotNull(latency, previousDownTime)
         is StructuredPushMonitorUpMessage -> listOfNotNull(previousDownTime)
-        is StructuredMonitorDownMessage -> listOfNotNull(previousUpTime)
+        is StructuredDownMessage -> listOfNotNull(error, extraDetail, previousUpTime)
         is StructuredIcmpMonitorUpMessage -> listOfNotNull(latency, packetLoss, previousDownTime)
-        is StructuredIcmpMonitorDownMessage -> listOfNotNull(packetLoss, previousUpTime)
         is StructuredTcpMonitorUpMessage -> listOfNotNull(latency, previousDownTime)
-        is StructuredTcpMonitorDownMessage -> listOfNotNull(previousUpTime)
         is StructuredDnsMonitorUpMessage -> listOfNotNull(latency, previousDownTime)
-        is StructuredDnsMonitorDownMessage -> listOfNotNull(previousUpTime)
         is StructuredDockerMonitorUpMessage -> listOfNotNull(previousDownTime)
-        is StructuredDockerMonitorDownMessage -> listOfNotNull(previousUpTime)
     }
 
     private fun StructuredSSLMessage.toDetails(): List<String> = when (this) {

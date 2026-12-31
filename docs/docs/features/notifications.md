@@ -20,6 +20,8 @@ Every integration **watches a set of events** by default, which are fired by the
 | `HTTP_UP` `PUSH_UP` `ICMP_UP` `TCP_UP` `DNS_UP` `DOCKER_UP`             | Fired, when a monitor is **healthy** now (and it was unhealthy before) |
 | `HTTP_DOWN` `PUSH_DOWN` `ICMP_DOWN` `TCP_DOWN` `DNS_DOWN` `DOCKER_DOWN` | Fired, when a monitors is **unhealthy**                                |
 
+The notification about a DOWN monitor also tells **the reason**, e.g. `The connection was refused`, or the error message that your job sent to a [push monitor](../management/push-monitors.md#failure).
+
 ### DNS events
 
 | Event                 | Description                                                                                                                                                       |

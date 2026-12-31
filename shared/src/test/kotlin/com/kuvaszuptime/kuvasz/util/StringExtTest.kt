@@ -23,4 +23,16 @@ class StringExtTest : StringSpec({
             input.nullIfBlank() shouldBe expected
         }
     }
+
+    "truncatedTo should only cut the strings that are longer than the limit" {
+        table(
+            headers("input", "expected"),
+            row("", ""),
+            row("12345", "12345"),
+            row("123456", "1234…"),
+            row("123 56", "123…"),
+        ).forAll { input, expected ->
+            input.truncatedTo(5) shouldBe expected
+        }
+    }
 })

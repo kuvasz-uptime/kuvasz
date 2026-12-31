@@ -374,7 +374,8 @@ class PushoverEventHandlerTest(
                     }
 
                     slot.forAll { message ->
-                        message.allText() shouldBe "🚨 ${monitor.name}\nYour monitor \"${monitor.name}\" is DOWN"
+                        message.allText() shouldBe "🚨 ${monitor.name}\nYour monitor \"${monitor.name}\" is DOWN\n" +
+                            "Reason: down error"
                     }
                 }
             }
@@ -433,7 +434,8 @@ class PushoverEventHandlerTest(
                             any<String>(),
                         )
                     }
-                    slot.captured.allText() shouldBe "🚨 ${monitor.name}\nYour monitor \"${monitor.name}\" is DOWN"
+                    slot.captured.allText() shouldBe "🚨 ${monitor.name}\nYour monitor \"${monitor.name}\" is DOWN\n" +
+                        "Reason: First error"
                 }
             }
 
@@ -465,7 +467,7 @@ class PushoverEventHandlerTest(
                         )
                     }
                     notificationsSent[0].allText() shouldBe
-                        "🚨 ${monitor.name}\nYour monitor \"${monitor.name}\" is DOWN"
+                        "🚨 ${monitor.name}\nYour monitor \"${monitor.name}\" is DOWN\nReason: error"
                     notificationsSent[1].allText() shouldStartWith
                         "✅ ${monitor.name}\nYour monitor \"${monitor.name}\" is UP\nWas down for "
                 }
@@ -499,7 +501,8 @@ class PushoverEventHandlerTest(
                         )
                     }
                     notificationSent.captured.allText() shouldStartWith
-                        "🚨 ${monitor.name}\nYour monitor \"${monitor.name}\" is DOWN\nWas up for "
+                        "🚨 ${monitor.name}\nYour monitor \"${monitor.name}\" is DOWN\n" +
+                            "Reason: missed heartbeat\nWas up for "
                 }
             }
         }

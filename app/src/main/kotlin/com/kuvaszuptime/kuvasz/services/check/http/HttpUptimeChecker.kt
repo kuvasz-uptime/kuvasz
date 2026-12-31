@@ -3,13 +3,16 @@ package com.kuvaszuptime.kuvasz.services.check.http
 import com.kuvaszuptime.kuvasz.config.AppConfig
 import com.kuvaszuptime.kuvasz.i18n.Messages
 import com.kuvaszuptime.kuvasz.jooq.tables.records.HttpMonitorRecord
+import com.kuvaszuptime.kuvasz.models.CheckFailedException
+import com.kuvaszuptime.kuvasz.models.InvalidStatusCodeException
+import com.kuvaszuptime.kuvasz.models.ProxyNotConfiguredException
+import com.kuvaszuptime.kuvasz.models.UptimeCheckException
 import com.kuvaszuptime.kuvasz.models.checks.HttpCheckResponse
 import com.kuvaszuptime.kuvasz.models.checks.HttpCheckResult
 import com.kuvaszuptime.kuvasz.models.monitor.InvalidMonitorTargetException
 import com.kuvaszuptime.kuvasz.models.monitor.http.resolvedUrl
 import com.kuvaszuptime.kuvasz.models.monitor.http.safeDisplayUrl
 import com.kuvaszuptime.kuvasz.repositories.HttpMonitorRepository
-import com.kuvaszuptime.kuvasz.services.proxy.ProxyNotConfiguredException
 import com.kuvaszuptime.kuvasz.util.isServerRelatedError
 import com.kuvaszuptime.kuvasz.util.loggerFor
 import io.micronaut.core.io.buffer.ByteBuffer
@@ -63,7 +66,7 @@ class HttpUptimeChecker(
             val effectiveUrl = uriOverride ?: URI(monitor.resolvedUrl())
             visitedUrls.add(effectiveUrl)
 
-            val checkResponse = sendHttpRequest(monitor, uri = effectiveUrl, cookieJar = cookieJar)
+            val checkResponse = requestOrTranslatedError(monitor, effectiveUrl, cookieJar)
             cookieJar.storeFrom(checkResponse.httpResponse, requestUri = effectiveUrl)
             val result = checkResponseEvaluator.evaluateResponse(monitor, checkResponse, visitedUrls, cookieJar)
             when (result) {
@@ -80,7 +83,7 @@ class HttpUptimeChecker(
             // E.g. the dispatcher is shut down under a check that outlived the shutdown's grace period
             throw ex
         } catch (error: Exception) {
-            checkResponseEvaluator.evaluateError(monitor, error.withProxyOf(monitor))
+            checkResponseEvaluator.evaluateError(monitor, error.withoutInternals(monitor))
         }
         logger.debug("HTTP uptime check for monitor (${monitor.name}) finished")
         if (doAfter != null) {
@@ -111,6 +114,10 @@ class HttpUptimeChecker(
             Argument.of(ByteBuffer::class.java),
         ).awaitSingle()
         val latency = (System.currentTimeMillis() - start).toInt()
+        // Reading a non-standard status throws an exception that is not translated
+        if (runCatching { httpResponse.status }.isFailure) {
+            throw InvalidStatusCodeException(httpResponse.code())
+        }
         if (httpResponse.isServerRelatedError()) {
             throw HttpClientResponseException(httpResponse.status.reason, httpResponse)
         }
@@ -121,21 +128,43 @@ class HttpUptimeChecker(
         )
     }
 
+    private suspend fun requestOrTranslatedError(
+        monitor: HttpMonitorRecord,
+        uri: URI,
+        cookieJar: HttpCheckCookieJar,
+    ): HttpCheckResponse =
+        try {
+            sendHttpRequest(monitor, uri, cookieJar)
+        } catch (ex: HttpClientResponseException) {
+            // The target answered, so the status is the reason
+            throw ex
+        } catch (ex: HttpClientException) {
+            throw ex.translated(monitor)
+        }
+
     /**
-     * Names the proxy in a failure of a proxied check, unless the target answered: the client does not, e.g. it
-     * reports a proxy whose name can't be resolved as a bare "Connect Error".
+     * Translates a failure of the client, and names the proxy in it, because the client does not. The result is a
+     * simplified reason, so the original error is only available in the logs.
      */
-    private fun Exception.withProxyOf(monitor: HttpMonitorRecord): Exception {
-        val proxy = monitor.proxy
-        val isUnrelatedToProxy = this is HttpClientResponseException ||
-            this is ProxyNotConfiguredException ||
-            this is InvalidMonitorTargetException
-        return if (proxy == null || isUnrelatedToProxy) {
-            this
-        } else {
-            HttpClientException(Messages.proxyCheckFailed(proxy, message.orEmpty()), this)
+    private fun HttpClientException.translated(monitor: HttpMonitorRecord): CheckFailedException {
+        logger.debug(failureMessage(monitor), takeUnless { monitor.sensitiveUrl })
+        val reason = toHttpErrorReason(monitor.sensitiveUrl)
+        return CheckFailedException(
+            message = monitor.proxy?.let { Messages.proxyCheckFailed(it, reason) } ?: reason,
+            cause = this,
+        )
+    }
+
+    private fun Exception.withoutInternals(monitor: HttpMonitorRecord): Exception = when (this) {
+        is UptimeCheckException, is InvalidMonitorTargetException, is HttpClientResponseException -> this
+        else -> {
+            logger.error(failureMessage(monitor), takeUnless { monitor.sensitiveUrl })
+            CheckFailedException(Messages.checkErrorUnexpected(), cause = this)
         }
     }
+
+    private fun Exception.failureMessage(monitor: HttpMonitorRecord) =
+        "HTTP uptime check for monitor with ID: ${monitor.id} failed with ${javaClass.simpleName}"
 
     private fun clientFor(monitor: HttpMonitorRecord): HttpClient =
         monitor.proxy?.let { proxy -> proxiedHttpClients.clientFor(proxy) ?: throw ProxyNotConfiguredException(proxy) }

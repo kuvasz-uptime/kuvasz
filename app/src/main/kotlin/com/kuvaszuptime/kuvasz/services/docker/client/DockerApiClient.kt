@@ -2,6 +2,10 @@ package com.kuvaszuptime.kuvasz.services.docker.client
 
 import com.fasterxml.jackson.annotation.JsonProperty
 import com.kuvaszuptime.kuvasz.config.DockerHostConfig
+import com.kuvaszuptime.kuvasz.i18n.Messages
+import com.kuvaszuptime.kuvasz.services.check.findReason
+import com.kuvaszuptime.kuvasz.services.check.ssl.certificateReason
+import com.kuvaszuptime.kuvasz.services.check.unknownReason
 import com.kuvaszuptime.kuvasz.services.docker.DockerContainer
 import com.kuvaszuptime.kuvasz.services.docker.DockerContainerListing
 import com.kuvaszuptime.kuvasz.services.docker.DockerContainerState
@@ -10,6 +14,7 @@ import com.kuvaszuptime.kuvasz.services.docker.DockerHealthStatus
 import com.kuvaszuptime.kuvasz.services.docker.DockerHost
 import com.kuvaszuptime.kuvasz.services.docker.DockerInspectResult
 import com.kuvaszuptime.kuvasz.services.docker.DockerStatsResult
+import com.kuvaszuptime.kuvasz.util.loggerFor
 import io.micronaut.context.annotation.Requires
 import io.micronaut.http.HttpStatus
 import jakarta.inject.Singleton
@@ -17,11 +22,16 @@ import tools.jackson.databind.DeserializationFeature
 import tools.jackson.module.kotlin.jacksonMapperBuilder
 import tools.jackson.module.kotlin.readValue
 import java.io.IOException
+import java.net.ConnectException
+import java.net.NoRouteToHostException
+import java.net.SocketTimeoutException
 import java.net.URLEncoder
+import java.net.UnknownHostException
 import java.nio.charset.StandardCharsets
 import java.time.OffsetDateTime
 import java.time.temporal.ChronoUnit
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeoutException
 
 /**
  * The Engine API endpoints the checker needs, on top of a [DockerHttpTransport]: the container inspection every
@@ -37,6 +47,7 @@ import java.util.concurrent.ConcurrentHashMap
 class DockerApiClient(private val transport: DockerHttpTransport) {
 
     private companion object {
+        private val logger = loggerFor<DockerApiClient>()
         const val PING_PATH = "/_ping"
         const val API_VERSION_HEADER = "api-version"
         const val LIST_PATH = "/containers/json?all=true"
@@ -140,10 +151,24 @@ class DockerApiClient(private val transport: DockerHttpTransport) {
             call()
         } catch (ex: InterruptedException) {
             Thread.currentThread().interrupt()
-            onUnreachable(ex.describe())
+            logger.debug("The request to the Docker daemon failed", ex)
+            onUnreachable(ex.toDockerErrorReason())
         } catch (ex: IOException) {
-            onUnreachable(ex.describe())
+            logger.debug("The request to the Docker daemon failed", ex)
+            onUnreachable(ex.toDockerErrorReason())
         }
+
+    private fun Exception.toDockerErrorReason(): String =
+        findReason { it.certificateReason(isTargetSensitive = false) ?: it.connectionReason() } ?: unknownReason()
+
+    // A missing or forbidden unix socket is not listed, because the original message tells more about it
+    private fun Throwable.connectionReason(): String? = when (this) {
+        is UnknownHostException -> Messages.checkErrorUnknownHost()
+        is SocketTimeoutException, is TimeoutException -> Messages.checkErrorResponseTimeout()
+        is NoRouteToHostException -> Messages.checkErrorHostUnreachable()
+        is ConnectException -> Messages.checkErrorConnectionRefused()
+        else -> null
+    }
 
     /**
      * A single resource sample of a container, taken without opening the endpoint's stream.
@@ -286,8 +311,6 @@ class DockerApiClient(private val transport: DockerHttpTransport) {
     private fun inspectPath(container: String): String = "${containerPath(container)}/json"
 
     private fun statsPath(container: String): String = "${containerPath(container)}/stats?stream=false"
-
-    private fun Throwable.describe(): String = message?.takeIf { it.isNotBlank() } ?: javaClass.simpleName
 
     // How a daemon answers a version it does not speak
     private val DockerHttpResponse.rejectsVersion: Boolean get() = statusCode == HttpStatus.BAD_REQUEST.code

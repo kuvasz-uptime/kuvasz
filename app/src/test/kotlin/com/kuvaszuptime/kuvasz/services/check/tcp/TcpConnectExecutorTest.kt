@@ -1,5 +1,6 @@
 package com.kuvaszuptime.kuvasz.services.check.tcp
 
+import com.kuvaszuptime.kuvasz.i18n.Messages
 import com.kuvaszuptime.kuvasz.models.dto.proxy.ProxyType
 import com.kuvaszuptime.kuvasz.services.network.BoundedHostnameResolver
 import com.kuvaszuptime.kuvasz.services.network.HostnameResolver
@@ -11,16 +12,20 @@ import com.kuvaszuptime.kuvasz.testutils.TestConnectProxy
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.booleans.shouldBeTrue
+import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.ints.shouldBeGreaterThanOrEqual
 import io.kotest.matchers.ints.shouldBeLessThan
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
-import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
-import io.kotest.matchers.string.shouldStartWith
+import io.mockk.every
+import io.mockk.mockk
 import org.mockserver.integration.ClientAndServer
+import java.io.IOException
 import java.net.InetAddress
+import java.net.NoRouteToHostException
+import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicInteger
@@ -64,7 +69,7 @@ class TcpConnectExecutorTest : BehaviorSpec({
             then("it reports a failed connection with an error and no latency") {
                 result.isConnected.shouldBeFalse()
                 result.latencyMs.shouldBeNull()
-                result.error.shouldNotBeNull()
+                result.error shouldBe Messages.checkErrorConnectionRefused()
             }
         }
 
@@ -74,7 +79,7 @@ class TcpConnectExecutorTest : BehaviorSpec({
             then("it reports a failed connection with an error") {
                 result.isConnected.shouldBeFalse()
                 result.latencyMs.shouldBeNull()
-                result.error.shouldNotBeNull()
+                result.error shouldBe Messages.checkErrorUnknownHost()
             }
         }
     }
@@ -97,7 +102,7 @@ class TcpConnectExecutorTest : BehaviorSpec({
             then("the check gives up around the timeout instead of blocking on the resolver") {
                 result.isConnected.shouldBeFalse()
                 result.latencyMs.shouldBeNull()
-                result.error.shouldNotBeNull() shouldContain "timed out"
+                result.error shouldBe Messages.checkErrorHostResolutionTimeout()
                 // Must return close to the timeout, well before the resolver would have unblocked
                 elapsedMs shouldBeLessThan RESOLVER_HANG_MS.toInt()
             }
@@ -202,7 +207,7 @@ class TcpConnectExecutorTest : BehaviorSpec({
 
             then("it fails on the local resolution of the target") {
                 result.isConnected.shouldBeFalse()
-                result.error.shouldNotBeNull() shouldContain proxyOnlyHost
+                result.error shouldBe Messages.checkErrorUnknownHost()
             }
         }
 
@@ -216,10 +221,8 @@ class TcpConnectExecutorTest : BehaviorSpec({
             then("it reports a failed connection with the refusal of the proxy, naming the proxy") {
                 result.isConnected.shouldBeFalse()
                 result.latencyMs.shouldBeNull()
-                result.error.shouldNotBeNull().let { error ->
-                    error shouldStartWith "The check through the proxy \"corporate-egress\" failed"
-                    error shouldContain "502"
-                }
+                result.error shouldBe
+                    Messages.proxyCheckFailed("corporate-egress", Messages.checkErrorProxyRefused("502 Bad Gateway"))
             }
         }
 
@@ -256,8 +259,28 @@ class TcpConnectExecutorTest : BehaviorSpec({
             then("it reports a failed connection naming the proxy, instead of connecting directly") {
                 result.isConnected.shouldBeFalse()
                 result.latencyMs.shouldBeNull()
-                result.error.shouldNotBeNull() shouldStartWith
-                    "The check through the proxy \"corporate-egress\" failed"
+                result.error shouldBe
+                    Messages.proxyCheckFailed("corporate-egress", Messages.checkErrorConnectionRefused())
+            }
+        }
+
+        listOf(
+            SocketTimeoutException("Read timed out") to Messages.checkErrorConnectionTimeout(),
+            NoRouteToHostException("No route to host") to Messages.checkErrorHostUnreachable(),
+            IOException("Something unknown") to "Something unknown",
+        ).forEach { [failure, reason] ->
+
+            `when`("the connection fails with a ${failure.javaClass.simpleName}") {
+                val failingTunnel = mockk<ProxyTunnel>()
+                every { failingTunnel.open(any(), any(), any(), any()) } throws failure
+
+                val result = TcpConnectExecutor(localResolution, failingTunnel)
+                    .execute("127.0.0.1", mockServer.localPort, 2000, proxy(connectProxy.port))
+
+                then("it reports a failed connection with the reason: $reason") {
+                    result.isConnected.shouldBeFalse()
+                    result.error shouldBe Messages.proxyCheckFailed("corporate-egress", reason)
+                }
             }
         }
 

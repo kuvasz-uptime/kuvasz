@@ -12,6 +12,7 @@ import com.kuvaszuptime.kuvasz.jooq.tables.records.HttpUptimeEventRecord
 import com.kuvaszuptime.kuvasz.jooq.tables.records.IcmpMonitorRecord
 import com.kuvaszuptime.kuvasz.jooq.tables.records.IcmpUptimeEventRecord
 import com.kuvaszuptime.kuvasz.jooq.tables.records.MaintenanceWindowRecord
+import com.kuvaszuptime.kuvasz.jooq.tables.records.PushMonitorRecord
 import com.kuvaszuptime.kuvasz.jooq.tables.records.SslEventRecord
 import com.kuvaszuptime.kuvasz.jooq.tables.records.TcpMonitorRecord
 import com.kuvaszuptime.kuvasz.jooq.tables.records.TcpUptimeEventRecord
@@ -31,6 +32,7 @@ import com.kuvaszuptime.kuvasz.models.events.IncidentNoteCreatedEvent
 import com.kuvaszuptime.kuvasz.models.events.IncidentNoteUpdatedEvent
 import com.kuvaszuptime.kuvasz.models.events.MaintenanceWindowEndEvent
 import com.kuvaszuptime.kuvasz.models.events.MaintenanceWindowStartEvent
+import com.kuvaszuptime.kuvasz.models.events.PushMonitorDownEvent
 import com.kuvaszuptime.kuvasz.models.events.SSLInvalidEvent
 import com.kuvaszuptime.kuvasz.models.events.SSLValidEvent
 import com.kuvaszuptime.kuvasz.models.events.SSLWillExpireEvent
@@ -128,7 +130,8 @@ class SlackTextFormatterTest : BehaviorSpec(
 
                 then("it should return the correct message") {
                     val expectedMessage =
-                        "🚨 *Your monitor \"test_monitor\" (https://test.url) is DOWN (400)*"
+                        "🚨 *Your monitor \"test_monitor\" (https://test.url) is DOWN (400)*\n" +
+                            "_Reason: 400 Bad Request: uptime error_"
                     formatter.toFormattedMessage(event) shouldBe expectedMessage
                 }
             }
@@ -144,7 +147,8 @@ class SlackTextFormatterTest : BehaviorSpec(
 
                 then("it should return the correct message") {
                     val expectedMessage =
-                        "🚨 *Your monitor \"test_monitor\" (https://test.url) is DOWN (400)*"
+                        "🚨 *Your monitor \"test_monitor\" (https://test.url) is DOWN (400)*\n" +
+                            "_Reason: 400 Bad Request: uptime error_"
                     formatter.toFormattedMessage(event) shouldBe expectedMessage
                 }
             }
@@ -164,6 +168,7 @@ class SlackTextFormatterTest : BehaviorSpec(
                         previousEvent.startedAt.diffToDuration(event.dispatchedAt).toDurationString()
                     val expectedMessage =
                         "🚨 *Your monitor \"test_monitor\" (https://test.url) is DOWN (400)*\n" +
+                            "_Reason: 400 Bad Request: uptime error_\n" +
                             "Was up for $expectedDurationString"
                     formatter.toFormattedMessage(event) shouldBe expectedMessage
                 }
@@ -228,7 +233,7 @@ class SlackTextFormatterTest : BehaviorSpec(
 
                 then("it should return the correct message") {
                     val expectedMessage =
-                        "🚨 *Your monitor \"test_icmp_monitor\" is DOWN*\nPacket loss: 100%"
+                        "🚨 *Your monitor \"test_icmp_monitor\" is DOWN*\n_Reason: icmp error_\nPacket loss: 100%"
                     formatter.toFormattedMessage(event) shouldBe expectedMessage
                 }
             }
@@ -239,7 +244,7 @@ class SlackTextFormatterTest : BehaviorSpec(
 
                 then("it should return the correct message") {
                     val expectedMessage =
-                        "🚨 *Your monitor \"test_icmp_monitor\" is DOWN*\nPacket loss: 100%"
+                        "🚨 *Your monitor \"test_icmp_monitor\" is DOWN*\n_Reason: icmp error_\nPacket loss: 100%"
                     formatter.toFormattedMessage(event) shouldBe expectedMessage
                 }
             }
@@ -253,7 +258,7 @@ class SlackTextFormatterTest : BehaviorSpec(
                     val expectedDurationString =
                         previousEvent.startedAt.diffToDuration(event.dispatchedAt).toDurationString()
                     val expectedMessage =
-                        "🚨 *Your monitor \"test_icmp_monitor\" is DOWN*\nPacket loss: 100%\n" +
+                        "🚨 *Your monitor \"test_icmp_monitor\" is DOWN*\n_Reason: icmp error_\nPacket loss: 100%\n" +
                             "Was up for $expectedDurationString"
                     formatter.toFormattedMessage(event) shouldBe expectedMessage
                 }
@@ -316,7 +321,7 @@ class SlackTextFormatterTest : BehaviorSpec(
                 val event = TcpMonitorDownEvent(tcpMonitor, "tcp error", null)
 
                 then("it should return the correct message") {
-                    val expectedMessage = "🚨 *Your monitor \"test_tcp_monitor\" is DOWN*"
+                    val expectedMessage = "🚨 *Your monitor \"test_tcp_monitor\" is DOWN*\n_Reason: tcp error_"
                     formatter.toFormattedMessage(event) shouldBe expectedMessage
                 }
             }
@@ -326,7 +331,7 @@ class SlackTextFormatterTest : BehaviorSpec(
                 val event = TcpMonitorDownEvent(tcpMonitor, "tcp error", previousEvent)
 
                 then("it should return the correct message") {
-                    val expectedMessage = "🚨 *Your monitor \"test_tcp_monitor\" is DOWN*"
+                    val expectedMessage = "🚨 *Your monitor \"test_tcp_monitor\" is DOWN*\n_Reason: tcp error_"
                     formatter.toFormattedMessage(event) shouldBe expectedMessage
                 }
             }
@@ -340,7 +345,8 @@ class SlackTextFormatterTest : BehaviorSpec(
                     val expectedDurationString =
                         previousEvent.startedAt.diffToDuration(event.dispatchedAt).toDurationString()
                     val expectedMessage =
-                        "🚨 *Your monitor \"test_tcp_monitor\" is DOWN*\nWas up for $expectedDurationString"
+                        "🚨 *Your monitor \"test_tcp_monitor\" is DOWN*\n" +
+                            "_Reason: tcp error_\nWas up for $expectedDurationString"
                     formatter.toFormattedMessage(event) shouldBe expectedMessage
                 }
             }
@@ -394,7 +400,8 @@ class SlackTextFormatterTest : BehaviorSpec(
                 val event = DockerMonitorDownEvent(dockerMonitor, DOCKER_ERROR, null)
 
                 then("it should return the correct message") {
-                    val expectedMessage = "🚨 *Your monitor \"test_docker_monitor\" is DOWN*"
+                    val expectedMessage = "🚨 *Your monitor \"test_docker_monitor\" is DOWN*\n" +
+                        "_Reason: The container exited (137)_"
                     formatter.toFormattedMessage(event) shouldBe expectedMessage
                 }
             }
@@ -404,7 +411,8 @@ class SlackTextFormatterTest : BehaviorSpec(
                 val event = DockerMonitorDownEvent(dockerMonitor, DOCKER_ERROR, previousEvent)
 
                 then("it should return the correct message") {
-                    val expectedMessage = "🚨 *Your monitor \"test_docker_monitor\" is DOWN*"
+                    val expectedMessage = "🚨 *Your monitor \"test_docker_monitor\" is DOWN*\n" +
+                        "_Reason: The container exited (137)_"
                     formatter.toFormattedMessage(event) shouldBe expectedMessage
                 }
             }
@@ -419,6 +427,7 @@ class SlackTextFormatterTest : BehaviorSpec(
                     val expectedDurationString =
                         previousEvent.startedAt.diffToDuration(event.dispatchedAt).toDurationString()
                     val expectedMessage = "🚨 *Your monitor \"test_docker_monitor\" is DOWN*\n" +
+                        "_Reason: The container exited (137)_\n" +
                             "Was up for $expectedDurationString"
                     formatter.toFormattedMessage(event) shouldBe expectedMessage
                 }
@@ -481,7 +490,7 @@ class SlackTextFormatterTest : BehaviorSpec(
                 val event = DnsMonitorDownEvent(dnsMonitor, "dns error", null)
 
                 then("it should return the correct message") {
-                    val expectedMessage = "🚨 *Your monitor \"test_dns_monitor\" is DOWN*"
+                    val expectedMessage = "🚨 *Your monitor \"test_dns_monitor\" is DOWN*\n_Reason: dns error_"
                     formatter.toFormattedMessage(event) shouldBe expectedMessage
                 }
             }
@@ -491,7 +500,7 @@ class SlackTextFormatterTest : BehaviorSpec(
                 val event = DnsMonitorDownEvent(dnsMonitor, "dns error", previousEvent)
 
                 then("it should return the correct message") {
-                    val expectedMessage = "🚨 *Your monitor \"test_dns_monitor\" is DOWN*"
+                    val expectedMessage = "🚨 *Your monitor \"test_dns_monitor\" is DOWN*\n_Reason: dns error_"
                     formatter.toFormattedMessage(event) shouldBe expectedMessage
                 }
             }
@@ -505,7 +514,8 @@ class SlackTextFormatterTest : BehaviorSpec(
                     val expectedDurationString =
                         previousEvent.startedAt.diffToDuration(event.dispatchedAt).toDurationString()
                     val expectedMessage =
-                        "🚨 *Your monitor \"test_dns_monitor\" is DOWN*\nWas up for $expectedDurationString"
+                        "🚨 *Your monitor \"test_dns_monitor\" is DOWN*\n" +
+                            "_Reason: dns error_\nWas up for $expectedDurationString"
                     formatter.toFormattedMessage(event) shouldBe expectedMessage
                 }
             }
@@ -762,6 +772,21 @@ class SlackTextFormatterTest : BehaviorSpec(
                 then("it should escape them, so that the note neither mentions anyone, nor gets garbled") {
                     formatter.toFormattedMessage(event) shouldBe
                         "📝 *Incident note* · _Identified_\n&lt;!channel&gt; latency &lt; 200ms &amp; &gt; 100ms"
+                }
+            }
+        }
+
+        given("a reason that comes from outside") {
+            `when`("it has characters that Slack would interpret as markup") {
+                val event = PushMonitorDownEvent(
+                    PushMonitorRecord().setId(6666L).setName("test_push_monitor"),
+                    "<!channel> & <b>x</b>",
+                    null
+                )
+
+                then("it should escape them") {
+                    formatter.toFormattedMessage(event).lines()[1] shouldBe
+                        "_Reason: &lt;!channel&gt; &amp; &lt;b&gt;x&lt;/b&gt;_"
                 }
             }
         }

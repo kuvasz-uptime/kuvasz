@@ -8,6 +8,7 @@ import com.kuvaszuptime.kuvasz.models.dto.monitor.dns.DnsSnapshotRecords
 import com.kuvaszuptime.kuvasz.models.events.DnsMonitorDownEvent
 import com.kuvaszuptime.kuvasz.models.events.DnsMonitorUpEvent
 import com.kuvaszuptime.kuvasz.models.events.DnsRecordsChangedEvent
+import com.kuvaszuptime.kuvasz.models.events.sanitizeAsDetails
 import com.kuvaszuptime.kuvasz.models.monitor.InvalidMonitorTargetException
 import com.kuvaszuptime.kuvasz.models.monitor.displayTarget
 import com.kuvaszuptime.kuvasz.models.monitor.dns.DnsRecordMatcher
@@ -140,7 +141,7 @@ class DnsUptimeChecker(
                 Messages.dnsResponseCodeError(responseCode.toString(), monitor.expectedResponseCode.toString())
 
             !matchResult.matched ->
-                Messages.dnsRecordMatcherError(matchResult.failedMatchers.describe())
+                Messages.dnsRecordMatcherError(matchResult.failedMatchers.describe().sanitizeAsDetails())
 
             latencyExceeded ->
                 Messages.dnsLatencyThresholdError(latencyMs.toString(), latencyThreshold.toString())

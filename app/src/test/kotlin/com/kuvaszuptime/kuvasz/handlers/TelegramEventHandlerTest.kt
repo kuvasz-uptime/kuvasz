@@ -305,7 +305,7 @@ class TelegramEventHandlerTest(
                     verify(inverse = true) { apiServiceSpy.sendMessage(disabledTelegramConfig, any()) }
 
                     slot.forAll { message ->
-                        message shouldBe "🚨 <b>Your monitor \"testMonitor\" is DOWN</b>"
+                        message shouldBe "🚨 <b>Your monitor \"testMonitor\" is DOWN</b>\n<i>Reason: irrelevant</i>"
                     }
 
                     verify {
@@ -357,7 +357,8 @@ class TelegramEventHandlerTest(
                     val slot = slot<String>()
 
                     verify(exactly = 1) { apiServiceSpy.sendMessage(globalTelegramConfig, capture(slot)) }
-                    slot.captured shouldBe "🚨 <b>Your monitor \"${monitor.name}\" is DOWN</b>"
+                    slot.captured shouldBe "🚨 <b>Your monitor \"${monitor.name}\" is DOWN</b>\n" +
+                        "<i>Reason: First error</i>"
                 }
             }
 
@@ -409,7 +410,7 @@ class TelegramEventHandlerTest(
 
                     verify(exactly = 1) { apiServiceSpy.sendMessage(globalTelegramConfig, capture(notificationSent)) }
                     notificationSent.captured shouldStartWith
-                        "🚨 <b>Your monitor \"${monitor.name}\" is DOWN</b>\nWas up for "
+                        "🚨 <b>Your monitor \"${monitor.name}\" is DOWN</b>\n<i>Reason: irrelevant</i>\nWas up for "
                 }
             }
         }

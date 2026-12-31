@@ -8,6 +8,7 @@ import com.kuvaszuptime.kuvasz.models.monitor.effectiveName
 import com.kuvaszuptime.kuvasz.models.monitor.http.safeDisplayUrl
 import com.kuvaszuptime.kuvasz.util.toDurationString
 import io.micronaut.http.HttpStatus
+import io.micronaut.http.client.exceptions.HttpClientResponseException
 
 sealed class HttpUptimeMonitorEvent : UptimeMonitorEvent() {
     abstract override val previousEvent: HttpUptimeEventRecord?
@@ -40,18 +41,12 @@ data class HttpMonitorDownEvent(
     override val uptimeStatus = UptimeStatus.DOWN
 
     override fun toStructuredMessage(): StructuredMonitorDownMessage {
-        val sanitizedError = error.message?.sanitizeAsError()
-        val structuredError = if (status != null) {
-            "${status.code} ${status.reason}".let { statusFragment ->
-                if (sanitizedError != null) {
-                    "$statusFragment: $sanitizedError"
-                } else {
-                    statusFragment
-                }
-            }
-        } else {
-            sanitizedError
-        }
+        // The message of a response exception either repeats the status, or comes from the body of the response
+        val isStatusEnough = status != null && error is HttpClientResponseException
+        val structuredError = listOfNotNull(
+            status?.let { "${it.code} ${it.reason}" },
+            error.takeUnless { isStatusEnough }?.message?.sanitizeAsError(),
+        ).joinToString(": ")
 
         return StructuredMonitorDownMessage(
             summary = Messages.yourMonitorIsDown(
@@ -59,7 +54,7 @@ data class HttpMonitorDownEvent(
                 monitor.safeDisplayUrl,
                 status?.let { " (" + it.code + ")" }.orEmpty(),
             ),
-            error = Messages.reasonExplanation(structuredError.orEmpty()),
+            error = Messages.reasonExplanation(structuredError),
             previousUpTime = getEndedEventDuration().toDurationString()?.let { Messages.wasUpFor(it) }
         )
     }

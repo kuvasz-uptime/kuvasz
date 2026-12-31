@@ -60,7 +60,7 @@ data class DockerMonitorDownEvent(
 
     override val uptimeStatus = UptimeStatus.DOWN
 
-    override fun toStructuredMessage() = StructuredDockerMonitorDownMessage(
+    override fun toStructuredMessage() = StructuredMonitorDownMessage(
         summary = Messages.yourDockerMonitorIsDown(monitor.effectiveName),
         error = Messages.reasonExplanation(error),
         previousUpTime = getEndedEventDuration().toDurationString()?.let { Messages.wasUpFor(it) },

@@ -4,7 +4,12 @@
 
     _Thanks, Adam_
 
-## 4.11.2 <small>Unreleased</small> { id="4.11.2" data-toc-label="4.11.2" }
+## 4.12.0 <small>Unreleased</small> { id="4.12.0" data-toc-label="4.12.0" }
+
+### Improvements
+
+- **The notifications tell why a monitor is DOWN**: _Slack_, _Discord_, _Telegram_, _Microsoft Teams_, _Pushover_, _Apprise_ and _PagerDuty_ show the reason now too, including the error message that a [**push monitor**](management/push-monitors.md#failure) gets from your job. So far, only the emails, the webhooks and the logs had it ([#641](https://github.com/kuvasz-uptime/kuvasz/issues/641)).
+- **Easier to understand reasons**: the most common errors have a short, translated text now, e.g. `The connection was refused`. If you search for the old texts in your webhooks or logs, check the [**upgrade notes**](upgrade-notes.md#the-texts-of-the-errors-have-changed).
 
 ### Fixes
 
@@ -14,6 +19,8 @@
 ### Security
 
 - **Sensitive URLs in the logs and the notifications**: if an HTTP monitor with a [**sensitive URL**](management/http-monitors.md#sensitive-url) was redirected, the target of the redirect could show up in the logs, or, if it was malformed, in the incidents and the notifications too. It's hidden now.
+- **Sensitive URLs in the errors**: the host of a [**sensitive URL**](management/http-monitors.md#sensitive-url) could also show up in the reason of a DOWN monitor or an invalid certificate, e.g. if the connection failed. The reason never contains it now.
+- **Changed DNS records on Discord and Microsoft Teams**: a [**changed DNS record**](management/dns-monitors.md#drift-detection) that contains e.g. `@everyone` can't notify a whole _Discord_ channel anymore, and it can't show up as a misleading link either.
 - **The Docker image is signed**: you can check that the image was really published by _Kuvasz_ ([**details**](setup/installation.md#verifying-the-signature-of-the-image)).
 
 ## 4.11.1 <small>2026-12-22</small> { id="4.11.1" data-toc-label="4.11.1" }

@@ -7,6 +7,7 @@ import com.kuvaszuptime.kuvasz.util.elapsedMsSince
 import com.kuvaszuptime.kuvasz.util.httpStatusCodeOf
 import com.kuvaszuptime.kuvasz.util.readExactly
 import com.kuvaszuptime.kuvasz.util.readHttpLine
+import io.netty.handler.codec.http.HttpResponseStatus
 import jakarta.inject.Singleton
 import java.io.IOException
 import java.io.InputStream
@@ -16,6 +17,8 @@ import java.net.InetSocketAddress
 import java.net.Socket
 import java.util.Base64
 import java.util.Locale
+
+class ProxyRefusedException(val answer: String, message: String) : IOException(message)
 
 /**
  * Opens raw TCP tunnels through a [ConfiguredProxy], for the checks that don't go through an HTTP client.
@@ -130,10 +133,13 @@ class ProxyTunnel(private val hostnameResolver: BoundedHostnameResolver) {
         // The status line is checked before the headers are read, as something that is not an HTTP proxy might never
         // send the empty line that ends them
         val statusLine = input.readHeadLine()
-        val status = httpStatusCodeOf(statusLine)
+        val status = httpStatusCodeOf(statusLine)?.takeIf { it > 0 }
             ?: throw IOException("The proxy sent an invalid response to CONNECT: [$statusLine]")
         if (status !in SUCCESSFUL_STATUSES) {
-            throw IOException("The proxy refused to connect to $authority: $statusLine")
+            throw ProxyRefusedException(
+                answer = HttpResponseStatus.valueOf(status).toString(),
+                message = "The proxy refused to connect to $authority: $statusLine",
+            )
         }
         // The headers are of no use, but they have to be consumed, because whatever follows them already belongs to
         // the target, e.g. the greeting of a server that speaks first
@@ -209,7 +215,11 @@ class ProxyTunnel(private val hostnameResolver: BoundedHostnameResolver) {
             val code = reply.toInt() and BYTE_MASK
             val reason = SOCKS_REPLIES[code] ?: "unknown error"
             val hexCode = "0x%02X".format(Locale.ROOT, code)
-            throw IOException("The SOCKS5 proxy could not connect to $targetHost:$targetPort: $reason ($hexCode)")
+            val answer = "$reason ($hexCode)"
+            throw ProxyRefusedException(
+                answer = answer,
+                message = "The SOCKS5 proxy could not connect to $targetHost:$targetPort: $answer",
+            )
         }
         // The address the proxy bound for the tunnel is of no use here, but it has to be consumed, because whatever
         // follows it already belongs to the target

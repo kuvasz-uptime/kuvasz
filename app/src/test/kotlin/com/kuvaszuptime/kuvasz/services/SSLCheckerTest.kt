@@ -207,7 +207,7 @@ class SSLCheckerTest(
                 sslCheckerWith(dbEventHandler).check(monitor)
 
                 then("the certificate of the resolved URL should be validated") {
-                    verify { sslValidator.validateHttps("https://example.com/health".toUri(), null) }
+                    verify { sslValidator.validateHttps("https://example.com/health".toUri(), false, null) }
                     verify(exactly = 1) { dbEventHandler.handleSSLMonitorEvent(any()) }
                 }
             }
@@ -219,7 +219,7 @@ class SSLCheckerTest(
                 sslCheckerWith(dbEventHandler).check(monitor)
 
                 then("the check should be skipped, instead of blaming the certificate") {
-                    verify(exactly = 0) { sslValidator.validateHttps(any(), any()) }
+                    verify(exactly = 0) { sslValidator.validateHttps(any(), any(), any()) }
                     verify(exactly = 0) { dbEventHandler.handleSSLMonitorEvent(any()) }
                 }
             }
@@ -232,8 +232,19 @@ class SSLCheckerTest(
                 sslCheckerWith(dbEventHandler).check(monitor)
 
                 then("the certificate should be validated through the proxy") {
-                    verify { sslValidator.validateHttps(monitor.url.toUri(), configuredProxy) }
+                    verify { sslValidator.validateHttps(monitor.url.toUri(), false, configuredProxy) }
                     verify(exactly = 1) { dbEventHandler.handleSSLMonitorEvent(any()) }
+                }
+            }
+
+            `when`("its URL is sensitive") {
+                val monitor = createHttpMonitor(monitorRepository, sensitiveUrl = true)
+                mockValidationResult(SslStatus.VALID)
+
+                sslCheckerWith(mockk(relaxed = true)).check(monitor)
+
+                then("the validator should know about it") {
+                    verify { sslValidator.validateHttps(monitor.url.toUri(), true, null) }
                 }
             }
 
@@ -244,7 +255,7 @@ class SSLCheckerTest(
                 sslCheckerWith(dbEventHandler).check(monitor)
 
                 then("the check should be skipped, instead of blaming the certificate") {
-                    verify(exactly = 0) { sslValidator.validateHttps(any(), any()) }
+                    verify(exactly = 0) { sslValidator.validateHttps(any(), any(), any()) }
                     verify(exactly = 0) { dbEventHandler.handleSSLMonitorEvent(any()) }
                 }
             }
@@ -266,6 +277,6 @@ class SSLCheckerTest(
             SslStatus.WILL_EXPIRE -> SSLValidationResult.Valid(certInfo)
             SslStatus.INVALID -> SSLValidationResult.Invalid(SSLValidationError("validation error"))
         }
-        every { sslValidator.validateHttps(any(), any()) } returns mockResult
+        every { sslValidator.validateHttps(any(), any(), any()) } returns mockResult
     }
 }

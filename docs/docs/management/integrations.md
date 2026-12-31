@@ -855,7 +855,7 @@ The generic webhook message (if you don't use a custom template) has the followi
       "monitorDetailsUrl": "/http-monitors/1 (7)",
       "timestamp": "1777661064488 (3)", 
       "type": "HTTP_DOWN (4)",
-      "eventDetails": "Your monitor \"GitHub\" (https://api.github.com) is DOWN. Reason: Connect Error: Connection refused: api.github.com (5)"
+      "eventDetails": "Your monitor \"GitHub\" (https://api.github.com) is DOWN. Reason: The connection was refused (5)"
     }
     ```
     
@@ -863,7 +863,7 @@ The generic webhook message (if you don't use a custom template) has the followi
     2. **monitorName**: The name of the monitor, which must be unique. It doesn't change if the monitor gets a [display name](managing-monitors/index.md), so it's safe to use it to identify the monitor, e.g. in a URL.
     3. **timestamp**: The timestamp of the event that triggered the webhook, in milliseconds since the Unix epoch.
     4. **type**: The type of the event that triggered the webhook, which can be one of the following values: `HTTP_UP`, `HTTP_DOWN`, `PUSH_UP`, `PUSH_DOWN`, `ICMP_UP`, `ICMP_DOWN`, `TCP_UP`, `TCP_DOWN`, `DNS_UP`, `DNS_DOWN`, `DNS_RECORDS_CHANGED`, `DOCKER_UP`, `DOCKER_DOWN`, `DOCKER_CONTAINER_RESTARTED`, `SSL_VALID`, `SSL_INVALID`, `SSL_WILL_EXPIRE`.
-    5. **eventDetails**: A human-readable message with more details about the event.
+    5. **eventDetails**: A human-readable message with more details about the event, e.g. the reason if a monitor is DOWN.
     6. **monitorId**: A unique, numeric ID of a monitor.
     7. **monitorDetailsUrl**: The relative URL to the monitor details page in the _Kuvasz_ web interface.
     8. **monitorLabel**: The name of the monitor that is shown to people: its display name if it has one, its name otherwise. So it's never empty, and you can use it as it is in your messages.
@@ -1042,6 +1042,10 @@ integrations:
 You can **customize the payload of the requests** sent to the target URL by providing a payload template. This template can include any of the available context variables, which will be replaced with their actual values when the request is sent. This allows you to create custom payloads that fit the requirements of your target endpoint.
 
 If you send _JSON_, add `| escape(strategy="json")` to the texts that can contain any character, e.g. `{{ ctx.eventDetails | escape(strategy="json") }}`. Otherwise, some characters can make your payload invalid, or show up incorrectly in the message.
+
+!!! warning "If your webhook posts to a chat app"
+
+    The reason of a DOWN monitor and the changed DNS records can contain texts from the monitored systems, and a webhook sends them **as they are**. So if such a text contains e.g. `@everyone` or a link, the chat app may notify everyone, or show the link. The built-in integrations protect you against this, so use them if there is one for your chat app.
 
 ---
 

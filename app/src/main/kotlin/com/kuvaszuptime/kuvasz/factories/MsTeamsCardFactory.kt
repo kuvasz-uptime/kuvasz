@@ -5,26 +5,22 @@ import com.kuvaszuptime.kuvasz.models.events.DnsRecordsChangedEvent
 import com.kuvaszuptime.kuvasz.models.events.DockerContainerRestartedEvent
 import com.kuvaszuptime.kuvasz.models.events.MaintenanceWindowEvent
 import com.kuvaszuptime.kuvasz.models.events.SSLMonitorEvent
-import com.kuvaszuptime.kuvasz.models.events.StructuredDnsMonitorDownMessage
 import com.kuvaszuptime.kuvasz.models.events.StructuredDnsMonitorUpMessage
 import com.kuvaszuptime.kuvasz.models.events.StructuredDnsRecordsChangedMessage
 import com.kuvaszuptime.kuvasz.models.events.StructuredDockerContainerRestartedMessage
-import com.kuvaszuptime.kuvasz.models.events.StructuredDockerMonitorDownMessage
 import com.kuvaszuptime.kuvasz.models.events.StructuredDockerMonitorUpMessage
+import com.kuvaszuptime.kuvasz.models.events.StructuredDownMessage
 import com.kuvaszuptime.kuvasz.models.events.StructuredHttpMonitorUpMessage
-import com.kuvaszuptime.kuvasz.models.events.StructuredIcmpMonitorDownMessage
 import com.kuvaszuptime.kuvasz.models.events.StructuredIcmpMonitorUpMessage
 import com.kuvaszuptime.kuvasz.models.events.StructuredMaintenanceEndMessage
 import com.kuvaszuptime.kuvasz.models.events.StructuredMaintenanceMessage
 import com.kuvaszuptime.kuvasz.models.events.StructuredMaintenanceStartMessage
-import com.kuvaszuptime.kuvasz.models.events.StructuredMonitorDownMessage
 import com.kuvaszuptime.kuvasz.models.events.StructuredMonitorMessage
 import com.kuvaszuptime.kuvasz.models.events.StructuredPushMonitorUpMessage
 import com.kuvaszuptime.kuvasz.models.events.StructuredSSLInvalidMessage
 import com.kuvaszuptime.kuvasz.models.events.StructuredSSLMessage
 import com.kuvaszuptime.kuvasz.models.events.StructuredSSLValidMessage
 import com.kuvaszuptime.kuvasz.models.events.StructuredSSLWillExpireMessage
-import com.kuvaszuptime.kuvasz.models.events.StructuredTcpMonitorDownMessage
 import com.kuvaszuptime.kuvasz.models.events.StructuredTcpMonitorUpMessage
 import com.kuvaszuptime.kuvasz.models.events.UptimeMonitorEvent
 import com.kuvaszuptime.kuvasz.models.events.formatters.MessageSeverity
@@ -101,20 +97,16 @@ class MsTeamsCardFactory {
     private fun StructuredMonitorMessage.toDetails(): List<String> = when (this) {
         is StructuredHttpMonitorUpMessage -> listOfNotNull(latency, previousDownTime)
         is StructuredPushMonitorUpMessage -> listOfNotNull(previousDownTime)
-        is StructuredMonitorDownMessage -> listOfNotNull(previousUpTime)
+        is StructuredDownMessage -> listOfNotNull(error.withoutLinks(), extraDetail, previousUpTime)
         is StructuredIcmpMonitorUpMessage -> listOfNotNull(latency, packetLoss, previousDownTime)
-        is StructuredIcmpMonitorDownMessage -> listOfNotNull(packetLoss, previousUpTime)
         is StructuredTcpMonitorUpMessage -> listOfNotNull(latency, previousDownTime)
-        is StructuredTcpMonitorDownMessage -> listOfNotNull(previousUpTime)
         is StructuredDnsMonitorUpMessage -> listOfNotNull(latency, previousDownTime)
-        is StructuredDnsMonitorDownMessage -> listOfNotNull(previousUpTime)
         is StructuredDockerMonitorUpMessage -> listOfNotNull(previousDownTime)
-        is StructuredDockerMonitorDownMessage -> listOfNotNull(previousUpTime)
     }
 
     private fun StructuredSSLMessage.toDetails(): List<String> = when (this) {
         is StructuredSSLValidMessage -> listOfNotNull(previousInvalidEvent)
-        is StructuredSSLInvalidMessage -> listOfNotNull(error, previousValidEvent)
+        is StructuredSSLInvalidMessage -> listOfNotNull(error.withoutLinks(), previousValidEvent)
         is StructuredSSLWillExpireMessage -> listOf(validUntil)
     }
 
@@ -124,9 +116,12 @@ class MsTeamsCardFactory {
     }
 
     private fun StructuredDnsRecordsChangedMessage.toDetails(): List<String> =
-        listOfNotNull(details.takeIf { it.isNotBlank() })
+        listOfNotNull(details.takeIf { it.isNotBlank() }?.withoutLinks())
 
     private fun StructuredDockerContainerRestartedMessage.toDetails(): List<String> = listOf(details)
+
+    // Teams would turn "[text](url)" into a link, and these texts can contain anything that comes from outside
+    private fun String.withoutLinks(): String = replace("](", "] (")
 
     private fun String.toCardText(): String = replace(NEWLINES, "\n\n")
 }

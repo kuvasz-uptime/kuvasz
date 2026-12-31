@@ -291,8 +291,7 @@ class HttpResponseBodyCheckerTest : ShouldSpec({
             result shouldBe HttpCheckResult.Finished
             upSubscriber.assertNoValues()
             downSubscriber.assertSingleError<ExpectedKeywordNotFoundException>(
-                "Error while checking response body for monitor with ID: ${monitor.id}, " +
-                    "expected keyword: keyword, error: Error getting body"
+                "The response body could not be checked"
             )
             verify { mockDbEventHandler.handleUptimeMonitorEvent(any<HttpMonitorDownEvent>()) }
         }

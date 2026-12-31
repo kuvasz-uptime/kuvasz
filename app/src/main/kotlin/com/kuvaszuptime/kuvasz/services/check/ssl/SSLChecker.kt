@@ -45,7 +45,7 @@ class SSLChecker(
             return
         }
         val previousEvent = sslEventRepository.getPreviousEventByMonitorId(monitorId = monitor.id)
-        when (val result = sslValidator.validateHttps(url.toUri(), proxy)) {
+        when (val result = sslValidator.validateHttps(url.toUri(), monitor.sensitiveUrl, proxy)) {
             is SSLValidationResult.Invalid ->
                 SSLInvalidEvent(
                     monitor = monitor,

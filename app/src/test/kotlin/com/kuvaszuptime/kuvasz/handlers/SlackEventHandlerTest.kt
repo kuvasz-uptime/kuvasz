@@ -298,7 +298,7 @@ class SlackEventHandlerTest(
                     verify(inverse = true) { webhookServiceSpy.sendMessage(disabledSlackConfig, any()) }
 
                     slot.forAll { message ->
-                        message shouldBe "🚨 *Your monitor \"${monitor.name}\" is DOWN*"
+                        message shouldBe "🚨 *Your monitor \"${monitor.name}\" is DOWN*\n_Reason: irrelevant_"
                     }
                 }
             }
@@ -345,7 +345,7 @@ class SlackEventHandlerTest(
                     val slot = slot<String>()
 
                     verify(exactly = 1) { webhookServiceSpy.sendMessage(globalSlackConfig, capture(slot)) }
-                    slot.captured shouldBe "🚨 *Your monitor \"${monitor.name}\" is DOWN*"
+                    slot.captured shouldBe "🚨 *Your monitor \"${monitor.name}\" is DOWN*\n_Reason: First error_"
                 }
             }
 
@@ -370,7 +370,7 @@ class SlackEventHandlerTest(
                     val notificationsSent = mutableListOf<String>()
 
                     verify(exactly = 2) { webhookServiceSpy.sendMessage(globalSlackConfig, capture(notificationsSent)) }
-                    notificationsSent[0] shouldBe "🚨 *Your monitor \"${monitor.name}\" is DOWN*"
+                    notificationsSent[0] shouldBe "🚨 *Your monitor \"${monitor.name}\" is DOWN*\n_Reason: First error_"
                     notificationsSent[1] shouldStartWith "✅ *Your monitor \"${monitor.name}\" is UP*\nWas down for "
                 }
             }
@@ -397,7 +397,7 @@ class SlackEventHandlerTest(
 
                     verify(exactly = 1) { webhookServiceSpy.sendMessage(globalSlackConfig, capture(notificationSent)) }
                     notificationSent.captured shouldStartWith
-                        "🚨 *Your monitor \"${monitor.name}\" is DOWN*\nWas up for "
+                        "🚨 *Your monitor \"${monitor.name}\" is DOWN*\n_Reason: irrelevant_\nWas up for "
                 }
             }
         }

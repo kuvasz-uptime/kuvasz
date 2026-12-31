@@ -1,5 +1,6 @@
 package com.kuvaszuptime.kuvasz.services
 
+import com.kuvaszuptime.kuvasz.i18n.Messages
 import com.kuvaszuptime.kuvasz.DatabaseBehaviorSpec
 import com.kuvaszuptime.kuvasz.jooq.enums.HttpMethod
 import com.kuvaszuptime.kuvasz.jooq.tables.MaintenanceWindow.MAINTENANCE_WINDOW
@@ -27,7 +28,6 @@ import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldBeEmpty
-import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
 import io.kotest.matchers.string.shouldStartWith
 import io.micronaut.http.HttpHeaders
@@ -49,6 +49,7 @@ import org.mockserver.model.HttpResponse.response
 import org.mockserver.model.NottableString.not
 import org.mockserver.model.NottableString.string
 import org.mockserver.verify.VerificationTimes
+import java.net.ServerSocket
 import java.util.concurrent.TimeUnit
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -232,8 +233,9 @@ class UptimeCheckerE2ETest(
                     val expectedEvent = subscriber.awaitCount(1).values().first()
 
                     expectedEvent.monitor.id shouldBe monitor.id
-                    expectedEvent.error.message.shouldNotBeNull() shouldContain
-                        "The check through the proxy \"unresolvable-proxy\" failed"
+                    expectedEvent.toStructuredMessage().error shouldBe Messages.reasonExplanation(
+                        Messages.proxyCheckFailed("unresolvable-proxy", Messages.checkErrorUnknownHost())
+                    )
                     mockServer.verify(request, VerificationTimes.never())
                 }
             }
@@ -1074,6 +1076,7 @@ class UptimeCheckerE2ETest(
                     expectedEvent.status shouldBe HttpStatus.BAD_GATEWAY
                     expectedEvent.monitor.id shouldBe monitor.id
                     expectedEvent.error.message shouldBe "Bad Gateway"
+                    expectedEvent.toStructuredMessage().error shouldBe "Reason: 502 Bad Gateway"
 
                     mockServer.verifyRequest(request, exactly = 3)
                 }
@@ -1100,7 +1103,9 @@ class UptimeCheckerE2ETest(
 
                     expectedEvent.status.shouldBeNull()
                     expectedEvent.monitor.id shouldBe monitor.id
-                    expectedEvent.error.message shouldBe "Connection closed before response was received"
+                    expectedEvent.error.cause?.message shouldBe "Connection closed before response was received"
+                    expectedEvent.toStructuredMessage().error shouldBe
+                        Messages.reasonExplanation(Messages.checkErrorConnectionClosed())
                 }
             }
 
@@ -1109,6 +1114,7 @@ class UptimeCheckerE2ETest(
                     repository = monitorRepository,
                     url = "https://34hkl2jklvd.com/some-path",
                     requestMethod = HttpMethod.HEAD,
+                    sensitiveUrl = true,
                 )
                 val subscriber = TestSubscriber<HttpMonitorDownEvent>()
                 eventDispatcher.subscribeToHttpMonitorDownEvents { it.forwardToSubscriber(subscriber) }
@@ -1120,7 +1126,27 @@ class UptimeCheckerE2ETest(
 
                     expectedEvent.status.shouldBeNull()
                     expectedEvent.monitor.id shouldBe monitor.id
-                    expectedEvent.error.message shouldBe "Connect Error: 34hkl2jklvd.com"
+                    expectedEvent.error.cause?.message shouldBe "Connect Error: 34hkl2jklvd.com"
+                    expectedEvent.toStructuredMessage().error shouldBe
+                        Messages.reasonExplanation(Messages.checkErrorUnknownHost())
+                }
+            }
+
+            `when`("it checks a monitor that refuses the connection") {
+                val closedPort = ServerSocket(0).use { it.localPort }
+                val monitor = createHttpMonitor(
+                    repository = monitorRepository,
+                    url = "http://localhost:$closedPort/some-path",
+                    sensitiveUrl = true,
+                )
+                val subscriber = TestSubscriber<HttpMonitorDownEvent>()
+                eventDispatcher.subscribeToHttpMonitorDownEvents { it.forwardToSubscriber(subscriber) }
+
+                uptimeChecker.check(monitor)
+
+                then("the reason should not contain the target") {
+                    subscriber.awaitCount(1).values().first().toStructuredMessage().error shouldBe
+                        Messages.reasonExplanation(Messages.checkErrorConnectionRefused())
                 }
             }
 

@@ -129,7 +129,7 @@ The same is available through the API, at `GET /api/v2/proxies`, and through the
 - **HTTP proxies are always asked to open a tunnel** with `CONNECT host:port`, for plain `http://` targets as well, not only for `https://` ones (see the [**limitations**](#limitations) about what this means for some proxies).
 - For **HTTPS targets**, TLS is established **inside the tunnel, end to end** between _Kuvasz_ and the target, so the certificate of the target is validated exactly the same way as over a direct connection, and the proxy can't see (or alter) the traffic. **HTTP/2** works through the tunnel too.
 - The **latency of a TCP monitor** covers reaching the proxy and the **establishment of the tunnel**, since the time the proxy takes to connect to the target can't be told apart from the rest. Keep it in mind when you set a [latency threshold](tcp-monitors.md#latency-threshold).
-- The errors of a proxied check tell which proxy was involved, e.g. _"The check through the proxy "corporate-egress" failed: The proxy refused to connect to example.com:8080: HTTP/1.1 403 Forbidden"_, or _"... The SOCKS5 proxy could not connect to db.office.local:5432: connection refused (0x05)"_.
+- The errors of a proxied check tell which proxy was involved, e.g. _"The check through the proxy "corporate-egress" failed: The proxy refused the connection: 403 Forbidden"_, or _"... The proxy refused the connection: connection refused (0x05)"_.
 - Every proxy has its **own connection pool**, so a connection opened through one proxy is **never reused** by a monitor that is checked through another one (or directly). If you point a monitor to another proxy, its very next check takes the new route.
 
 ## Limitations

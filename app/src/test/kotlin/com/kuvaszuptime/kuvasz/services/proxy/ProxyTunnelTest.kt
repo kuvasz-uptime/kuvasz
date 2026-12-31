@@ -28,16 +28,18 @@ import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.SocketTimeoutException
+import java.security.cert.X509Certificate
 import java.util.Base64
 import java.util.Locale
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLContext
 import javax.net.ssl.X509TrustManager
-import java.security.cert.X509Certificate
-import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
 private const val TIMEOUT_MS = 2_000
+
+private const val TLS_TIMEOUT_MS = 15_000
 private const val BANNER = "BANNER"
 private const val TRICKLED_BYTES = 40
 private const val TRICKLE_DELAY_MS = 50L
@@ -235,6 +237,16 @@ class ProxyTunnelTest : ShouldSpec({
             val exception = shouldThrow<IOException> { openThrough(fake, ProxyType.HTTP) }
 
             exception.message shouldBe "The proxy sent an invalid response to CONNECT: [SSH-2.0-OpenSSH_9.6]"
+        }
+
+        should("reject a response with a negative status code") {
+            val fake = FakeProxy { input, output ->
+                input.readHead()
+                output.send("HTTP/1.1 -5 Whatever\r\n\r\n")
+            }
+            val exception = shouldThrow<IOException> { openThrough(fake, ProxyType.HTTP) }
+
+            exception.message shouldBe "The proxy sent an invalid response to CONNECT: [HTTP/1.1 -5 Whatever]"
         }
 
         should("reject a response head that never ends") {
@@ -624,7 +636,7 @@ class ProxyTunnelTest : ShouldSpec({
             // MockServer terminates the TLS of a tunnel with its own certificate, which is fine to trust blindly here
             val trustAll = SSLContext.getInstance("TLS").apply { init(null, arrayOf(TrustAllManager), null) }
             val tunnel = TUNNEL
-                .open(proxy(ProxyType.HTTP, authProxy.port, CREDENTIALS), "localhost", target.port, TIMEOUT_MS)
+                .open(proxy(ProxyType.HTTP, authProxy.port, CREDENTIALS), "localhost", target.port, TLS_TIMEOUT_MS)
             val tls = trustAll.socketFactory.createSocket(tunnel, "localhost", target.port, true)
 
             tls.get("/hello-tls") shouldEndWith "hi"

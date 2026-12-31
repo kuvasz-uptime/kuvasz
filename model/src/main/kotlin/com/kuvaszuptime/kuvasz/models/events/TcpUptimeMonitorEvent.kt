@@ -35,7 +35,7 @@ data class TcpMonitorDownEvent(
 
     override val uptimeStatus = UptimeStatus.DOWN
 
-    override fun toStructuredMessage() = StructuredTcpMonitorDownMessage(
+    override fun toStructuredMessage() = StructuredMonitorDownMessage(
         summary = Messages.yourTcpMonitorIsDown(monitor.effectiveName),
         error = Messages.reasonExplanation(error),
         previousUpTime = getEndedEventDuration().toDurationString()?.let { Messages.wasUpFor(it) },

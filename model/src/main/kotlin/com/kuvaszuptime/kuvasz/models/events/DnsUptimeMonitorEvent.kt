@@ -35,7 +35,7 @@ data class DnsMonitorDownEvent(
 
     override val uptimeStatus = UptimeStatus.DOWN
 
-    override fun toStructuredMessage() = StructuredDnsMonitorDownMessage(
+    override fun toStructuredMessage() = StructuredMonitorDownMessage(
         summary = Messages.yourDnsMonitorIsDown(monitor.effectiveName),
         error = Messages.reasonExplanation(error),
         previousUpTime = getEndedEventDuration().toDurationString()?.let { Messages.wasUpFor(it) },

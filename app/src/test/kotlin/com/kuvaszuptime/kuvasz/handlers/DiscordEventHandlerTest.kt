@@ -306,7 +306,7 @@ class DiscordEventHandlerTest(
                     verify(inverse = true) { webhookServiceSpy.sendMessage(disabledDiscordConfig, any()) }
 
                     slot.forAll { message ->
-                        message shouldBe "🚨 **Your monitor \"${monitor.name}\" is DOWN**"
+                        message shouldBe "🚨 **Your monitor \"${monitor.name}\" is DOWN**\n*Reason: down error*"
                     }
                 }
             }
@@ -353,7 +353,7 @@ class DiscordEventHandlerTest(
                     val slot = slot<String>()
 
                     verify(exactly = 1) { webhookServiceSpy.sendMessage(globalDiscordConfig, capture(slot)) }
-                    slot.captured shouldBe "🚨 **Your monitor \"${monitor.name}\" is DOWN**"
+                    slot.captured shouldBe "🚨 **Your monitor \"${monitor.name}\" is DOWN**\n*Reason: First error*"
                 }
             }
 
@@ -384,7 +384,7 @@ class DiscordEventHandlerTest(
                         )
                     }
                     notificationsSent[0] shouldBe
-                        "🚨 **Your monitor \"${monitor.name}\" is DOWN**"
+                        "🚨 **Your monitor \"${monitor.name}\" is DOWN**\n*Reason: error*"
                     notificationsSent[1] shouldStartWith
                         "✅ **Your monitor \"${monitor.name}\" is UP**\nWas down for "
                 }
@@ -417,7 +417,7 @@ class DiscordEventHandlerTest(
                         )
                     }
                     notificationSent.captured shouldStartWith
-                        "🚨 **Your monitor \"${monitor.name}\" is DOWN**\nWas up for "
+                        "🚨 **Your monitor \"${monitor.name}\" is DOWN**\n*Reason: missed heartbeat*\nWas up for "
                 }
             }
         }

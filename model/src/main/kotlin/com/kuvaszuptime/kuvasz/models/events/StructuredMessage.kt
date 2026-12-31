@@ -6,6 +6,27 @@ sealed class StructuredMessage {
 
 sealed class StructuredMonitorMessage : StructuredMessage()
 
+sealed class StructuredDownMessage : StructuredMonitorMessage() {
+    abstract val error: String
+    abstract val previousUpTime: String?
+    open val extraDetail: String? = null
+}
+
+data class StructuredMonitorDownMessage(
+    override val summary: String,
+    override val error: String,
+    override val previousUpTime: String?,
+) : StructuredDownMessage()
+
+data class StructuredIcmpMonitorDownMessage(
+    override val summary: String,
+    override val error: String,
+    val packetLoss: String,
+    override val previousUpTime: String?,
+) : StructuredDownMessage() {
+    override val extraDetail: String = packetLoss
+}
+
 data class StructuredPushMonitorUpMessage(
     override val summary: String,
     val previousDownTime: String?,
@@ -18,34 +39,15 @@ data class StructuredIcmpMonitorUpMessage(
     val previousDownTime: String?,
 ) : StructuredMonitorMessage()
 
-data class StructuredIcmpMonitorDownMessage(
-    override val summary: String,
-    val error: String,
-    val packetLoss: String,
-    val previousUpTime: String?,
-) : StructuredMonitorMessage()
-
 data class StructuredTcpMonitorUpMessage(
     override val summary: String,
     val latency: String?,
     val previousDownTime: String?,
 ) : StructuredMonitorMessage()
 
-data class StructuredTcpMonitorDownMessage(
-    override val summary: String,
-    val error: String,
-    val previousUpTime: String?,
-) : StructuredMonitorMessage()
-
 data class StructuredDockerMonitorUpMessage(
     override val summary: String,
     val previousDownTime: String?,
-) : StructuredMonitorMessage()
-
-data class StructuredDockerMonitorDownMessage(
-    override val summary: String,
-    val error: String,
-    val previousUpTime: String?,
 ) : StructuredMonitorMessage()
 
 data class StructuredDnsMonitorUpMessage(
@@ -54,22 +56,10 @@ data class StructuredDnsMonitorUpMessage(
     val previousDownTime: String?,
 ) : StructuredMonitorMessage()
 
-data class StructuredDnsMonitorDownMessage(
-    override val summary: String,
-    val error: String,
-    val previousUpTime: String?,
-) : StructuredMonitorMessage()
-
 data class StructuredHttpMonitorUpMessage(
     override val summary: String,
     val latency: String,
     val previousDownTime: String?,
-) : StructuredMonitorMessage()
-
-data class StructuredMonitorDownMessage(
-    override val summary: String,
-    val error: String,
-    val previousUpTime: String?,
 ) : StructuredMonitorMessage()
 
 data class StructuredRedirectMessage(
