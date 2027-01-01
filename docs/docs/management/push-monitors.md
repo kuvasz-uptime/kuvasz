@@ -195,11 +195,26 @@ If you're using YAML, or the API, the format is `"{type}:{name}"`, where `type` 
 
     **Global integrations** can be explicitly added too, which is handy if you're about to **make them non-global later**, but you want to make sure that they will be assigned to certain monitors even after the change.
 
+### Ignore connectivity check
+
+<!-- md:version 4.5.0 -->
+<!-- md:default `false` -->
+<!-- md:type boolean -->
+<!-- md:yaml_prop `ignore-connectivity-check` -->
+
+Whether the monitor should be checked **even while the** [**connectivity check**](../features/connectivity-check.md) **considers _Kuvasz_ to be disconnected**. Defaults to false, which means the monitor is suspended together with all the others during an outage.
+
+Enable it for monitors that **don't depend on the outbound connectivity** of _Kuvasz_ at all — a service on the same LAN, in the same cluster, or on the very same host. Those keep working during an internet outage, so suspending them would only **hide a real failure** from you.
+
+!!!info
+
+    This flag has **no effect at all** when the [connectivity check](../setup/configuration.md#connectivity-check) is disabled, which is the default. You can set it freely regardless, so it's already in place if you decide to turn the feature on later.
+
 ## Sending heartbeats / signaling failures
 
 You need to **fire HTTP requests** against your _Kuvasz_ instance in order to **send a heartbeat** and you can optionally **signal a failure** of your monitor too. 
 
-Heartbeats will make your monitors "UP", and manual failures will immediately make them "DOWN" (besides the automatic background checks of course that will mark it as "DOWN" anyway if a heartbeat hasn't been received for the configured period).
+Heartbeats will make your monitors "UP", and manual failures will make them "DOWN" immediately, or once their [failure count threshold](#failure-count-threshold) is reached (besides the automatic background checks of course that will mark it as "DOWN" anyway if a heartbeat hasn't been received for the configured period).
 
 These endpoints are not protected by any authentication mechanism, the client secret is not just an identifier for the monitor, but also something that implicitly authenticates the request.
 
@@ -213,9 +228,9 @@ curl '[YOUR_HOST]/api/v2/push-monitors/heartbeats/[CLIENT_SECRET]'
 
 ### Failure
 
-Just like for the heartbeats, you can also use either a `POST` or a `GET` request on `/api/v2/push-monitors/heartbeats/{clientSecret}/failure`. The two differences are, that:
+Just like for the heartbeats, you can also use either a `POST` or a `GET` request on `/api/v2/push-monitors/heartbeats/{clientSecret}/failure`. There are two differences:
 
-- sending failures are not necessary, monitors with missed heartbeats will be marked as "DOWN" automatically
+- sending failures is not necessary, monitors with missed heartbeats will be marked as "DOWN" automatically
 - the POST request's **body can contain an optional `error` field** in case you would like to provide more details about the failure (e.g. the cause of the failure that is only known by the client).
 
 ```bash
@@ -231,21 +246,6 @@ If the failure makes the monitor DOWN, your error message is shown in the **noti
 !!!tip
 
     You can also find these details in the [**API documentation**](https://api-docs.kuvasz-uptime.dev).
-
-### Ignore connectivity check
-
-<!-- md:version 4.5.0 -->
-<!-- md:default `false` -->
-<!-- md:type boolean -->
-<!-- md:yaml_prop `ignore-connectivity-check` -->
-
-Whether the monitor should be checked **even while the** [**connectivity check**](../features/connectivity-check.md) **considers _Kuvasz_ to be disconnected**. Defaults to false, which means the monitor is suspended together with all the others during an outage.
-
-Enable it for monitors that **don't depend on the outbound connectivity** of _Kuvasz_ at all — a service on the same LAN, in the same cluster, or on the very same host. Those keep working during an internet outage, so suspending them would only **hide a real failure** from you.
-
-!!!info
-
-    This flag has **no effect at all** when the [connectivity check](../setup/configuration.md#connectivity-check) is disabled, which is the default. You can set it freely regardless, so it's already in place if you decide to turn the feature on later.
 
 ## Common operations
 

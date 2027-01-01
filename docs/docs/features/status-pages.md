@@ -11,7 +11,7 @@ Status pages are one of the key features of a proper monitoring system. They hel
 
 ## What can be configured? <!-- md:config ../management/status-pages.md -->
 
-There are two types of status pages available: the **default, built-in one, that contains every enabled monitors automatically** (as long as you have [100 enabled monitors or fewer](../management/status-pages.md#the-default-status-page)). The other type is a **custom status page**, which allows you to select the monitors you would like to display.
+There are two types of status pages available: the **default, built-in one, that contains every enabled monitor automatically** (as long as you have [100 enabled monitors or fewer](../management/status-pages.md#the-default-status-page)). The other type is a **custom status page**, which allows you to select the monitors you would like to display.
 Both types support the following features:
 
 - **Public or private access**: You can choose to make your status page public, or make it available only to authenticated users.
@@ -29,6 +29,6 @@ Both types support the following features:
 
 !!!tip 
 
-    You can **choose how would like to manage** your status pages: via the _Web UI_, the _REST API_, or with a _YAML configuration_ file. For more information, please refer to the [**Status pages management**](../management/status-pages.md) section of the documentation.
+    You can **choose how you would like to manage** your status pages: via the _Web UI_, the _REST API_, or with a _YAML configuration_ file. For more information, please refer to the [**Status pages management**](../management/status-pages.md) section of the documentation.
 
 ![Status page configuration](../images/ui/create_status_page.webp){ loading=lazy }

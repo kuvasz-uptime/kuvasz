@@ -190,6 +190,25 @@ Whether the monitor is enabled or not. If it's disabled, it won't be checked, an
 
 Whether the latency history is enabled or not. If it's disabled, the monitor **won't record the measured latency**. If you disable it on a monitor that has already recorded latency history, the **existing history will be deleted**.
 
+### Ignore connectivity check
+
+<!-- md:version 4.5.0 -->
+<!-- md:default `false` -->
+<!-- md:type boolean -->
+<!-- md:yaml_prop `ignore-connectivity-check` -->
+
+Whether the monitor should be checked **even while the** [**connectivity check**](../features/connectivity-check.md) **considers _Kuvasz_ to be disconnected**. Defaults to false, which means the monitor is suspended together with all the others during an outage.
+
+Enable it for monitors that **don't depend on the outbound connectivity** of _Kuvasz_ at all — a service on the same LAN, in the same cluster, or on the very same host. Those keep working during an internet outage, so suspending them would only **hide a real failure** from you.
+
+!!!info
+
+    This flag has **no effect at all** when the [connectivity check](../setup/configuration.md#connectivity-check) is disabled, which is the default. You can set it freely regardless, so it's already in place if you decide to turn the feature on later.
+
+!!!tip "Monitors checked through a proxy"
+
+    The connectivity check never goes through a [proxy](proxies.md), so it's usually a good idea to enable this flag for the monitors that are checked through one. See [**Proxies and the connectivity check**](proxies.md#proxies-and-the-connectivity-check) for the details.
+
 ## Request settings
 
 ### Request method
@@ -287,9 +306,10 @@ Whether the monitor should send a `Cache-Control: no-cache` header with the requ
 <!-- md:type map -->
 <!-- md:yaml_prop `request-headers` -->
 
-A set of request headers to send with the request. This is useful if you need to set **specific headers for the request**, like `Host`, `Authorization`, etc. The headers will be sent as-is, without any parsing (unless a value is a [template](#templates-in-the-values)), the only requirement is that the keys must be valid HTTP header names as defined by RFC 9110 (see the ABNF grammar for a token, Sections 5.1 and 5.6.2) : It must contain one or more letter, or digit, or the following symbol : 
+A set of request headers to send with the request. This is useful if you need to set **specific headers for the request**, like `Host`, `Authorization`, etc. The headers will be sent as-is, without any parsing (unless a value is a [template](#templates-in-the-values)), the only requirement is that the keys must be valid HTTP header names as defined by RFC 9110 (see the ABNF grammar for a token, Sections 5.1 and 5.6.2): they must contain at least one character, and only letters, digits and these symbols:
+
 ```
-! # $ % & '' * + - . ^ _ ` | ~
+! # $ % & ' * + - . ^ _ ` | ~
 ```
 !!! info "Default headers"
 
@@ -423,7 +443,7 @@ If the monitor [**follows redirects**](#follow-redirects), this is checked on **
 
 !!! warning "Redirects"
 
-    If the monitor is set to follows redirects, **every intermediate request's status code** will be checked against this list. 
+    If the monitor is set to follow redirects, **every intermediate request's status code** will be checked against this list. 
 
     Therefore if you want to allow redirects, and you would also like to explicitly specify the expected status codes, you have to **add the right `3xx` status codes to this list** as well, otherwise the monitor will alert you about the redirect responses.
 
@@ -472,7 +492,7 @@ The maximum response time in **milliseconds** that the monitor should accept. If
 
 !!! warning
     
-    Keep in mind that there is **another configuration option** that could **interfere with the monitor's response time threshold**, the global [read timeout setting](../setup/configuration.md#http-check-timeout). If the global value is lower than the monitor's response time threshold, than the global one will be effective.
+    Keep in mind that there is **another configuration option** that could **interfere with the monitor's response time threshold**, the global [read timeout setting](../setup/configuration.md#http-check-timeout). If the global value is lower than the monitor's response time threshold, then the global one will be effective.
 
 ### Expected headers
 
@@ -480,9 +500,10 @@ The maximum response time in **milliseconds** that the monitor should accept. If
 <!-- md:type map -->
 <!-- md:yaml_prop `expected-headers` -->
 
-A set of expected response headers that the monitor should check for in the response. If any of the **expected headers are missing or have different values**, the monitor will alert you about it. The header names will be checked in a case-insensitive manner, but the values will be checked as-is, without any parsing, trimming or normalization. The keys must be valid HTTP header names as defined by RFC 9110 (see the ABNF grammar for a token, Sections 5.1 and 5.6.2) : It must contain one or more letter, or digit, or the following symbol : 
+A set of expected response headers that the monitor should check for in the response. If any of the **expected headers are missing or have different values**, the monitor will alert you about it. The header names will be checked in a case-insensitive manner, but the values will be checked as-is, without any parsing, trimming or normalization. The keys must be valid HTTP header names as defined by RFC 9110 (see the ABNF grammar for a token, Sections 5.1 and 5.6.2): they must contain at least one character, and only letters, digits and these symbols:
+
 ```
-! # $ % & '' * + - . ^ _ ` | ~
+! # $ % & ' * + - . ^ _ ` | ~
 ```
 
 ### Failure count threshold
@@ -517,6 +538,10 @@ The **number of days before the SSL certificate expires** that the monitor shoul
 
     If you're using _Let's Encrypt_ certificates, you can set this to a lower value, like 20 days, because most of the automated renewal tools **will renew the certificate** at least **30 days before** the expiry date, so you will be notified only if something goes wrong with the automated renewal process.
 
+!!!tip "Using your own certificate authority?"
+
+    _Kuvasz_ reports these certificates as invalid, until you [**add your root certificate**](examples.md#providing-a-custom-root-certificate-for-ssl-checks).
+
 ## Integrations <!-- md:config ../management/integrations.md -->
 
 <!-- md:version 2.0.0 -->
@@ -534,30 +559,11 @@ If you're using YAML, or the API, the format is `"{type}:{name}"`, where `type` 
 
     **Global integrations** can be explicitly added too, which is handy if you're about to **make them non-global later**, but you want to make sure that they will be assigned to certain monitors even after the change.
 
-### Ignore connectivity check
-
-<!-- md:version 4.5.0 -->
-<!-- md:default `false` -->
-<!-- md:type boolean -->
-<!-- md:yaml_prop `ignore-connectivity-check` -->
-
-Whether the monitor should be checked **even while the** [**connectivity check**](../features/connectivity-check.md) **considers _Kuvasz_ to be disconnected**. Defaults to false, which means the monitor is suspended together with all the others during an outage.
-
-Enable it for monitors that **don't depend on the outbound connectivity** of _Kuvasz_ at all — a service on the same LAN, in the same cluster, or on the very same host. Those keep working during an internet outage, so suspending them would only **hide a real failure** from you.
-
-!!!info
-
-    This flag has **no effect at all** when the [connectivity check](../setup/configuration.md#connectivity-check) is disabled, which is the default. You can set it freely regardless, so it's already in place if you decide to turn the feature on later.
-
-!!!tip "Monitors checked through a proxy"
-
-    The connectivity check never goes through a [proxy](proxies.md), so it's usually a good idea to enable this flag for the monitors that are checked through one. See [**Proxies and the connectivity check**](proxies.md#proxies-and-the-connectivity-check) for the details.
-
 ## Common operations
 
 ### Toggling a monitor
 
-You can **enable or disable a monitor** at any time, which will toggle the whole monitor, including the SSL checks and latency history. This is useful if you want to temporarily stop monitoring a specific endpoint without deleting it.
+You can **enable or disable a monitor** at any time, which will toggle the whole monitor, including the SSL checks. This is useful if you want to temporarily stop monitoring a specific endpoint without deleting it.
 
 Disabled monitors **won't be counted in the cumulated metrics**, like uptime ratio.
 

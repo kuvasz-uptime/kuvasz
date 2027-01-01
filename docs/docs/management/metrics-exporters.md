@@ -29,7 +29,7 @@ _Don't forget to restart the container in both cases!_
 
 ## Exported metrics
 
-Currently the following metrics are exported, but all of them is **disabled by default**, you can enable them one by one, tailored to your needs.
+Currently the following metrics are exported, but all of them are **disabled by default**, you can enable them one by one, tailored to your needs.
 
 Metrics have the following **labels/tags**, that you can use to filter/group them in your monitoring backend, but not
 every metric has all of them:

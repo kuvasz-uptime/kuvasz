@@ -131,7 +131,7 @@ Don't turn it on if you also open _Kuvasz_ over plain HTTP, because you **won't 
     MICRONAUT_SECURITY_TOKEN_JWT_SIGNATURES_SECRET_GENERATOR_SECRET=change-me-to-a-random-text-of-32-characters-or-more
     ```
 
-The secret used to **sign the JWT** that backs the web UI session. By default _Kuvasz_ generates a **new random secret on every startup**, which makes the **sessions don't survive a restart** - every logged in user has to log in again after _Kuvasz_ is restarted.
+The secret used to **sign the JWT** that backs the web UI session. By default _Kuvasz_ generates a **new random secret on every startup**, which means that the **sessions don't survive a restart** - every logged in user has to log in again after _Kuvasz_ is restarted.
 
 If you want sessions to survive restarts, you can set a fixed one.
 
@@ -227,7 +227,7 @@ This key is **separate** from the [REST API key](#api-key) on purpose: the `/mcp
 ### Logging failed authentications
 
 <!-- md:version 4.11.0 -->
-<!-- md:default false -->
+<!-- md:default `false` -->
 <!-- md:type `boolean` -->
 
 === "YAML"
@@ -475,7 +475,7 @@ datasources:
 
 ### Host
 
-<!-- md:default localhost -->
+<!-- md:default `localhost` -->
 <!-- md:type `string` -->
 
 === "ENV"
@@ -530,7 +530,7 @@ datasources:
 
 ### Port
 
-<!-- md:default 5432 -->
+<!-- md:default `5432` -->
 <!-- md:type `number` -->
 
 === "ENV"
@@ -541,7 +541,7 @@ datasources:
 
 ### Database name
 
-<!-- md:default postgres -->
+<!-- md:default `postgres` -->
 <!-- md:type `string` -->
 
 === "ENV"
@@ -697,7 +697,7 @@ In all modes except `SMTP_PLAIN`, the server's certificate has to be trusted by 
 
 ### Timezone
 
-<!-- md:default UTC -->
+<!-- md:default `UTC` -->
 <!-- md:type `string` -->
 
 === "ENV"
@@ -711,7 +711,7 @@ The timezone to use for the application. It's recommended to set it to your **lo
 ### Event data retention
 
 <!-- md:version 2.0.0 -->
-<!-- md:default 365 -->
+<!-- md:default `365` -->
 <!-- md:type `number` -->
 
 === "YAML"
@@ -735,7 +735,7 @@ The number of days to keep the finished events in the database. After this time,
 ### Latency data retention
 
 <!-- md:version 2.0.0 -->
-<!-- md:default 7 -->
+<!-- md:default `7` -->
 <!-- md:type `number` -->
 
 === "YAML"
@@ -758,7 +758,7 @@ A longer history needs more disk, and with thousands of monitors, more CPU and m
 
 ### Event logging
 
-<!-- md:default true -->
+<!-- md:default `true` -->
 <!-- md:type `boolean` -->
 
 === "YAML"
@@ -786,7 +786,7 @@ Toggles the log based event handler, which **writes the uptime & SSL events** co
 ### Language
 
 <!-- md:version 2.0.0 -->
-<!-- md:default en -->
+<!-- md:default `en` -->
 <!-- md:type `string` -->
 
 === "YAML"
@@ -852,7 +852,7 @@ If it's enabled, AI assistants can only **read** your data through the [**MCP se
 ### Check for updates
 
 <!-- md:version 3.0.1 -->
-<!-- md:default true -->
+<!-- md:default `true` -->
 <!-- md:type `boolean` -->
 
 === "YAML"
@@ -872,7 +872,7 @@ Toggles the automatic check for new versions of _Kuvasz_. If it's enabled, the a
 ### Incident notes
 
 <!-- md:version 4.5.0 -->
-<!-- md:default true -->
+<!-- md:default `true` -->
 <!-- md:type `boolean` -->
 
 === "YAML"
@@ -892,7 +892,7 @@ Toggles whether [**incident notes**](../features/incidents.md#incident-notes) ca
 ### HTTP check timeout
 
 <!-- md:version 3.4.0 -->
-<!-- md:default 30 -->
+<!-- md:default `30` -->
 <!-- md:type `number` -->
 
 === "YAML"
@@ -912,7 +912,7 @@ The **global read timeout limit** for HTTP monitors (the default and the maximum
 ### HTTP check max redirects
 
 <!-- md:version 4.3.0 -->
-<!-- md:default 10 -->
+<!-- md:default `10` -->
 <!-- md:type `number` -->
 
 === "YAML"
@@ -1028,7 +1028,7 @@ Keep in mind that this is a per-target limit, and that a failing probe is [retri
 ### YAML max aliases
 
 <!-- md:version 4.5.0 -->
-<!-- md:default 50 -->
+<!-- md:default `50` -->
 <!-- md:type `number` -->
 
 === "ENV"

@@ -78,7 +78,7 @@ description: "Configure the default and the custom status pages of Kuvasz on the
 
         Before importing, you can enable **Simulate only (dry run)** in the UI or pass `dryRun=true` to the API. This runs the import without persisting anything and reports exactly which status pages would be imported, which would be deleted, and which referenced monitors would be skipped, so you can review everything before committing to the import.
 
-    **What happens if you add one or more status page to your YAML file?**
+    **What happens if you add one or more status pages to your YAML file?**
 
     - If there is a status page in the database that is not in the YAML file, **it will be deleted**.
     - If there is a status page in the YAML file that is not in the database, **it will be created** and added to the database.
@@ -133,7 +133,7 @@ The default status page is a special, built-in status page that **automatically 
 ### Title
 
 <!-- md:version 3.1.0 -->
-<!-- md:default System status -->
+<!-- md:default `System status` -->
 <!-- md:type string -->
 <!-- md:yaml_prop `title` -->
 
@@ -157,7 +157,7 @@ The **visible title** of the default status page, it will be displayed in the br
 ### Public access
 
 <!-- md:version 3.1.0 -->
-<!-- md:default false -->
+<!-- md:default `false` -->
 <!-- md:type boolean -->
 <!-- md:yaml_prop `public` -->
 
@@ -227,7 +227,7 @@ The URL of the **custom favicon** to be used for the default status page. If not
 ### Display categories
 
 <!-- md:version 4.4.0 -->
-<!-- md:default true -->
+<!-- md:default `true` -->
 <!-- md:type boolean -->
 <!-- md:yaml_prop `display-categories` -->
 
@@ -251,7 +251,7 @@ Whether the default status page **displays its monitors grouped into their categ
 ### Gray palette
 
 <!-- md:version 4.5.0 -->
-<!-- md:default GRAY -->
+<!-- md:default `GRAY` -->
 <!-- md:type enum: `GRAY`, `SLATE`, `ZINC`, `NEUTRAL`, `STONE`, `VIOLET`, `MIDNIGHT`, `FROST`, `OCEAN`, `SAGE`, `MOCHA`, `ROSE` -->
 <!-- md:yaml_prop `theme-base` -->
 
@@ -297,7 +297,7 @@ The **URL slug** of the custom status page, it will be used to access the page. 
 ### Public access
 
 <!-- md:version 3.1.0 -->
-<!-- md:default false -->
+<!-- md:default `false` -->
 <!-- md:type boolean -->
 <!-- md:yaml_prop `public` -->
 
@@ -366,7 +366,7 @@ status-pages:
 ### Display categories
 
 <!-- md:version 4.4.0 -->
-<!-- md:default true -->
+<!-- md:default `true` -->
 <!-- md:type boolean -->
 <!-- md:yaml_prop `display-categories` -->
 
@@ -379,13 +379,17 @@ It is useful when you group your monitors for your own sake — to select them o
 ### Gray palette
 
 <!-- md:version 4.5.0 -->
-<!-- md:default GRAY -->
+<!-- md:default `GRAY` -->
 <!-- md:type enum: `GRAY`, `SLATE`, `ZINC`, `NEUTRAL`, `STONE`, `VIOLET`, `MIDNIGHT`, `FROST`, `OCEAN`, `SAGE`, `MOCHA`, `ROSE` -->
 <!-- md:yaml_prop `theme-base` -->
 
 The **gray palette** of the page: the tint of its backgrounds, borders and secondary texts, in both the dark and the light mode. The possible values are `GRAY` (blue-tinted, the default), `SLATE`, `ZINC`, `NEUTRAL` and `STONE`, and the more tinted `VIOLET` (purple), `MIDNIGHT` (navy), `FROST` (blue-teal), `OCEAN` (teal), `SAGE` (green), `MOCHA` (brown) and `ROSE` (pink). The tint of the latter ones is the strongest in the dark mode. The pages that were created before this setting existed got the default one.
 
 A status page always uses its own palette: the appearance preferences you pick on the _Settings_ page of the Web UI only style the Web UI itself, in your own browser.
+
+!!! tip "Using your own domain"
+
+    If you want to use an address like `status.your-domain.com` for your status pages, see the [**recipe with a reverse proxy**](examples.md#exposing-status-pages-on-subdomains-behind-a-reverse-proxy).
 
 ## Maintenance windows
 
@@ -431,7 +435,7 @@ Every status page is **cached on the server-side** by default, to improve perfor
 
     1. The lifetime of the cache for the **default status page** in ISO-8601 duration format. Default is `PT5M` (5 minutes).
     2. The lifetime of the cache for **custom status pages** in ISO-8601 duration format. Default is `PT5M` (5 minutes).
-    3. The maximum number of custom status pages to be cached. Default is `20`, which should be sufficient for most use cases. If you have more than 20 custom status pages, you can inrease this value, but keep in mind that it might have a negative impact on overall performance.
+    3. The maximum number of custom status pages to be cached. Default is `20`, which should be sufficient for most use cases. If you have more than 20 custom status pages, you can increase this value, but keep in mind that it might have a negative impact on overall performance.
 
 === "ENV"
 
@@ -443,4 +447,4 @@ Every status page is **cached on the server-side** by default, to improve perfor
 
     1. The lifetime of the cache for the **default status page** in ISO-8601 duration format. Default is `PT5M` (5 minutes).
     2. The lifetime of the cache for **custom status pages** in ISO-8601 duration format. Default is `PT5M` (5 minutes).
-    3. The maximum number of custom status pages to be cached. Default is `20`, which should be sufficient for most use cases. If you have more than 20 custom status pages, you can inrease this value, but keep in mind that it might have a negative impact on overall performance.
+    3. The maximum number of custom status pages to be cached. Default is `20`, which should be sufficient for most use cases. If you have more than 20 custom status pages, you can increase this value, but keep in mind that it might have a negative impact on overall performance.

@@ -22,7 +22,7 @@ Every integration **watches a set of events** by default, which are fired by the
 | Event                                                                   | Description                                                            |
 |-------------------------------------------------------------------------|------------------------------------------------------------------------|
 | `HTTP_UP` `PUSH_UP` `ICMP_UP` `TCP_UP` `DNS_UP` `DOCKER_UP`             | Fired, when a monitor is **healthy** now (and it was unhealthy before) |
-| `HTTP_DOWN` `PUSH_DOWN` `ICMP_DOWN` `TCP_DOWN` `DNS_DOWN` `DOCKER_DOWN` | Fired, when a monitors is **unhealthy**                                |
+| `HTTP_DOWN` `PUSH_DOWN` `ICMP_DOWN` `TCP_DOWN` `DNS_DOWN` `DOCKER_DOWN` | Fired, when a monitor is **unhealthy**                                |
 
 The notification about a DOWN monitor also tells **the reason**, e.g. `The connection was refused`, or the error message that your job sent to a [push monitor](../management/push-monitors.md#failure).
 
@@ -113,7 +113,7 @@ recovers.
 
 ## Email <!-- md:config ../management/integrations.md#email -->
 
-The email integration lets you to configure an _SMTP_ connection, with which
+The email integration lets you configure an _SMTP_ connection, with which
 _Kuvasz_ can send you simple email notifications about the status of your monitors.
 
 ## PagerDuty <!-- md:config ../management/integrations.md#pagerduty -->

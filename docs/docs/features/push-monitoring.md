@@ -22,7 +22,7 @@ You can also set these, but they are optional:
 - the [**heartbeat history**](#heartbeat-history), which is turned off by default
 - a category, a display name, and your own [meta values](../management/managing-monitors/index.md#meta-values)
 
-_Kuvasz_ will then check every push monitors every 5 seconds to see if a heartbeat has been missed. Only **monitors with an already received heartbeat will be evaulated**, since otherwise it would be impossible to determine if the next heartbeat was missed or not.
+_Kuvasz_ will then check every push monitor every 5 seconds to see if a heartbeat has been missed. Only **monitors with an already received heartbeat will be evaluated**, since otherwise it would be impossible to determine if the next heartbeat was missed or not.
 
 You can find more details in the [**Managing push monitors**](../management/push-monitors.md) section of the documentation.
 

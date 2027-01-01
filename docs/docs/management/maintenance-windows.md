@@ -100,7 +100,7 @@ There are three ways to manage your maintenance windows in _Kuvasz_: through the
 
         Before importing, you can enable **Simulate only (dry run)** in the UI or pass `dryRun=true` to the API. This runs the import without persisting anything and reports exactly which maintenance windows would be imported, which would be deleted, and which referenced monitors and integrations would be skipped, so you can review everything before committing to the import.
 
-    **What happens if you add one or more maintenance window to your YAML file?**
+    **What happens if you add one or more maintenance windows to your YAML file?**
 
     - If there is a window in the database that is not in the YAML file, **it will be deleted**.
     - If there is a window in the YAML file that is not in the database, **it will be created** and added to the database.
@@ -167,7 +167,7 @@ An optional, human-readable description of the maintenance window.
 ### Enabled
 
 <!-- md:version 4.1.0 -->
-<!-- md:default true -->
+<!-- md:default `true` -->
 <!-- md:type boolean -->
 <!-- md:yaml_prop `enabled` -->
 
@@ -176,7 +176,7 @@ The **master on/off switch** of the window. For recurring and one-off windows th
 ### Global
 
 <!-- md:version 4.1.0 -->
-<!-- md:default false -->
+<!-- md:default `false` -->
 <!-- md:type boolean -->
 <!-- md:yaml_prop `global` -->
 
@@ -185,7 +185,7 @@ Whether the window applies to **every monitor**, regardless of the `monitors` li
 ### Show on status pages
 
 <!-- md:version 4.1.0 -->
-<!-- md:default false -->
+<!-- md:default `false` -->
 <!-- md:type boolean -->
 <!-- md:yaml_prop `show-on-status-pages` -->
 
@@ -210,9 +210,9 @@ A **cron expression** with 5 or 6 segments for a recurring window. Standard cron
 
 #### Special extensions
 
-- `L` Can be used on Day-of-month and Day-of-week fields. It signifies last day of the set of allowed values. In Day-of-month field it's the last day of the month (e.g.. 31 jan, 28 feb (29 in leap years), 31 march, etc.). In Day-of-week field it's Sunday. If there's a prefix, this will be subtracted (5L in Day-of-month means 5 days before last day of Month: 26 jan, 23 feb, etc.)
+- `L` Can be used on Day-of-month and Day-of-week fields. It signifies last day of the set of allowed values. In Day-of-month field it's the last day of the month (e.g. 31 Jan, 28 Feb (29 in leap years), 31 March, etc.). In Day-of-week field it's Sunday. If there's a prefix, this will be subtracted (5L in Day-of-month means 5 days before last day of Month: 26 jan, 23 feb, etc.)
 
-- `W` Can be specified in Day-of-Month field. It specifies closest weekday (monday-friday). Holidays are not accounted for. "15W" in Day-of-Month field means 'closest weekday to 15 i in given month'. If the 15th is a Saturday, it gives Friday. If 15th is a Sunday, the it gives following Monday.
+- `W` Can be specified in Day-of-Month field. It specifies closest weekday (monday-friday). Holidays are not accounted for. "15W" in Day-of-Month field means 'closest weekday to the 15th in the given month'. If the 15th is a Saturday, it gives Friday. If the 15th is a Sunday, it gives the following Monday.
 
 - `#` Can be used in Day-of-Week field. For example: "5#3" means 'third friday in month' (day 5 = friday, #3 - the third). If the day does not exist (e.g. "5#5" - 5th friday of month) because there aren't 5 fridays in the month, then it won't match until the next month with 5 fridays.
 

@@ -33,6 +33,8 @@ There are three ways to manage your monitors in _Kuvasz_: through the **Web UI**
 
     You can export your monitors from the UI under **Settings → Backup & Restore → Export monitors (YAML)**, or via `GET /api/v2/monitors/export/yaml`. To restore that backup later, use **Settings → Backup & Restore → Import monitors (YAML)** or the `POST /api/v2/monitors/import/yaml` API endpoint.
 
+    See the [**step-by-step guide**](../examples.md#backup-restore-with-yaml) if you want to back up and restore your status pages and maintenance windows too.
+
     !!!warning "Restoring a backup is destructive"
 
         The import reconciles **per monitor type that is present in the backup with at least one entry**:
@@ -46,7 +48,7 @@ There are three ways to manage your monitors in _Kuvasz_: through the **Web UI**
 
         Before importing, you can enable **Simulate only (dry run)** in the UI or pass `dryRun=true` to the API. This runs the import without persisting anything and reports exactly which monitors would be imported, which would be deleted, and which referenced integrations would be skipped, so you can review everything before committing to the import.
 
-    **What happens if you add one or more monitor to your YAML file?**
+    **What happens if you add one or more monitors to your YAML file?**
 
     - If there is a monitor in the database that is not in the YAML file, **it will be deleted**.
     - If there is a monitor in the YAML file that is not in the database, **it will be created** and added to the database.

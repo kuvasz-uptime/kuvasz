@@ -808,14 +808,14 @@ Don't be afraid, the upgrade process is straightforward and well-documented, and
     * Added support for non-absolute redirect URLs (a redirect location of `/path/something-else` on `https://example.com` will be resolved as `https://example.com/path/something-else`
     * Detect and avoid redirect loops
 - **Improvement of the `DOWN` event's error formatting** both for showing and saving it. Non-visible/printable characters, and long response errors are now sanitised and might be redacted. If the uptime check fails with a standard HTTP status code and a standard error response, then the HTTP status and its name will be the error's "label" (e.g. `403 Forbidden`)
-- Initial (i.e. **if there is no previous state for a given monitor**) UP & VALID states of uptime & SSL checks are not sent to RTC & SMPT event handlers to prevent sending irrelevant notifications upon the first startup
+- Initial (i.e. **if there is no previous state for a given monitor**) UP & VALID states of uptime & SSL checks are not sent to RTC & SMTP event handlers to prevent sending irrelevant notifications upon the first startup
 - The **latency metrics** calculation logic **has been optimized** to handle large datasets efficiently
 - ✨A brand-new **Web UI** has been introduced, which is more modern, responsive, and user-friendly
 - Monitors are configurable via a **YAML file** besides the UI and the API ("_infrastructure as code_" way)
 - Exposed `nextUptimeCheck` and `nextSSLCheck` on the API
 - Made `sslValidUntil` persisted on the SSL events, and exposed it on the API
 - `sslExpiryThreshold` is configurable now on a per monitor basis
-- Uptime & latency data retention are separetely configurable now
+- Uptime & latency data retention are separately configurable now
 - Made the whole project translatable (the only language set up is English, as of now, but future translations are already super-easy)
 - Monitor filtering on the API was greatly improved with new filters: `enabled: Boolean?`, `sslCheckEnabeld: Boolean?`, `uptimeStatus: UptimeStatus[]?` and `sslStatus: SSLStatus[]?`
 - App and integration settings are exposed now both on the UI and on the API (under `GET /api/v1/settings`)

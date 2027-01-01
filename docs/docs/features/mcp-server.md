@@ -63,13 +63,18 @@ Kuvasz tells your AI assistant that these texts are only data and that it must n
 
 ## Available tools
 
-!!! note "Read-only mode"
+!!! note "If you use a YAML configuration"
 
-    If you have configured your monitors via YAML, the corresponding `create-*`, `toggle-*`, and `delete-*` tools will return an error when called. The same applies to the `create-maintenance-window`, `toggle-maintenance-window`, and `delete-maintenance-window` tools when maintenance windows are configured via YAML. Additionally, `delete-*` tools will fail if the monitor is referenced by a read-only status page. The `list-*`, `get-*-details`, `get-*-stats`, `list-incidents`, `list-integrations`, `list-docker-hosts`, and `list-proxies` tools are always available regardless of read-only mode. Incident notes are never configured via YAML, so the incident note tools are always available too.
-    
-    This is the **expected behavior**, and works exactly the same as if you were to perform these operations via the REST API or dashboard.
+    You can't change the things that are in your YAML file with the tools either, just like on the dashboard or with the REST API:
 
-    If the [read-only mode](../setup/configuration.md#mcp-read-only-mode) of the MCP server is turned on, every tool that creates, changes, toggles or deletes something returns an error, while the REST API and the dashboard work as usual.
+    - If you've configured your monitors via YAML, their `create-*`, `toggle-*` and `delete-*` tools return an error. The same is true for the maintenance windows and their tools.
+    - A `delete-*` tool also returns an error if the monitor is on a status page that is configured via YAML.
+
+    The tools that only read data always work, and so do the tools of the incident notes, because the notes are never in the YAML file.
+
+!!! note "If the read-only mode is turned on"
+
+    The [read-only mode](../setup/configuration.md#mcp-read-only-mode) is a separate setting of the MCP server. If it's turned on, **every tool** that creates, changes, toggles or deletes something returns an error, while the REST API and the dashboard work as usual.
 
 !!! info "Lists, page by page"
 

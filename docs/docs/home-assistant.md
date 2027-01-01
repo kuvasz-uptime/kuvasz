@@ -17,3 +17,7 @@ By setting up the integration, each monitor from your _Kuvasz_ instance becomes 
     The **minimum supported** version of Kuvasz is **3.2.0**.
 
 For further details, please **consult the project's own README**.
+
+!!! tip "Don't want to install an integration?"
+
+    You can also read the data of your monitors with the built-in _RESTful_ integration of _Home Assistant_, see the [**recipe**](management/examples.md#home-assistant-restful-integration).
