@@ -8,7 +8,7 @@ description: "Every release of Kuvasz, the open-source uptime monitor, with its 
 
     _Thanks, Adam_
 
-## 4.12.1 <small>Unreleased</small> { id="4.12.1" data-toc-label="4.12.1" }
+## 4.12.1 <small>2027-01-01</small> { id="4.12.1" data-toc-label="4.12.1" }
 
 ### Fixes
 
