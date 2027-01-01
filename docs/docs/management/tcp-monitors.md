@@ -1,3 +1,7 @@
+---
+description: "Every setting of the TCP monitors of Kuvasz: host, port, proxy, timeout, latency threshold and check interval."
+---
+
 !!! tip "Before you start..."
 
     Make sure that you **carefully read the** [**common documentation**](managing-monitors/index.md) about managing the monitors!
@@ -52,9 +56,9 @@
 
     This section won't go into details about the API or about exact API calls, since it's **well documented and must be self-explanatory**. You can find more information about the available endpoints and their usage in the [**API documentation**](https://api-docs.kuvasz-uptime.dev).
 
-    However, here are **few of the most important** endpoints:
+    However, here are **a few of the most important** endpoints:
 
-    - `GET /api/v2/tcp-monitors` - List all TCP monitors
+    - `GET /api/v3/tcp-monitors` - List the TCP monitors, page by page
     - `GET /api/v2/tcp-monitors/{id}` - Get a specific TCP monitor by its ID
     - `POST /api/v2/tcp-monitors` - Create a new TCP monitor
     - `PATCH /api/v2/tcp-monitors/{id}` - Update an existing TCP monitor
@@ -251,11 +255,12 @@ Disabled monitors **won't be counted in the cumulated metrics**, like uptime rat
 
     Set the `enabled` field to `true` or `false` in your YAML file.
 
-    ```yaml hl_lines="5"
+    ```yaml hl_lines="6"
     tcp-monitors:
     - name: "My TCP Monitor"
       host: "example.com"
       port: 5432
+      uptime-check-interval: 60
       enabled: false
     ```
 

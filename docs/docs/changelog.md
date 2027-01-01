@@ -1,8 +1,18 @@
+---
+description: "Every release of Kuvasz, the open-source uptime monitor, with its new features, improvements, bug fixes and security fixes."
+---
+
 !!! question "Make your voice heard!"
 
     There is a **short questionnaire about Kuvasz** in general, which you can fill out anonymously. It takes only a few minutes, and your feedback is highly appreciated as it helps me to focus on the most important features and improvements in the future. You can find it [**here**](https://forms.gle/Lb1q6CmW8eUgVbNr9).
 
     _Thanks, Adam_
+
+## 4.12.1 <small>Unreleased</small> { id="4.12.1" data-toc-label="4.12.1" }
+
+### Fixes
+
+- **Reinstalling the Helm chart with its bundled database**: if you didn't set `postgresql.auth.password`, _Kuvasz_ couldn't open its old data after you uninstalled the chart and installed it again. It works now ([**details**](setup/helm-deployment.md#uninstalling)).
 
 ## 4.12.0 <small>2026-12-31</small> { id="4.12.0" data-toc-label="4.12.0" }
 
@@ -523,7 +533,7 @@ Under the hood a lot of stuff was refactored (especially around notifications an
 
 ### Docs
 
-- Added a [**dedicated section**](management/integrations.md#webhook-examples) **of webhook examples** for 3rd party services (with [ntfy](https://ntfy.sh/){target=_blank} included).
+- Added a [**dedicated section**](management/integrations.md#webhook-examples) **of webhook examples** for 3rd party services (with [ntfy](https://ntfy.sh/) included).
 
 ## 3.8.0 <small>2026-05-07</small> { id="3.8.0" data-toc-label="3.8.0" }
 
@@ -679,7 +689,7 @@ Don't be afraid, the upgrade process is straightforward and well-documented, and
 
 ### Fixes
 
-- Clear the expected status code select's search value after selecting an option (by [WasixXD](https://github.com/WasixXD){target="_blank" })
+- Clear the expected status code select's search value after selecting an option (by [WasixXD](https://github.com/WasixXD))
 - Fix the background color of the active option inside the expected status codes select
 
 ## 2.5.1 <small>2025-08-23</small> { id="2.5.1" data-toc-label="2.5.1" }
@@ -753,7 +763,7 @@ Don't be afraid, the upgrade process is straightforward and well-documented, and
 ### Features
 
 - **Metrics exporter settings** are exposed both on the API (under `GET /api/v1/settings`) and on the UI, so you can easily get an overview of the effective configuration.
-- A **live demo** is available at [**demo.kuvasz-uptime.dev**](https://demo.kuvasz-uptime.dev){ target="blank" } where you can try out the latest features of _Kuvasz_ without setting up your own instance. Further details, credentials [**here**](demo.md).
+- A **live demo** is available at [**demo.kuvasz-uptime.dev**](https://demo.kuvasz-uptime.dev) where you can try out the latest features of _Kuvasz_ without setting up your own instance. Further details, credentials [**here**](demo.md).
 
 ### Fixes
 
@@ -798,14 +808,14 @@ Don't be afraid, the upgrade process is straightforward and well-documented, and
     * Added support for non-absolute redirect URLs (a redirect location of `/path/something-else` on `https://example.com` will be resolved as `https://example.com/path/something-else`
     * Detect and avoid redirect loops
 - **Improvement of the `DOWN` event's error formatting** both for showing and saving it. Non-visible/printable characters, and long response errors are now sanitised and might be redacted. If the uptime check fails with a standard HTTP status code and a standard error response, then the HTTP status and its name will be the error's "label" (e.g. `403 Forbidden`)
-- Initial (i.e. **if there is no previous state for a given monitor**) UP & VALID states of uptime & SSL checks are not sent to RTC & SMPT event handlers to prevent sending irrelevant notifications upon the first startup
+- Initial (i.e. **if there is no previous state for a given monitor**) UP & VALID states of uptime & SSL checks are not sent to RTC & SMTP event handlers to prevent sending irrelevant notifications upon the first startup
 - The **latency metrics** calculation logic **has been optimized** to handle large datasets efficiently
 - ✨A brand-new **Web UI** has been introduced, which is more modern, responsive, and user-friendly
 - Monitors are configurable via a **YAML file** besides the UI and the API ("_infrastructure as code_" way)
 - Exposed `nextUptimeCheck` and `nextSSLCheck` on the API
 - Made `sslValidUntil` persisted on the SSL events, and exposed it on the API
 - `sslExpiryThreshold` is configurable now on a per monitor basis
-- Uptime & latency data retention are separetely configurable now
+- Uptime & latency data retention are separately configurable now
 - Made the whole project translatable (the only language set up is English, as of now, but future translations are already super-easy)
 - Monitor filtering on the API was greatly improved with new filters: `enabled: Boolean?`, `sslCheckEnabeld: Boolean?`, `uptimeStatus: UptimeStatus[]?` and `sslStatus: SSLStatus[]?`
 - App and integration settings are exposed now both on the UI and on the API (under `GET /api/v1/settings`)

@@ -1,3 +1,7 @@
+---
+description: "Check if a database, a mail server, SSH or any other TCP service accepts connections, and how long it takes to connect."
+---
+
 TCP port monitoring allows you to check whether a **TCP service is accepting connections** - a database, an SMTP or SSH server, a message broker, a game server, or any other host:port endpoint - by opening a TCP connection to it.
 
 ## How does it work?

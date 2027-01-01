@@ -1,3 +1,7 @@
+---
+description: "Export the uptime, latency, SSL and Docker metrics of Kuvasz to Prometheus or any OpenTelemetry-compatible tool."
+---
+
 _Kuvasz_ supports exporting metrics to allow you to **integrate with your existing monitoring and alerting systems**.
 This way you can use
 _Kuvasz_ alongside your preferred observability stack, so you can introduce it to your infrastructure step by step.
@@ -25,13 +29,13 @@ _Don't forget to restart the container in both cases!_
 
 ## Exported metrics
 
-Currently the following metrics are exported, but all of them is **disabled by default**, you can enable them one by one, tailored to your needs.
+Currently the following metrics are exported, but all of them are **disabled by default**, you can enable them one by one, tailored to your needs.
 
 Metrics have the following **labels/tags**, that you can use to filter/group them in your monitoring backend, but not
 every metric has all of them:
 
 - `name`: the name of the monitor
-- `target`: the target that is monitored (i.e. a URL, an IP address / hostname, a `host:port` pair for TCP monitors, or a `host/container` pair for Docker monitors)
+- `target`: the target that is monitored (i.e. a URL, an IP address / hostname, a `host:port` pair for TCP monitors, or a `host/container` pair for Docker monitors). If the URL of an HTTP monitor is marked as [**sensitive**](http-monitors.md#sensitive-url), the target is `MASKED URL` instead (translated to the [language](../setup/configuration.md#language) of _Kuvasz_), so use the `name` to tell these monitors apart
 
 |                                 | `name` | `target` |
 |---------------------------------|--------|----------|
@@ -564,7 +568,7 @@ kuvasz_docker_restart_count{name="my-app",target="local/my-app"} 3.0
 
 ## OpenTelemetry
 
-The _OpenTelemetry_ exporter is a built-in exporter that allows you to **export your metrics to any compatible tool**, that supports the _OpenTelemetry Protocol (OTLP)_. [**OpenTelemetry**](https://opentelemetry.io){ target="blank" } is a vendor-neutral standard for collecting and exporting telemetry data, and a lot of modern observability tools support it (e.g. _Datadog_, _New Relic_, etc.).
+The _OpenTelemetry_ exporter is a built-in exporter that allows you to **export your metrics to any compatible tool**, that supports the _OpenTelemetry Protocol (OTLP)_. [**OpenTelemetry**](https://opentelemetry.io) is a vendor-neutral standard for collecting and exporting telemetry data, and a lot of modern observability tools support it (e.g. _Datadog_, _New Relic_, etc.).
 
 !!!info
 
@@ -666,6 +670,7 @@ kuvasz.docker.uptime.status{name=my-app,target=local/my-app} 1
 kuvasz.docker.api.latency.latest.milliseconds{name=my-app,target=local/my-app} 4
 kuvasz.docker.cpu.usage.latest.percent{name=my-app,target=local/my-app} 2.35
 kuvasz.docker.memory.usage.latest.bytes{name=my-app,target=local/my-app} 54525952
+kuvasz.docker.restart.count{name=my-app,target=local/my-app} 3
 ```
 
 ### Example config

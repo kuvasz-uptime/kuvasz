@@ -1,3 +1,7 @@
+---
+description: "Set up the notifications of Kuvasz in YAML: email, Slack, Discord, Teams, Telegram, Pushover, PagerDuty, Apprise and webhooks."
+---
+
 !!! warning "Integrations can be configured only via the _YAML_ file!"
 
     Also, **don't forget to restart** the _Kuvasz_ container after modifying the _YAML_ file for the changes to take effect!
@@ -100,6 +104,8 @@ The valid options are the following:
 - `DOCKER_UP`
 - `DOCKER_DOWN`
 - `DOCKER_CONTAINER_RESTARTED`
+- `MAINTENANCE_START`
+- `MAINTENANCE_END`
 
 In case you don't specify any event types, or you provide an empty list, the integration **will receive all the events**.
 
@@ -148,7 +154,7 @@ integrations:
 **Configuration alias**: `slack-bot`
 
 The _Slack Bot_ integration sends the notifications to a Slack channel **as a Slack app (bot)**, through the
-[**Slack Web API**](https://docs.slack.dev/apis/web-api/){target="blank"}, instead of an incoming webhook. Instead of
+[**Slack Web API**](https://docs.slack.dev/apis/web-api/), instead of an incoming webhook. Instead of
 flooding the channel with separate messages, it keeps **every incident in a thread of its own**
 ([see below](#slack-bot-threads)), and every message gets a **colored side bar** that tells its severity at a glance:
 
@@ -161,7 +167,7 @@ flooding the channel with separate messages, it keeps **every incident in a thre
 
 !!! info "Creating the Slack app"
 
-    1. Create a new app on [**api.slack.com/apps**](https://api.slack.com/apps){target="blank"} (_From scratch_),
+    1. Create a new app on [**api.slack.com/apps**](https://api.slack.com/apps) (_From scratch_),
        and pick the workspace of the channel.
     2. Under **OAuth & Permissions** → **Bot Token Scopes**, add the `chat:write` scope, and also `reactions:write`
        if you want to use [reactions](#trigger-reaction).
@@ -411,7 +417,7 @@ priority of an _ntfy_ message, or the icon of a desktop notification.
 |------------------------------------------------------------------|--------------|
 | A monitor or a certificate recovered, a maintenance window ended | `success`    |
 | A monitor went down, a certificate became invalid                | `failure`    |
-| A certificate is about to expire                                 | `warning`    |
+| A certificate is about to expire, a container was restarted      | `warning`    |
 | DNS records drifted, a maintenance window started                | `info`       |
 
 ### URL
@@ -745,7 +751,7 @@ The _PagerDuty_ integration allows you to **trigger incidents in PagerDuty** whe
     2. There are two ways to add an integration to a service:
        * **If you are adding your integration to an existing service**: Click the **name** of the service you want to add the integration to. Then, select the **Integrations** tab and click the **New Integration** button.
        * **If you are creating a new service for your integration**: Please read our documentation in section [Configuring Services and Integrations](https://support.pagerduty.com/docs/services-and-integrations#section-configuring-services-and-integrations) and follow the steps outlined in the [Create a New Service](https://support.pagerduty.com/docs/services-and-integrations#section-create-a-new-service) section, selecting "Kuvasz" as the **Integration Type** in step 4. Continue with the "In Kuvasz"  section (below) once you have finished these steps.
-    3. Enter an **Integration Name** in the format `monitoring-tool-service-name` (e.g.  Kuvasz-Your-Service) and select "Kuvasz" from the Integration Type menu.
+    3. Enter an **Integration Name** in the format `monitoring-tool-service-name` (e.g. Kuvasz-Your-Service) and select "Kuvasz" from the Integration Type menu.
     4. Click the **Add Integration** button to save your new integration. You will be redirected to the Integrations tab for your service.
     5. An **Integration Key** will be generated on this screen. Keep this key saved in a safe place, as it will be used when you configure the integration with Kuvasz in the next section.
       ![Copy PD key](../images/integrations/pagerduty-copy-integration-key.webp){ loading=lazy }
@@ -781,7 +787,7 @@ The _Telegram_ integration allows you to send notifications to a _Telegram_ **ch
 
 !!! info "Getting your bot token and chat ID"
 
-    1. Create a new bot by talking to the [**BotFather**](https://t.me/botfather){target="blank"} on _Telegram_.
+    1. Create a new bot by talking to the [**BotFather**](https://t.me/botfather) on _Telegram_.
     2. After creating the bot, you will receive a **bot token**, this will be your `api-token`.
     3. Invite your bot to the chat where you want to receive notifications, or create a new group and add the bot to it.
     4. To get your chat ID, send a message to your desired chat and then visit `https://api.telegram.org/bot<YourApiToken>/getUpdates` in your browser, where `<YourApiToken>` is the token you received from the BotFather. **Look for something like this** in the response, this will be your `chat-id`:
@@ -848,21 +854,21 @@ The generic webhook message (if you don't use a custom template) has the followi
 
     ```json
     {
-      "monitorId": "234 (6)",
-      "monitorUrn": "http:GitHub API (1)",
-      "monitorName": "GitHub API (2)",
-      "monitorLabel": "GitHub (8)",
-      "monitorDetailsUrl": "/http-monitors/1 (7)",
-      "timestamp": "1777661064488 (3)", 
-      "type": "HTTP_DOWN (4)",
-      "eventDetails": "Your monitor \"GitHub\" (https://api.github.com) is DOWN. Reason: The connection was refused (5)"
+      "monitorId": 234, // (6)!
+      "monitorUrn": "http:GitHub API", // (1)!
+      "monitorName": "GitHub API", // (2)!
+      "monitorLabel": "GitHub", // (8)!
+      "monitorDetailsUrl": "/http-monitors/1", // (7)!
+      "timestamp": 1777661064488, // (3)!
+      "type": "HTTP_DOWN", // (4)!
+      "eventDetails": "Your monitor \"GitHub\" (https://api.github.com) is DOWN. Reason: The connection was refused" // (5)!
     }
     ```
     
     1. **monitorUrn**: A unique identifier of a monitor, formatted as 'type:name'.
     2. **monitorName**: The name of the monitor, which must be unique. It doesn't change if the monitor gets a [display name](managing-monitors/index.md), so it's safe to use it to identify the monitor, e.g. in a URL.
     3. **timestamp**: The timestamp of the event that triggered the webhook, in milliseconds since the Unix epoch.
-    4. **type**: The type of the event that triggered the webhook, which can be one of the following values: `HTTP_UP`, `HTTP_DOWN`, `PUSH_UP`, `PUSH_DOWN`, `ICMP_UP`, `ICMP_DOWN`, `TCP_UP`, `TCP_DOWN`, `DNS_UP`, `DNS_DOWN`, `DNS_RECORDS_CHANGED`, `DOCKER_UP`, `DOCKER_DOWN`, `DOCKER_CONTAINER_RESTARTED`, `SSL_VALID`, `SSL_INVALID`, `SSL_WILL_EXPIRE`.
+    4. **type**: The type of the event that triggered the webhook, which can be one of the following values: `HTTP_UP`, `HTTP_DOWN`, `PUSH_UP`, `PUSH_DOWN`, `ICMP_UP`, `ICMP_DOWN`, `TCP_UP`, `TCP_DOWN`, `DNS_UP`, `DNS_DOWN`, `DNS_RECORDS_CHANGED`, `DOCKER_UP`, `DOCKER_DOWN`, `DOCKER_CONTAINER_RESTARTED`, `SSL_VALID`, `SSL_INVALID`, `SSL_WILL_EXPIRE`, `MAINTENANCE_START`, `MAINTENANCE_END`.
     5. **eventDetails**: A human-readable message with more details about the event, e.g. the reason if a monitor is DOWN.
     6. **monitorId**: A unique, numeric ID of a monitor.
     7. **monitorDetailsUrl**: The relative URL to the monitor details page in the _Kuvasz_ web interface.
@@ -918,6 +924,8 @@ The generic webhook message (if you don't use a custom template) has the followi
             - SSL_VALID
             - SSL_INVALID
             - SSL_WILL_EXPIRE
+            - MAINTENANCE_START
+            - MAINTENANCE_END
         eventDetails:
           type: string
     ```
@@ -1006,7 +1014,7 @@ url: "https://my-backend.example.com/webhooks/{{ ctx.type }}/{{ ctx.monitorName 
 <!-- md:yaml_prop `request-headers` -->
 
 Optional **HTTP headers that will be included in the requests** sent to the target URL. This can be useful, for example, to include an `Authorization` header if the target endpoint requires authentication.
-The only header that is **always included in the requests** is the `Content-Type` header, which is set to `application/json` by default, but you can override it with your own value if needed.
+The `Content-Type` header is set to `application/json` by default, but you can override it with your own value if needed. It's not sent with `GET` requests, because they don't have a body.
 
 Starting **from version 3.9.0**, you can also **use templates in the header values**, which allows you to include dynamic information in the headers based on the context of the event that triggered the webhook. For example, you can include the monitor name or the event type in a custom header by using a template like this:
 
@@ -1050,32 +1058,33 @@ If you send _JSON_, add `| escape(strategy="json")` to the texts that can contai
 ---
 
 ```yaml title="Webhook integration example"
-webhook:
-  - name: webhook_templated
-    url: https://any-other-http.service/webhooks
-    http-method: POST
-    excluded-events:
-      - PUSH_UP
-      - HTTP_UP
-      - SSL_WILL_EXPIRE
-    request-headers:
-      Accept: '*/*'
-      Authorization: Bearer your-webhook-secret-token
-      X-Custom-Header: custom-value
-    payload-template: |
-      {
-        "monitorName": "{{ctx.monitorName}}",
-        "type": "{{ctx.type}}"
-      }
-  - name: webhook_put
-    url: https://any-other-http.service/resource/123
-    http-method: PUT
-    payload-template: |
-      {
-        "monitorName": "{{ctx.monitorName}}",
-        "type": "{{ctx.type}}"
-      }
-  # ... other Webhook integrations
+integrations:
+  webhook:
+    - name: webhook_templated
+      url: https://any-other-http.service/webhooks
+      http-method: POST
+      excluded-events:
+        - PUSH_UP
+        - HTTP_UP
+        - SSL_WILL_EXPIRE
+      request-headers:
+        Accept: '*/*'
+        Authorization: Bearer your-webhook-secret-token
+        X-Custom-Header: custom-value
+      payload-template: |
+        {
+          "monitorName": "{{ctx.monitorName}}",
+          "type": "{{ctx.type}}"
+        }
+    - name: webhook_put
+      url: https://any-other-http.service/resource/123
+      http-method: PUT
+      payload-template: |
+        {
+          "monitorName": "{{ctx.monitorName}}",
+          "type": "{{ctx.type}}"
+        }
+    # ... other Webhook integrations
 ```
 
 ## Webhook examples
@@ -1316,7 +1325,7 @@ It's vital to ensure that your integrations are correctly set up to receive noti
 
 !!!info "Testing webhook integrations"
 
-    When you test a _Webhook_ integration, **a separate test message will be generated and sent for every event type that the integration watches**, so for example if you have an integration that watches both `HTTP_UP` and `HTTP_DOWN` events, you will receive two separate messages in your target endpoint when you test the integration: one for the `UP` event and one for the `DOWN` event. The **"down" events will be always fired first** to simulate a real downtime scenario, and the "up" events will be fired immediately after to simulate the recovery of the monitor.
+    When you test a _Webhook_ integration, **a separate test message will be generated and sent for every event type that the integration watches**, so for example if you have an integration that watches both `HTTP_UP` and `HTTP_DOWN` events, you will receive two separate messages in your target endpoint when you test the integration: one for the `UP` event and one for the `DOWN` event. The **"down" events will be always fired first** to simulate a real downtime scenario, and the "up" events will be fired immediately after to simulate the recovery of the monitor. The events of the [maintenance windows](maintenance-windows.md) are not part of the test.
 
 ## Do you miss an integration?
 

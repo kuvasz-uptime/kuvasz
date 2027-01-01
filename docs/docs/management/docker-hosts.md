@@ -1,3 +1,7 @@
+---
+description: "Connect Kuvasz to a local or a remote Docker daemon through a unix socket, TCP or mutual TLS, and learn how to do it securely."
+---
+
 # Docker hosts
 
 A **Docker host** is a Docker daemon that _Kuvasz_ talks to, in order to check the containers of your [**Docker monitors**](docker-monitors.md). It can be the **local daemon** through its unix socket, or a **remote one** over TCP, optionally secured with **TLS or mutual TLS**.

@@ -1,3 +1,7 @@
+---
+description: "Create and manage monitors on the web interface, in YAML or with the API, restore backups, and reuse settings with meta values."
+---
+
 # Managing monitors
 
 There are three ways to manage your monitors in _Kuvasz_: through the **Web UI**, using a **YAML configuration file**, or via the **REST API**. Each method has its own advantages, and you can choose the one that best fits your workflow.
@@ -6,7 +10,7 @@ There are three ways to manage your monitors in _Kuvasz_: through the **Web UI**
 
     - The **name of the monitor must be unique** per monitor type, otherwise the creation/update will fail. If you want to update an existing monitor, you can use the same name, of course.
     - A monitor can also have an optional **display name**, which is shown instead of its name, e.g. on the status pages and in the notifications. It doesn't have to be unique, and you can change it at any time without losing anything.
-    - The UI and the API will be in **read-only mode** if you have defined your monitors via _YAML_
+    - The UI and the API are in **read-only mode** for every **monitor type** that you define via _YAML_. For example, if only your HTTP monitors are in your YAML file, you can still manage your push monitors on the UI and with the API.
     - A monitor can have its own [**meta values**](#meta-values) (e.g. a customer, an environment or a host), which you can use in its URL, host or container, and in the templates of your webhooks.
 
 ## Management methods - good to know
@@ -19,7 +23,7 @@ There are three ways to manage your monitors in _Kuvasz_: through the **Web UI**
 
     !!!info "Consequences of describing your monitors as YAML"
 
-        Be aware that if you define your monitors via _YAML_, you **cannot use the UI, or the API** to modify them, you can only view them there (read-only operations are permitted)!
+        Be aware that if you define the monitors of a type via _YAML_, you **cannot use the UI, or the API** to modify them, you can only view them there (read-only operations are permitted)!
     
         In this case _Kuvasz_ reads your YAML file on startup, compares the monitors in there with the existing ones in the database, and uses the YAML file as the source of truth. 
     
@@ -28,6 +32,8 @@ There are three ways to manage your monitors in _Kuvasz_: through the **Web UI**
     **Restoring from a YAML backup**
 
     You can export your monitors from the UI under **Settings → Backup & Restore → Export monitors (YAML)**, or via `GET /api/v2/monitors/export/yaml`. To restore that backup later, use **Settings → Backup & Restore → Import monitors (YAML)** or the `POST /api/v2/monitors/import/yaml` API endpoint.
+
+    See the [**step-by-step guide**](../examples.md#backup-restore-with-yaml) if you want to back up and restore your status pages and maintenance windows too.
 
     !!!warning "Restoring a backup is destructive"
 
@@ -38,10 +44,11 @@ There are three ways to manage your monitors in _Kuvasz_: through the **Web UI**
         - The import **does not** switch the monitors to read-only mode; you can keep managing them through the UI and API afterwards.
         - Monitor types currently managed via YAML (read-only mode) are **silently skipped** during the import. The remaining writable types are still imported as usual.
         - Referenced integrations that are **not configured** are **skipped** (with a warning) instead of failing the import, so the monitor is still imported without the missing integration. Configure your integrations **before** restoring your monitors to keep every reference intact.
+        - Referenced [proxies](../proxies.md) and [Docker hosts](../docker-hosts.md) **have to be configured**, otherwise the whole import **fails**.
 
         Before importing, you can enable **Simulate only (dry run)** in the UI or pass `dryRun=true` to the API. This runs the import without persisting anything and reports exactly which monitors would be imported, which would be deleted, and which referenced integrations would be skipped, so you can review everything before committing to the import.
 
-    **What happens if you add one or more monitor to your YAML file?**
+    **What happens if you add one or more monitors to your YAML file?**
 
     - If there is a monitor in the database that is not in the YAML file, **it will be deleted**.
     - If there is a monitor in the YAML file that is not in the database, **it will be created** and added to the database.
@@ -79,6 +86,8 @@ There are three ways to manage your monitors in _Kuvasz_: through the **Web UI**
     push-monitors:
     # or
     icmp-monitors:
+    # or
+    tcp-monitors:
     # or
     dns-monitors:
     # or

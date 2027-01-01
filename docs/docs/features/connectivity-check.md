@@ -1,3 +1,7 @@
+---
+description: "Avoid a flood of false alerts when the network of Kuvasz itself is down: the connectivity check pauses your monitors until it's back."
+---
+
 When the **host running _Kuvasz_ itself** loses its outbound network access — an ISP blip, a router reboot, a restarted _Docker_ network, a flapping VPN, a _Kubernetes_ node losing egress — every single HTTP, ICMP, TCP, DNS and Docker monitor fails at the very same moment. The result is an **incident storm** across all of your integrations, a matching **recovery storm** a few minutes later, and **uptime percentages that stay polluted forever**, all of it caused by a problem that has nothing to do with the services you actually monitor.
 
 The **connectivity check** is the answer to that. _Kuvasz_ periodically dials a few well-known endpoints, and while **none of them** can be reached, it **suspends the checks it initiates on its own**, exactly the way a [**maintenance window**](maintenance-windows.md) does — no checks, no events, no alerts.

@@ -1,3 +1,8 @@
+---
+title: Managing status pages
+description: "Configure the default and the custom status pages of Kuvasz on the web interface, in YAML or with the API, including their caching."
+---
+
 ## Management methods
 
 === "Web UI (recommended)"
@@ -55,7 +60,7 @@
     
         In this case _Kuvasz_ reads your YAML file on startup, compares the pages in there with the existing ones in the database, and uses the YAML file as the source of truth. 
     
-        The same applies if you **used the UI or the API before** to manage your status pages, and you decide to switch to YAML: unless your YAML definition matches the existing status by their name, existing status pages **could be deleted or modified**.
+        The same applies if you **used the UI or the API before** to manage your status pages, and you decide to switch to YAML: unless your YAML definition matches the existing status pages by their **slug**, existing status pages **could be deleted or modified**.
 
     **Restoring from a YAML backup**
 
@@ -73,11 +78,11 @@
 
         Before importing, you can enable **Simulate only (dry run)** in the UI or pass `dryRun=true` to the API. This runs the import without persisting anything and reports exactly which status pages would be imported, which would be deleted, and which referenced monitors would be skipped, so you can review everything before committing to the import.
 
-    **What happens if you add one or more status page to your YAML file?**
+    **What happens if you add one or more status pages to your YAML file?**
 
     - If there is a status page in the database that is not in the YAML file, **it will be deleted**.
     - If there is a status page in the YAML file that is not in the database, **it will be created** and added to the database.
-    - If there is a status page in both the YAML file and the database, and they have the same name, the status page in the database **will be updated** with the values from the YAML file.
+    - If there is a status page in both the YAML file and the database, and they have the same **slug**, the status page in the database **will be updated** with the values from the YAML file.
 
     **What happens if you provide an empty array for the status pages in the YAML file?**
 
@@ -101,17 +106,17 @@
 
     In this case all status pages in the database **will be kept** (i.e. the ones that were created before via YAML). This is especially useful if you want to **restore your status pages from your exported YAML backup**, but you want to manage them on the UI in the future.
 
-    !!!danger "Changing a status page's name"
+    !!!danger "Changing a status page's slug"
 
-        **If you change the name** of an existing status page in the YAML file, it will be treated as a new one, and the old one will be deleted.
+        The status pages are identified by their slug, so you can change the title at any time. But **if you change the slug** of an existing status page in the YAML file, it will be treated as a new one, and the old one will be deleted.
 
 === "API (expert)"
 
     This section won't go into details about the API or about exact API calls, since it's **well documented and must be self-explanatory**. You can find more information about the available endpoints and their usage in the [**API documentation**](https://api-docs.kuvasz-uptime.dev).
 
-    However, here are **few of the most important** endpoints:
+    However, here are **a few of the most important** endpoints:
 
-    - `GET /api/v2/status-pages` – List all status pages
+    - `GET /api/v3/status-pages` – List the status pages, page by page
     - `GET /api/v2/status-pages/{id}` – Get a specific status page by its ID
     - `POST /api/v2/status-pages` – Create a new status page
     - `PATCH /api/v2/status-pages/{id}` – Update an existing status page
@@ -128,7 +133,7 @@ The default status page is a special, built-in status page that **automatically 
 ### Title
 
 <!-- md:version 3.1.0 -->
-<!-- md:default System status -->
+<!-- md:default `System status` -->
 <!-- md:type string -->
 <!-- md:yaml_prop `title` -->
 
@@ -152,7 +157,7 @@ The **visible title** of the default status page, it will be displayed in the br
 ### Public access
 
 <!-- md:version 3.1.0 -->
-<!-- md:default false -->
+<!-- md:default `false` -->
 <!-- md:type boolean -->
 <!-- md:yaml_prop `public` -->
 
@@ -222,7 +227,7 @@ The URL of the **custom favicon** to be used for the default status page. If not
 ### Display categories
 
 <!-- md:version 4.4.0 -->
-<!-- md:default true -->
+<!-- md:default `true` -->
 <!-- md:type boolean -->
 <!-- md:yaml_prop `display-categories` -->
 
@@ -246,7 +251,7 @@ Whether the default status page **displays its monitors grouped into their categ
 ### Gray palette
 
 <!-- md:version 4.5.0 -->
-<!-- md:default GRAY -->
+<!-- md:default `GRAY` -->
 <!-- md:type enum: `GRAY`, `SLATE`, `ZINC`, `NEUTRAL`, `STONE`, `VIOLET`, `MIDNIGHT`, `FROST`, `OCEAN`, `SAGE`, `MOCHA`, `ROSE` -->
 <!-- md:yaml_prop `theme-base` -->
 
@@ -278,7 +283,7 @@ You can create **multiple custom status pages**, each with its own configuration
 <!-- md:type string -->
 <!-- md:yaml_prop `title` -->
 
-The **visible title** of the default status page, it will be displayed in the browser tab and also on the page itself.
+The **visible title** of the custom status page, it will be displayed in the browser tab and also on the page itself.
 
 ### Slug
 
@@ -292,7 +297,7 @@ The **URL slug** of the custom status page, it will be used to access the page. 
 ### Public access
 
 <!-- md:version 3.1.0 -->
-<!-- md:default false -->
+<!-- md:default `false` -->
 <!-- md:type boolean -->
 <!-- md:yaml_prop `public` -->
 
@@ -361,7 +366,7 @@ status-pages:
 ### Display categories
 
 <!-- md:version 4.4.0 -->
-<!-- md:default true -->
+<!-- md:default `true` -->
 <!-- md:type boolean -->
 <!-- md:yaml_prop `display-categories` -->
 
@@ -374,13 +379,35 @@ It is useful when you group your monitors for your own sake — to select them o
 ### Gray palette
 
 <!-- md:version 4.5.0 -->
-<!-- md:default GRAY -->
+<!-- md:default `GRAY` -->
 <!-- md:type enum: `GRAY`, `SLATE`, `ZINC`, `NEUTRAL`, `STONE`, `VIOLET`, `MIDNIGHT`, `FROST`, `OCEAN`, `SAGE`, `MOCHA`, `ROSE` -->
 <!-- md:yaml_prop `theme-base` -->
 
 The **gray palette** of the page: the tint of its backgrounds, borders and secondary texts, in both the dark and the light mode. The possible values are `GRAY` (blue-tinted, the default), `SLATE`, `ZINC`, `NEUTRAL` and `STONE`, and the more tinted `VIOLET` (purple), `MIDNIGHT` (navy), `FROST` (blue-teal), `OCEAN` (teal), `SAGE` (green), `MOCHA` (brown) and `ROSE` (pink). The tint of the latter ones is the strongest in the dark mode. The pages that were created before this setting existed got the default one.
 
 A status page always uses its own palette: the appearance preferences you pick on the _Settings_ page of the Web UI only style the Web UI itself, in your own browser.
+
+!!! tip "Using your own domain"
+
+    If you want to use an address like `status.your-domain.com` for your status pages, see the [**recipe with a reverse proxy**](examples.md#exposing-status-pages-on-subdomains-behind-a-reverse-proxy).
+
+## Maintenance windows
+
+<!-- md:version 4.1.0 -->
+
+A status page shows a [**maintenance window**](maintenance-windows.md) under _Ongoing maintenance_, with its name, its description and its time, if all of these are true:
+
+- the window is **active right now**,
+- it affects at least one monitor of the page,
+- its [**Show on status pages**](maintenance-windows.md#show-on-status-pages) setting is turned on. It's off by default.
+
+The monitors in maintenance are marked on the page in any case, even if the window itself is hidden.
+
+The windows that **start in the next 24 hours** are not shown on the page, but you can get them from the API: they are in the `upcomingMaintenanceWindows` field of the details of the status page (`GET /api/v2/status-pages/{id}/details`).
+
+!!! tip "Not there yet?"
+
+    The status pages are [cached](#caching), so it can take a few minutes (5 by default) until a maintenance window appears on the page, or disappears from it.
 
 ## Caching
 
@@ -408,7 +435,7 @@ Every status page is **cached on the server-side** by default, to improve perfor
 
     1. The lifetime of the cache for the **default status page** in ISO-8601 duration format. Default is `PT5M` (5 minutes).
     2. The lifetime of the cache for **custom status pages** in ISO-8601 duration format. Default is `PT5M` (5 minutes).
-    3. The maximum number of custom status pages to be cached. Default is `20`, which should be sufficient for most use cases. If you have more than 20 custom status pages, you can inrease this value, but keep in mind that it might have a negative impact on overall performance.
+    3. The maximum number of custom status pages to be cached. Default is `20`, which should be sufficient for most use cases. If you have more than 20 custom status pages, you can increase this value, but keep in mind that it might have a negative impact on overall performance.
 
 === "ENV"
 
@@ -420,4 +447,4 @@ Every status page is **cached on the server-side** by default, to improve perfor
 
     1. The lifetime of the cache for the **default status page** in ISO-8601 duration format. Default is `PT5M` (5 minutes).
     2. The lifetime of the cache for **custom status pages** in ISO-8601 duration format. Default is `PT5M` (5 minutes).
-    3. The maximum number of custom status pages to be cached. Default is `20`, which should be sufficient for most use cases. If you have more than 20 custom status pages, you can inrease this value, but keep in mind that it might have a negative impact on overall performance.
+    3. The maximum number of custom status pages to be cached. Default is `20`, which should be sufficient for most use cases. If you have more than 20 custom status pages, you can increase this value, but keep in mind that it might have a negative impact on overall performance.

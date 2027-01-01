@@ -1,3 +1,7 @@
+---
+description: "Kuvasz is free and open source. If it helps you, you can support its development on Ko-fi or through GitHub Sponsors."
+---
+
 Hey there! 👋
 
 I pour a lot of late nights and caffeine into keeping this project lean, useful, and open for everyone. If Kuvasz has helped you keep things online (or even just saved your bacon once), consider buying me a coffee! Every bit of support helps me keep building, fixing, and shipping more goodness.

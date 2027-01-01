@@ -1,6 +1,11 @@
+---
+title: Installation with Docker Compose
+description: "Install Kuvasz with Docker Compose, with the interactive install script or on TrueNAS, and keep it and its PostgreSQL database up to date."
+---
+
 # Deployment
 
-_Kuvasz_ is distributed as a [**Docker image**](https://hub.docker.com/r/kuvaszmonitoring/kuvasz){target="blank"}, which makes it easy to deploy and run on any system that supports _Docker_.
+_Kuvasz_ is distributed as a [**Docker image**](https://hub.docker.com/r/kuvaszmonitoring/kuvasz), which makes it easy to deploy and run on any system that supports _Docker_.
 
 This guide will walk you through the deployment process.
 
@@ -14,7 +19,7 @@ This guide will walk you through the deployment process.
 
 !!! tip "How much memory and CPU does _Kuvasz_ need?"
 
-    With the default settings, _Kuvasz_ needs **768 MB of memory** and **1 CPU** for up to 1,000 monitors (less monitors would most probably fit well under 512 MB, but 768 MB is a safe limit here). If you have more monitors, see the [**hardware requirements**](sizing.md).
+    With the default settings, _Kuvasz_ needs **768 MB of memory** and **1 CPU** for up to 1,000 monitors (fewer monitors would most probably fit well under 512 MB, but 768 MB is a safe limit here). If you have more monitors, see the [**hardware requirements**](sizing.md).
 
 ## Choose Your Deployment Method
 
@@ -23,8 +28,7 @@ Kuvasz can be deployed in several ways depending on your infrastructure:
 - [**Interactive install script**](#interactive-install-script) - The fastest way to get a secure Docker Compose setup on Linux or macOS
 - [**Docker Compose**](#quick-start-with-docker-compose) - Recommended for quick start and simple deployments
 - [**Helm Chart**](helm-deployment.md) - Recommended for Kubernetes clusters
-- [**Other Deployment Methods**](#other-deployment-methods)
-- [**One-click Deployment Options**](#one-click-deployment-options)
+- [**Other deployment methods**](#other-deployment-methods) - TrueNAS, guides of the community, and one-click deployment
 
 ## Interactive install script
 
@@ -104,13 +108,14 @@ Create a file called `docker-compose.yml` in the same directory where you create
 
     In case you didn't set up an OIDC provider, you need to set your admin user and password:
 
-    - `ADMIN_PASSWORD` must be at least **12 characters** and must **not be equal** to `ADMIN_USER`.
+    - `ADMIN_USER` must **not be empty**. It can be anything else, and it's **case-sensitive** when you log in.
+    - `ADMIN_PASSWORD` must be at least **12 characters** and must **not be equal** to `ADMIN_USER`, not even with different upper and lower case letters.
     - `ADMIN_API_KEY` is optional. If not provided, then API-key based authentication will be simply disabled. In case you provide one, it must be at least **16 characters**.
     - `ADMIN_MCP_API_KEY` is optional and only needed if you use the [MCP server](../features/mcp-server.md). It's a **separate** key from `ADMIN_API_KEY` and grants access to the `/mcp` endpoint only. In case you provide one, it must be at least **16 characters**.
 
-    See the details in the [Configuration](configuration.md#credentials).
+    See the [Configuration page](configuration.md#credentials) for the details.
 
-     If you would like to completely **disable authentication**, you should set the `ENABLE_AUTH` environment variable to `false` and then you can just simply omit every authentication related configuration.
+    If you would like to completely **disable authentication**, you should set the `ENABLE_AUTH` environment variable to `false` and then you can just simply omit every authentication related configuration.
 
 !!! tip "Running as a non-root user"
 
@@ -134,6 +139,40 @@ web UI of _Kuvasz_ at
 
 If you didn't disable authentication, you should see the login page, where you can log in with the credentials you specified. Otherwise, you should be redirected to the dashboard of _Kuvasz_.
 
+## Other deployment methods
+
+If you use another container orchestration system (e.g. _Kubernetes without Helm_, _Docker Swarm_, etc.), you can still use the same image and the same configuration options. Just make sure to set the environment variables and mount the configuration file as shown in the Docker Compose example above.
+
+### TrueNAS
+
+_Kuvasz_ is available in the **community apps** of _TrueNAS_, together with its own _PostgreSQL_ database. Search for [**Kuvasz Uptime**](https://apps.truenas.com/catalog/kuvasz-uptime_community/) on the _Discover Apps_ screen of your _TrueNAS_, set at least the admin password and the database password, and install it.
+
+- **Integrations and other settings**: edit the `kuvasz.yml` file in the _Configuration Storage_ of the app, then restart the app. You can also add [**environment variables**](configuration.md) in the settings of the app.
+- **Docker monitors**: turn on _Mount Docker Socket_ to monitor the containers on your _TrueNAS_. The app adds it to _Kuvasz_ as the `tn-local` [**Docker host**](../management/docker-hosts.md). Read the [**security considerations**](../management/docker-hosts.md#security-considerations) before you turn it on.
+
+### Unofficial guides
+
+!!!warning
+
+    The guides linked below are **created and maintained by community members** and are **not official documentation**. They may contain opinions, inaccuracies, or outdated information. Use them at your own discretion.
+    
+    For official information, please **always refer to the project’s documentation** or source code.
+
+- [How to install Kuvasz on your Synology NAS](https://mariushosting.com/how-to-install-kuvasz-on-your-synology-nas/)
+- [Install Kuvasz via Docker (French)](https://belginux.com/installer-kuvasz-avec-docker/)
+- [Install Kuvasz on Debian 12 (Spanish)](https://voidnull.es/instalacion-de-kuvasz-uptime-en-debian-12/)
+
+Looking for tools that work together with _Kuvasz_? See the [**third-party projects**](third-party-projects.md).
+
+### One-click deployment options
+
+!!! warning
+
+    The one-click deployment options below are **provided by third parties** and are **not official deployment methods**. They may have limitations, costs, or specific requirements, and they may install an **older version** of _Kuvasz_, so check the version after the installation. Use them at your own discretion.
+
+- [**Cloudzy**](https://cloudzy.com/marketplace/kuvasz-uptime/) - a virtual server with _Kuvasz_ installed on it, in the location of your choice
+- [**Railway**](https://railway.com/deploy/kuvasz) - _Kuvasz_ with its own _PostgreSQL_ database, made by a member of the community
+
 ## After a successful start
 
 ### Setting up integrations (a.k.a "Notifications") <!-- md:config ../management/integrations.md -->
@@ -155,7 +194,7 @@ integrations:
 
 !!! tip
 
-    If you modify your configuration (via _YAML_ or _ENV_, it doesn't matter), you need to restart the _Kuvasz_ container for the changes to take effect. In certain cases if you changed an environment variable, **you might need to rebuild the container** as well.
+    If you modify your configuration (via _YAML_ or _ENV_, it doesn't matter), you need to restart the _Kuvasz_ container for the changes to take effect. If you changed an **environment variable**, a simple restart is not enough, because the container keeps the old value. Run `docker compose up -d` instead, which **re-creates the container** with the new one.
 
 ### Creating your first monitor <!-- md:config ../management/managing-monitors/index.md -->
 
@@ -163,7 +202,11 @@ You have 3 options to [**manage your monitors**](../management/managing-monitors
 
 - using the **Web UI**, which is probably the most user-friendly way
 - using the **REST API**, which is more suitable for automation and integration with other systems
-- using the **YAML configuration**, which is useful if you would like to handle all of your configurations as code
+- using the **YAML configuration**, which is useful if you would like to handle your configuration as code
+
+!!! tip "You don't have to choose only one"
+
+    Using _YAML_ is **not all or nothing**. You can decide it for each type of monitor, for the status pages and for the maintenance windows separately. For example, you can keep your HTTP monitors in your _YAML_ file, and manage your push monitors and your status pages on the Web UI. Only the things that are in your _YAML_ file are read-only on the Web UI and the API.
 
 ## Keeping _Kuvasz_ up-to-date
 
@@ -172,7 +215,7 @@ Furthermore, to make it easier to get notified about new releases, the UI will s
 
 !!!question "Not using the Web UI?"
 
-    If you don't use the Web UI, you can also check for new releases on GitHub, or directly on the [API](https://api-docs.kuvasz-uptime.dev){target="blank"} of _Kuvasz_, under `GET /api/v2/settings`. You'll find the version related information in the response under the `versionInfo` key.
+    If you don't use the Web UI, you can also check for new releases on GitHub, or directly on the [API](https://api-docs.kuvasz-uptime.dev) of _Kuvasz_, under `GET /api/v2/settings`. You'll find the version related information in the response under the `versionInfo` key.
 
 ### Upgrading the database
 
@@ -180,13 +223,13 @@ The [Docker Compose file](#2-docker-compose-file) above uses the [`pgautoupgrade
 
 Make a **backup** of your data before you do it, and don't stop the database while the upgrade is running. The first start takes longer than usual, and _Kuvasz_ waits until the database is ready.
 
-!!! tip "Using an older Docker Compose file with `18-alpine`?"
+??? tip "Using an older Docker Compose file with `18-alpine`?"
 
     Earlier versions of this guide used the `pgautoupgrade/pgautoupgrade:18-alpine` image. Your installation **isn't affected** by the newer image in this guide: your own `docker-compose.yml` doesn't change, so nothing happens until you change the image yourself. You can keep it, or move to the image above by changing it to `pgautoupgrade/pgautoupgrade:19-trixie`. **Only do this together with an upgrade to a new major version** (e.g. from 18 to 19), and never change only `alpine` to `trixie` (or back) on the same major version. The two image types sort text differently, so the indexes of the database have to be rebuilt, and the upgrade to a new major version does it for you.
 
-!!! warning "Running the database as a non-root user"
+??? warning "Running the database as a non-root user"
 
-    If you've added a `user:` to the `kuvasz-db` service, the upgrade only works if it's the `postgres` user **of the image**: `999:999` in the `trixie` images (and `70:70` in the `alpine` ones). The [**install script**](#interactive-install-script) sets this user for you, if you choose to run _Kuvasz_ as a non-root user.
+    If you've added a `user:` to the `kuvasz-db` service, the upgrade only works if it's the `postgres` user **of the image**: `999:999` in the `trixie` images (and `70:70` in the `alpine` ones). The [**install script**](#interactive-install-script) sets this user for you, if you choose to run _Kuvasz_ as a non-root user. The only exception is when it reuses the database volume of a previous installation: then the database keeps running as `root`.
 
     **Never change the user in the same step as the image.** If the database has run as `root` so far, upgrade it first, and only set the user **after** the upgrade has finished, because then its files belong to it already. If the new user can't read the old files, the database doesn't upgrade them, but **starts a new, empty database** next to them instead. In this case, _Kuvasz_ starts too, but without any of your monitors and history. Your data is still there though (in the `18` folder of the volume), see below how to get it back.
 
@@ -214,29 +257,21 @@ Make a **backup** of your data before you do it, and don't stop the database whi
 
 ### Choosing the database image
 
-Instead of `pgautoupgrade`, you can use the **official** _PostgreSQL_ image (`postgres:19-trixie`) too, the _Docker Compose_ file above has a commented line for it. Both work with _Kuvasz_ the same way, the difference is how you upgrade to a new major version of _PostgreSQL_:
+We recommend the `pgautoupgrade` image, because the upgrades need no extra work with it, but you can use the **official** _PostgreSQL_ image too.
 
-|                                 | `pgautoupgrade/pgautoupgrade:19-trixie`                                                                    | `postgres:19-trixie`                                                                                                                                                  |
-|---------------------------------|------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| **Upgrade to a new major version** | Change the number in the tag, and your data is upgraded **automatically** when the database starts.      | You have to upgrade your data **by hand** (e.g. with `pg_dump` and a restore). If you only change the tag, the database **doesn't start**, until you upgrade the data. |
-| **Minor and patch updates**     | Pull the image again. It's rebuilt every week, so you get the latest fixes under the same tag.              | Pull the image again.                                                                                                                                          |
-| **Size**                        | Bigger (about 100 MB more to download), because it contains the older versions of _PostgreSQL_ too, which are needed for the upgrades. | Smaller.                                                                                                                                                       |
-| **Maintained by**               | A community project, based on the official image.                                                          | The _PostgreSQL_ and _Docker_ communities, as a [Docker Official Image](https://hub.docker.com/_/postgres){target="_blank"}.                                    |
-| **Database user**               | Runs as `root`, or as `999:999` (see above). The upgrades don't work with any other user.                   | Runs with any user.                                                                                                                                            |
+??? info "Comparison of the two images"
 
-We recommend `pgautoupgrade`, because the upgrades need no extra work. If you'd rather use the official image, you can switch between `pgautoupgrade/pgautoupgrade:19-trixie` and `postgres:19-trixie` at any time (in both directions), because they use the same major version, and they keep the data in the same place. Don't switch to an `alpine` image (e.g. `postgres:19-alpine`) this way though: it sorts text differently, so the indexes of the database would have to be rebuilt. For the same reason, always use the `-trixie` tags, instead of `19` or `19-debian`: these move to the next _Debian_ release later, which can sort text differently too, without an upgrade to a new major version that would rebuild the indexes.
+    Instead of `pgautoupgrade`, you can use the **official** _PostgreSQL_ image (`postgres:19-trixie`) too, the _Docker Compose_ file above has a commented line for it. Both work with _Kuvasz_ the same way, the difference is how you upgrade to a new major version of _PostgreSQL_:
 
-## Verifying the signature of the image
+    |                                 | `pgautoupgrade/pgautoupgrade:19-trixie`                                                                    | `postgres:19-trixie`                                                                                                                                                  |
+    |---------------------------------|------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------|
+    | **Upgrade to a new major version** | Change the number in the tag, and your data is upgraded **automatically** when the database starts.      | You have to upgrade your data **by hand** (e.g. with `pg_dump` and a restore). If you only change the tag, the database **doesn't start**, until you upgrade the data. |
+    | **Minor and patch updates**     | Pull the image again. It's rebuilt every week, so you get the latest fixes under the same tag.              | Pull the image again.                                                                                                                                          |
+    | **Size**                        | Bigger (about 100 MB more to download), because it contains the older versions of _PostgreSQL_ too, which are needed for the upgrades. | Smaller.                                                                                                                                                       |
+    | **Maintained by**               | A community project, based on the official image.                                                          | The _PostgreSQL_ and _Docker_ communities, as a [Docker Official Image](https://hub.docker.com/_/postgres).                                    |
+    | **Database user**               | Runs as `root` (the database itself uses the user `999` in this case too), or as `999:999` (see above). The upgrades don't work with any other user.                   | Runs with any user.                                                                                                                                            |
 
-The Docker image is signed from version 4.12.0, so you can check that it was really published by the release workflow of _Kuvasz_, and nobody changed it since then. This is optional, and you need [Cosign](https://docs.sigstore.dev/cosign/system_config/installation/) 3 or newer for it:
-
-```bash
-cosign verify kuvaszmonitoring/kuvasz:<VERSION> \
-  --certificate-identity-regexp '^https://github\.com/kuvasz-uptime/kuvasz/\.github/workflows/docker\.yml@' \
-  --certificate-oidc-issuer https://token.actions.githubusercontent.com
-```
-
-If the signature is valid, the command prints its details. Otherwise, it stops with an error.
+    You can switch between `pgautoupgrade/pgautoupgrade:19-trixie` and `postgres:19-trixie` at any time (in both directions), because they use the same major version, and they keep the data in the same place. Don't switch to an `alpine` image (e.g. `postgres:19-alpine`) this way though: it sorts text differently, so the indexes of the database would have to be rebuilt. For the same reason, always use the `-trixie` tags, instead of `19` or `19-debian`: these move to the next _Debian_ release later, which can sort text differently too, without an upgrade to a new major version that would rebuild the indexes.
 
 ## Readiness/health probes
 
@@ -252,35 +287,14 @@ If you run _Kuvasz_ in a container orchestration system, you can use the `GET /a
 
     Besides the response body, the HTTP status code will also indicate the health of the application: **non 2xx status codes** indicate that the application is **not healthy**.
 
-## Other deployment methods
+## Verifying the signature of the image
 
-If you use another container orchestration system (e.g. _Kubernetes without Helm_, _Docker Swarm_, etc.), you can still use the same image and the same configuration options. Just make sure to set the environment variables and mount the configuration file as shown in the Docker Compose example above.
+The Docker image is signed from version 4.12.0, so you can check that it was really published by the release workflow of _Kuvasz_, and nobody changed it since then. This is optional, and you need [Cosign](https://docs.sigstore.dev/cosign/system_config/installation/) 3 or newer for it:
 
-### TrueNAS
+```bash
+cosign verify kuvaszmonitoring/kuvasz:<VERSION> \
+  --certificate-identity-regexp '^https://github\.com/kuvasz-uptime/kuvasz/\.github/workflows/docker\.yml@' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
 
-_Kuvasz_ is available in the **community apps** of _TrueNAS_, together with its own _PostgreSQL_ database. Search for [**Kuvasz Uptime**](https://apps.truenas.com/catalog/kuvasz-uptime_community/){target="_blank"} on the _Discover Apps_ screen of your _TrueNAS_, set at least the admin password and the database password, and install it.
-
-- **Integrations and other settings**: edit the `kuvasz.yml` file in the _Configuration Storage_ of the app, then restart the app. You can also add [**environment variables**](configuration.md) in the settings of the app.
-- **Docker monitors**: turn on _Mount Docker Socket_ to monitor the containers on your _TrueNAS_. The app adds it to _Kuvasz_ as the `tn-local` [**Docker host**](../management/docker-hosts.md). Read the [**security considerations**](../management/docker-hosts.md#security-considerations) before you turn it on.
-
-### Unofficial guides
-
-!!!warning
-
-    The guides linked below are **created and maintained by community members** and are **not official documentation**. They may contain opinions, inaccuracies, or outdated information. Use them at your own discretion.
-    
-    For official information, please **always refer to the project’s documentation** or source code.
-
-- [How to install Kuvasz on your Synology NAS](https://mariushosting.com/how-to-install-kuvasz-on-your-synology-nas/){target="_blank" }
-- [Install Kuvasz via Docker (French)](https://belginux.com/installer-kuvasz-avec-docker/){target="_blank" }
-- [Install Kuvasz on Debian 12 (Spanish)](https://voidnull.es/instalacion-de-kuvasz-uptime-en-debian-12/){target="_blank" }
-
-### One-click deployment options
-
-!!! warning
-
-    The one-click deployment options linked below are **provided by third-party services** and are **not official deployment methods**. They may have limitations, costs, or specific requirements. Use them at your own discretion.
-
-#### Cloudzy
-
-_Kuvasz_ is available as a one-click deployment on [Cloudzy](https://cloudzy.com/marketplace/kuvasz-uptime/), which allows you to get started with Kuvasz in just a few minutes without worrying about the underlying infrastructure. You can choose from various server configurations and locations to best suit your needs.
+If the signature is valid, the command prints its details. Otherwise, it stops with an error.

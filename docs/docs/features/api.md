@@ -1,14 +1,58 @@
+---
+title: REST API
+description: "Manage your monitors and read their status with the REST API of Kuvasz: authentication, API documentation and an example request."
+---
+
 _Kuvasz_ provides a fully-fledged REST API to **manage your monitors, check their status, and more**. The API is designed to be easy to use and flexible, allowing you to integrate it into your existing systems or build your own UI on top of it.
 
 ## Authentication
 
-Unless you [completely disabled authentication](../setup/configuration.md#authentication), you need to authenticate every API call (except the `GET /api/v2/health` health check endpoint), using your pre-configured API key.
+Unless you [completely disabled authentication](../setup/configuration.md#authentication), you need to authenticate every API call using your pre-configured API key. There are two exceptions: the health check endpoint (`GET /api/v2/health`), and the endpoints that receive the [heartbeats and failures of the push monitors](../management/push-monitors.md), which use the client secret of the monitor.
 
 !!! info "API key usage"
 
     The API key should be passed in either in the **`X-API-KEY`** header of every request, or as a standard **Bearer token** in the `Authorization` header (e.g. `Authorization: Bearer YourSecureApiKey`).
 
     **The _Bearer_ token authentication is available from version 2.1.0 onwards.**
+
+## API versions
+
+The API has two versions, and you can use **both of them at the same time**, with the same API key:
+
+| Version   | What it's for                                                                                                                                                                |
+|-----------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `/api/v3` | The **lists**: monitors, their uptime and SSL events, incidents, status pages and maintenance windows, the heartbeats of a push monitor, and the CSV export of the incidents |
+| `/api/v2` | **Everything else**: e.g. reading, creating, changing or deleting one monitor, the statistics, the integrations, the settings, and the YAML backups                          |
+
+The lists of `/api/v2` still work, but they are **deprecated**. They return everything at once, which can be slow if you have a lot of data, so use the ones of `/api/v3` instead.
+
+### Lists, page by page
+
+<!-- md:version 4.6.0 -->
+
+The lists of `/api/v3` return **one page** at a time. You can choose the page with two query parameters:
+
+- `page`: the number of the page, the first one is `1` (this is the default)
+- `size`: the number of items on a page, `25` by default. It has no upper limit, so you can get everything at once with a large number, e.g. `size=10000`.
+
+```bash title="cURL"
+curl -X GET "http://your.kuvasz.host/api/v3/http-monitors?page=1&size=50" \
+  -H "X-API-KEY: ThisShouldBeVeryVerySecureToo"
+```
+
+The items are in the `result` field of the response, next to the details of the page:
+
+```json title="Response"
+{
+  "result": [],
+  "page": 1,
+  "size": 50,
+  "totalCount": 0,
+  "totalPages": 0
+}
+```
+
+Most of the lists can be filtered and sorted too, see the [**API documentation**](https://api-docs.kuvasz-uptime.dev) for the parameters of each one.
 
 ## API documentation
 
@@ -25,6 +69,7 @@ curl -X GET "http://your.kuvasz.host/api/v2/http-monitors/107" \
 {
   "id": 107,
   "name": "kuvasz docs",
+  "displayName": "Kuvasz documentation",
   "url": "https://kuvasz-uptime.dev",
   "sensitiveUrl": false,
   "uptimeCheckInterval": 300,
@@ -47,6 +92,7 @@ curl -X GET "http://your.kuvasz.host/api/v2/http-monitors/107" \
   "forceNoCache": true,
   "followRedirects": true,
   "crossOriginHeaderPropagation": false,
+  "proxy": null,
   "sslExpiryThreshold": 7,
   "failureCountThreshold": 2,
   "sslValidUntil": "2025-08-10T10:54:01+02:00",
@@ -59,35 +105,40 @@ curl -X GET "http://your.kuvasz.host/api/v2/http-monitors/107" \
       "type": "EMAIL",
       "name": "email_test",
       "enabled": true,
-      "global": true
+      "global": true,
+      "excludedEvents": []
     },
     {
       "id": "slack:slack_global",
       "type": "SLACK",
       "name": "slack_global",
       "enabled": true,
-      "global": true
+      "global": true,
+      "excludedEvents": []
     },
     {
       "id": "discord:discord",
-      "type": "DISCORD", 
+      "type": "DISCORD",
       "name": "discord",
       "enabled": true,
-      "global": false
+      "global": false,
+      "excludedEvents": []
     },
     {
       "id": "telegram:telegram_test",
       "type": "TELEGRAM",
       "name": "telegram_test",
       "enabled": true,
-      "global": false
+      "global": false,
+      "excludedEvents": []
     },
     {
       "id": "pagerduty:pd-test",
       "type": "PAGERDUTY",
       "name": "pd-test",
       "enabled": true,
-      "global": true
+      "global": true,
+      "excludedEvents": []
     }
   ],
   "expectedStatusCodes": [200, 201, 303],
@@ -101,6 +152,15 @@ curl -X GET "http://your.kuvasz.host/api/v2/http-monitors/107" \
   "expectedHeaders": {
     "Access-Control-Max-Age": "30"
   },
-  "requestBody": "{\"key\": \"value\"}"
+  "requestBody": "{\"key\": \"value\"}",
+  "statusPages": [],
+  "maintenanceWindows": [],
+  "inMaintenance": false,
+  "category": "Documentation",
+  "ignoreConnectivityCheck": false,
+  "metaValues": {
+    "environment": "production"
+  },
+  "resolvedUrl": "https://kuvasz-uptime.dev"
 }
 ```

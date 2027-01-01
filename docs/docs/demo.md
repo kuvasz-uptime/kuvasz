@@ -1,3 +1,7 @@
+---
+description: "Try Kuvasz without installing it: a live, read-only demo of the web interface, the status pages and the REST API, with the login details."
+---
+
 You can try out _Kuvasz_ on the dedicated demo instance under [https://demo.kuvasz-uptime.dev](https://demo.kuvasz-uptime.dev).
 
 Use the following credentials to log in:

@@ -1,7 +1,7 @@
 ---
 template: home.html
-title: The developer- and cloud-friendly uptime monitor
-description: Kuvasz is an open-source, self-hosted uptime monitoring solution that provides comprehensive monitoring capabilities for websites and services.
+title: Open-source, self-hosted uptime monitoring
+description: Free, self-hosted uptime monitor for websites, APIs, SSL certificates, DNS, TCP ports, cron jobs and Docker containers, with alerts and status pages.
 hide:
   - navigation
   - toc

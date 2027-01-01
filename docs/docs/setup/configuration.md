@@ -1,6 +1,10 @@
+---
+description: "Every setting of Kuvasz, as YAML and as environment variables: authentication, OIDC, database, SMTP, data retention, language and more."
+---
+
 _Kuvasz_ can be configured in two ways: via a **_YAML_ configuration file, or via environment variables**, and the two can be **freely combined**. Practically every option on this page is available in both formats, and the examples below show both wherever that's the case.
 
-The notable exceptions are the **structured, list-based settings** - [integrations](../management/integrations.md), and the monitors, [status pages](../management/status-pages.md) or [maintenance windows](../management/maintenance-windows.md) you define in your configuration - which can only be expressed in _YAML_.
+The notable exceptions are the **structured, list-based settings** - [integrations](../management/integrations.md), [Docker hosts](../management/docker-hosts.md), [proxies](../management/proxies.md), and the monitors, [status pages](../management/status-pages.md) or [maintenance windows](../management/maintenance-windows.md) you define in your configuration - which can only be expressed in _YAML_.
 
 !!! info
 
@@ -16,7 +20,7 @@ The notable exceptions are the **structured, list-based settings** - [integratio
               - /path/to/your/kuvasz.yml:/config/kuvasz.yml
         ```
 
-    If you modify your configuration (via _YAML_ or _ENV_, it doesn't matter), you need to restart the _Kuvasz_ container for the changes to take effect. In certain cases if you changed an environment variable, **you might need to rebuild the container** as well.
+    If you modify your configuration (via _YAML_ or _ENV_, it doesn't matter), you need to restart the _Kuvasz_ container for the changes to take effect. If you changed an **environment variable**, a simple restart is not enough, because the container keeps the old value. Run `docker compose up -d` instead, which **re-creates the container** with the new one.
 
 !!! tip "Handling secrets"
 
@@ -118,21 +122,25 @@ Don't turn it on if you also open _Kuvasz_ over plain HTTP, because you **won't 
 === "YAML"
 
     ```yaml
-    micronaut.security.token.jwt.signatures.secret.generator.secret: your-very-long-random-secret
+    micronaut.security.token.jwt.signatures.secret.generator.secret: YOUR_RANDOM_SECRET
     ```
 
 === "ENV"
 
     ```bash
-    MICRONAUT_SECURITY_TOKEN_JWT_SIGNATURES_SECRET_GENERATOR_SECRET=your-very-long-random-secret
+    MICRONAUT_SECURITY_TOKEN_JWT_SIGNATURES_SECRET_GENERATOR_SECRET=YOUR_RANDOM_SECRET
     ```
 
-The secret used to **sign the JWT** that backs the web UI session. By default _Kuvasz_ generates a **new random secret on every startup**, which makes the **sessions don't survive a restart** - every logged in user has to log in again after _Kuvasz_ is restarted.
+The secret used to **sign the JWT** that backs the web UI session. By default _Kuvasz_ generates a **new random secret on every startup**, which means that the **sessions don't survive a restart** - every logged in user has to log in again after _Kuvasz_ is restarted.
 
-If you want sessions to survive restarts, you can set a fixed one.
+If you want sessions to survive restarts, you can set a fixed one. Create your own with this command, and use its output in place of `YOUR_RANDOM_SECRET`:
+
+```shell
+openssl rand -base64 48
+```
 
 !!! warning "Keep it secret, keep it strong"
-    Anyone who knows this secret can forge valid sessions. Use a **long, random** value (at least 32 characters / 256 bits is required), keep it out of version control, and rotate it if you suspect it leaked (rotating invalidates all existing sessions, forcing a re-login).
+    Anyone who knows this secret can forge valid sessions. Use a **long, random** value, and never one that you found in an example. It has to be at least 32 characters (256 bits) long, otherwise **nobody can log in**. Keep it out of version control, and rotate it if you suspect it leaked (rotating invalidates all existing sessions, forcing a re-login).
 
 ### Credentials
 
@@ -156,7 +164,7 @@ If you want sessions to survive restarts, you can set a fixed one.
     ADMIN_USER=YourSuperSecretUsername
     ```
 
-The username for the admin user.
+The username for the admin user, **can't be empty, and can't be the same as the password**. It's case-sensitive when you log in.
 
 #### Admin password
 
@@ -175,7 +183,7 @@ The username for the admin user.
     ADMIN_PASSWORD=YourSuperSecretPassword
     ```
 
-The password for the admin user, **minimum 12 characters long, can't be the same as the username**.
+The password for the admin user, **minimum 12 characters long, can't be the same as the username** (not even with different upper and lower case letters).
 
 #### API key
 
@@ -223,7 +231,7 @@ This key is **separate** from the [REST API key](#api-key) on purpose: the `/mcp
 ### Logging failed authentications
 
 <!-- md:version 4.11.0 -->
-<!-- md:default false -->
+<!-- md:default `false` -->
 <!-- md:type `boolean` -->
 
 === "YAML"
@@ -272,6 +280,12 @@ As an alternative to the built-in username/password form, you can configure an O
 <!-- md:version 4.0.0 -->
 <!-- md:default `false` -->
 <!-- md:type `boolean` -->
+
+=== "YAML"
+
+    ```yaml
+    micronaut.security.oauth2.clients.oidc.enabled: true
+    ```
 
 === "ENV"
 
@@ -465,7 +479,7 @@ datasources:
 
 ### Host
 
-<!-- md:default localhost -->
+<!-- md:default `localhost` -->
 <!-- md:type `string` -->
 
 === "ENV"
@@ -520,7 +534,7 @@ datasources:
 
 ### Port
 
-<!-- md:default 5432 -->
+<!-- md:default `5432` -->
 <!-- md:type `number` -->
 
 === "ENV"
@@ -531,7 +545,7 @@ datasources:
 
 ### Database name
 
-<!-- md:default postgres -->
+<!-- md:default `postgres` -->
 <!-- md:type `string` -->
 
 === "ENV"
@@ -687,7 +701,7 @@ In all modes except `SMTP_PLAIN`, the server's certificate has to be trusted by 
 
 ### Timezone
 
-<!-- md:default UTC -->
+<!-- md:default `UTC` -->
 <!-- md:type `string` -->
 
 === "ENV"
@@ -701,7 +715,7 @@ The timezone to use for the application. It's recommended to set it to your **lo
 ### Event data retention
 
 <!-- md:version 2.0.0 -->
-<!-- md:default 365 -->
+<!-- md:default `365` -->
 <!-- md:type `number` -->
 
 === "YAML"
@@ -725,7 +739,7 @@ The number of days to keep the finished events in the database. After this time,
 ### Latency data retention
 
 <!-- md:version 2.0.0 -->
-<!-- md:default 7 -->
+<!-- md:default `7` -->
 <!-- md:type `number` -->
 
 === "YAML"
@@ -748,7 +762,7 @@ A longer history needs more disk, and with thousands of monitors, more CPU and m
 
 ### Event logging
 
-<!-- md:default true -->
+<!-- md:default `true` -->
 <!-- md:type `boolean` -->
 
 === "YAML"
@@ -769,14 +783,14 @@ Toggles the log based event handler, which **writes the uptime & SSL events** co
 
 - `✅ Your monitor "test_up" (https://test.com) is UP (200). Latency was: 1826ms.`
 - `🚨 Your monitor "test_down" (https://test2.com) is DOWN. Reason: The connection was refused`
-- `ℹ Request to "test_redirected" (https://redirected.com) has been redirected`
+- `ℹ Request to "test_redirected" (https://redirected.com) has been redirected to https://new-location.com`
 - `🔒️ Your site "test_good_ssl" (https://good-ssl.com) has a VALID certificate`
 - `🚨 Your site "test_bad_ssl" (https://expired.badssl.com/) has an INVALID certificate. Reason: The certificate has expired`
 
 ### Language
 
 <!-- md:version 2.0.0 -->
-<!-- md:default en -->
+<!-- md:default `en` -->
 <!-- md:type `string` -->
 
 === "YAML"
@@ -842,7 +856,7 @@ If it's enabled, AI assistants can only **read** your data through the [**MCP se
 ### Check for updates
 
 <!-- md:version 3.0.1 -->
-<!-- md:default true -->
+<!-- md:default `true` -->
 <!-- md:type `boolean` -->
 
 === "YAML"
@@ -862,7 +876,7 @@ Toggles the automatic check for new versions of _Kuvasz_. If it's enabled, the a
 ### Incident notes
 
 <!-- md:version 4.5.0 -->
-<!-- md:default true -->
+<!-- md:default `true` -->
 <!-- md:type `boolean` -->
 
 === "YAML"
@@ -882,7 +896,7 @@ Toggles whether [**incident notes**](../features/incidents.md#incident-notes) ca
 ### HTTP check timeout
 
 <!-- md:version 3.4.0 -->
-<!-- md:default 30 -->
+<!-- md:default `30` -->
 <!-- md:type `number` -->
 
 === "YAML"
@@ -902,7 +916,7 @@ The **global read timeout limit** for HTTP monitors (the default and the maximum
 ### HTTP check max redirects
 
 <!-- md:version 4.3.0 -->
-<!-- md:default 10 -->
+<!-- md:default `10` -->
 <!-- md:type `number` -->
 
 === "YAML"
@@ -1018,7 +1032,7 @@ Keep in mind that this is a per-target limit, and that a failing probe is [retri
 ### YAML max aliases
 
 <!-- md:version 4.5.0 -->
-<!-- md:default 50 -->
+<!-- md:default `50` -->
 <!-- md:type `number` -->
 
 === "ENV"
@@ -1051,7 +1065,12 @@ The limit applies to **each file** separately. It can only be set as an environm
 
 ## Full configuration example
 
-You can find the full configuration example below, which includes all the options currently available. You can use it as a starting point for your own configuration.
+You can find the full configuration example below, which you can use as a starting point for your own configuration. It contains every option of this page, and the options of these pages:
+
+- [**Metrics exporters**](../management/metrics-exporters.md)
+- [**The default status page**](../management/status-pages.md#the-default-status-page) and the [**cache of the status pages**](../management/status-pages.md#caching)
+
+The settings that are lists (integrations, monitors, custom status pages, maintenance windows, Docker hosts and proxies) are in [**another example**](../management/examples.md#full-yaml-example-app-config-monitors-integrations).
 
 === "YAML"
 
@@ -1061,10 +1080,12 @@ You can find the full configuration example below, which includes all the option
         enabled: true
         token:
           generator.access-token.expiration: 86400 # 24 hours
-          jwt.signatures.secret.generator.secret: your-very-long-random-secret
+          # jwt.signatures.secret.generator.secret: YOUR_RANDOM_SECRET # only if the sessions should survive a restart
+          # cookie.cookie-secure: true # only if you always open Kuvasz over HTTPS
         oauth2:
           clients:
             oidc:
+              enabled: true
               client-id: your-client-id
               client-secret: your-client-secret
               authorization-server: keycloak
@@ -1072,6 +1093,12 @@ You can find the full configuration example below, which includes all the option
                 issuer: https://your-oidc-provider/
                 end-session.enabled: true
       mcp.server.enabled: false
+      caches:
+        default-status-page:
+          expire-after-write: PT5M
+        status-pages:
+          expire-after-write: PT5M
+          maximum-size: 20
       metrics:
         enabled: true
         export:
@@ -1118,11 +1145,13 @@ You can find the full configuration example below, which includes all the option
       event-data-retention-days: 365
       latency-data-retention-days: 7
       log-event-handler: true
+      log-failed-authentications: false
       language: en
       check-updates: true
       http-check-timeout-seconds: 30
       http-check-max-redirects: 10
       incident-notes-enabled: true
+      mcp-read-only: false
       connectivity-check:
         enabled: false
         targets:
@@ -1137,13 +1166,34 @@ You can find the full configuration example below, which includes all the option
       transport-strategy: SMTP_TLS
       username: YourSMTPUsername
       password: YourSMTPPassword
+    ---
+    default-status-page:
+      public: false
+      title: "System status"
+      custom-logo-url: "https://example.com/logo.png"
+      custom-favicon-url: "https://example.com/favicon.png"
+      display-categories: true
+      theme-base: GRAY
+    ---
+    # It's recommended to set the database with the DATABASE_* environment variables. If you set it here too,
+    # Kuvasz ignores those variables.
+    # datasources:
+    #   default:
+    #     url: jdbc:postgresql://localhost:5432/postgres
+    #     username: change_me
+    #     password: change_me
     ```
+
+    The timezone (`TZ`) and the limit of the YAML aliases (`YAML_MAX_ALIASES`) can only be set as environment variables.
 
 === "ENV"
 
     ```bash
     ENABLE_AUTH=true
     AUTH_MAX_AGE=86400 # 24 hours
+    # MICRONAUT_SECURITY_TOKEN_JWT_SIGNATURES_SECRET_GENERATOR_SECRET=YOUR_RANDOM_SECRET # only if the sessions should survive a restart
+    # MICRONAUT_SECURITY_TOKEN_COOKIE_COOKIE_SECURE=true # only if you always open Kuvasz over HTTPS
+    ENABLE_FAILED_AUTHENTICATION_LOGGING=false
     ADMIN_USER=YourSuperSecretUsername
     ADMIN_PASSWORD=YourSuperSecretPassword
     ADMIN_API_KEY=ThisShouldBeVeryVerySecureToo
@@ -1208,4 +1258,15 @@ You can find the full configuration example below, which includes all the option
     SMTP_CONFIG_TRANSPORT_STRATEGY=SMTP_TLS
     SMTP_CONFIG_USERNAME=YourSMTPUsername
     SMTP_CONFIG_PASSWORD=YourSMTPPassword
+    # Default status page
+    PUBLISH_DEFAULT_STATUS_PAGE=false
+    DEFAULT_STATUS_PAGE_TITLE="System status"
+    DEFAULT_STATUS_PAGE_LOGO_URL=https://example.com/logo.png
+    DEFAULT_STATUS_PAGE_FAVICON_URL=https://example.com/favicon.png
+    DEFAULT_STATUS_PAGE_DISPLAY_CATEGORIES=true
+    DEFAULT_STATUS_PAGE_THEME_BASE=GRAY
+    # Cache of the status pages
+    DEFAULT_STATUS_PAGE_CACHE_EXPIRES_AFTER=PT5M
+    STATUS_PAGE_CACHE_EXPIRES_AFTER=PT5M
+    STATUS_PAGE_CACHE_MAX_SIZE=20
     ```

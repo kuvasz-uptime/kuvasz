@@ -1,3 +1,7 @@
+---
+description: "Every setting of the DNS monitors of Kuvasz: resolver, record matchers, response codes, glue records and drift detection."
+---
+
 !!! tip "Before you start..."
 
     Make sure that you **carefully read the** [**common documentation**](managing-monitors/index.md) about managing the monitors!
@@ -72,9 +76,9 @@
 
     This section won't go into details about the API or about exact API calls, since it's **well documented and must be self-explanatory**. You can find more information about the available endpoints and their usage in the [**API documentation**](https://api-docs.kuvasz-uptime.dev).
 
-    However, here are **few of the most important** endpoints:
+    However, here are **a few of the most important** endpoints:
 
-    - `GET /api/v2/dns-monitors` - List all DNS monitors
+    - `GET /api/v3/dns-monitors` - List the DNS monitors, page by page
     - `GET /api/v2/dns-monitors/{id}` - Get a specific DNS monitor by its ID
     - `POST /api/v2/dns-monitors` - Create a new DNS monitor
     - `PATCH /api/v2/dns-monitors/{id}` - Update an existing DNS monitor
@@ -191,6 +195,21 @@ If you're using YAML, or the API, the format is `"{type}:{name}"`, where `type` 
     You can add/keep **disabled integrations in the list**, but they will not be used for the monitor. This is useful if you want to enable them later without modifying the monitor's configuration.
 
     **Global integrations** can be explicitly added too, which is handy if you're about to **make them non-global later**, but you want to make sure that they will be assigned to certain monitors even after the change.
+
+### Ignore connectivity check
+
+<!-- md:version 4.5.0 -->
+<!-- md:default `false` -->
+<!-- md:type boolean -->
+<!-- md:yaml_prop `ignore-connectivity-check` -->
+
+Whether the monitor should be checked **even while the** [**connectivity check**](../features/connectivity-check.md) **considers _Kuvasz_ to be disconnected**. Defaults to false, which means the monitor is suspended together with all the others during an outage.
+
+Enable it for monitors that **don't depend on the outbound connectivity** of _Kuvasz_ at all — a service on the same LAN, in the same cluster, or on the very same host. Those keep working during an internet outage, so suspending them would only **hide a real failure** from you.
+
+!!!info
+
+    This flag has **no effect at all** when the [connectivity check](../setup/configuration.md#connectivity-check) is disabled, which is the default. You can set it freely regardless, so it's already in place if you decide to turn the feature on later.
 
 ## Resolver settings
 
@@ -525,21 +544,6 @@ Each named type that isn't already covered by your matchers **adds one query per
 
 They do, however, draw from the check's [timeout budget](#timeout), and they run **after** the assertion queries. A watch list wide enough to exhaust what the assertions left over doesn't slow the check down or endanger its status - it simply means the round ends without a drift comparison. If you see drift notifications go quiet on a monitor with many watched types, raise the timeout.
 
-### Ignore connectivity check
-
-<!-- md:version 4.5.0 -->
-<!-- md:default `false` -->
-<!-- md:type boolean -->
-<!-- md:yaml_prop `ignore-connectivity-check` -->
-
-Whether the monitor should be checked **even while the** [**connectivity check**](../features/connectivity-check.md) **considers _Kuvasz_ to be disconnected**. Defaults to false, which means the monitor is suspended together with all the others during an outage.
-
-Enable it for monitors that **don't depend on the outbound connectivity** of _Kuvasz_ at all — a service on the same LAN, in the same cluster, or on the very same host. Those keep working during an internet outage, so suspending them would only **hide a real failure** from you.
-
-!!!info
-
-    This flag has **no effect at all** when the [connectivity check](../setup/configuration.md#connectivity-check) is disabled, which is the default. You can set it freely regardless, so it's already in place if you decide to turn the feature on later.
-
 ## Common operations
 
 ### Toggling a monitor
@@ -556,10 +560,11 @@ Disabled monitors **won't be counted in the cumulated metrics**, like uptime rat
 
     Set the `enabled` field to `true` or `false` in your YAML file.
 
-    ```yaml hl_lines="4"
+    ```yaml hl_lines="5"
     dns-monitors:
     - name: "My DNS Monitor"
       host: "example.com"
+      uptime-check-interval: 60
       enabled: false
     ```
 

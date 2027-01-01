@@ -28,8 +28,6 @@ services:
   kuvasz:
     image: kuvaszmonitoring/kuvasz:latest
     restart: unless-stopped
-    # If you plan to run Kuvasz on an ARM based system, you might need to uncomment this line, depending on your setup
-    # platform: linux/arm64
     # Uncomment these lines to run Kuvasz as a non-root user (make sure that your config file is readable by it)
     # See: https://kuvasz-uptime.dev/management/examples/#running-kuvasz-as-a-non-root-user
     # user: "1000:1000"
@@ -42,9 +40,9 @@ services:
       - "8080:8080"
     environment:
       TZ: 'UTC' # optional, but recommended, match it with the kuvasz-db service above
-      DATABASE_HOST: kuvasz-db # the service name of the PostgreSQL service above
-      DATABASE_USER: kuvasz # the same user as in the PostgreSQL service above
-      DATABASE_PASSWORD: YourSuperSecretDbPassword # the same password as in the PostgreSQL service above
+      DATABASE_HOST: kuvasz-db # the service name of the PostgreSQL service above or the hostname in case of an external DB
+      DATABASE_USER: kuvasz
+      DATABASE_PASSWORD: YourSuperSecretDbPassword
       ADMIN_USER: YourSuperSecretUsername # change it!
       ADMIN_PASSWORD: YourSuperSecretPassword # change it!
     volumes:

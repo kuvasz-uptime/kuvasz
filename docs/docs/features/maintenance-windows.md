@@ -1,3 +1,7 @@
+---
+description: "Plan maintenance in Kuvasz by hand, on a cron schedule or as a one-off event, so your planned downtime doesn't send false alerts."
+---
+
 Maintenance windows let you tell _Kuvasz_ about **planned downtime** in advance, so it **pauses the affected checks and suppresses false alerts** while you're doing scheduled work — a database migration, a deployment, a nightly backup job, or anything else that would otherwise trip your monitors.
 
 ![Maintenance list](../images/maintenance/maintenance_list.webp)
@@ -24,7 +28,7 @@ Regardless of the schedule, you can configure:
 
 - **Scope**: a window can be **global** (it applies to every monitor), or scoped to a **specific set of monitors**, to whole [**monitor categories**](../management/maintenance-windows.md#categories), or to both at once. Scoping by category means you can put a whole product into maintenance without listing its monitors, and the covered set follows your monitors as you re-tag them.
 - **Notified integrations**: the integrations that should receive the window's **start and end** notifications.
-- **Status page visibility**: whether the window may be [displayed on your status pages](status-pages.md), so your users can see that a maintenance is active or coming up.
+- **Status page visibility**: whether the window may be [displayed on your status pages](../management/status-pages.md#maintenance-windows), so your users can see that a maintenance is active.
 
 !!!tip
 

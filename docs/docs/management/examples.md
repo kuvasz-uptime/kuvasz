@@ -1,22 +1,323 @@
-## Enable trace logging of HTTP requests/responses
+---
+description: "Recipes for Kuvasz: reverse proxies, secrets, non-root containers, custom certificates, backups, Homepage and Glance widgets."
+---
 
-If you want to **debug one of your monitors**, you can enable trace logging of HTTP requests and responses. This will log all the requests and responses made by _Kuvasz_ to  your monitors. All you need to do is to add the following configuration to your _YAML_ configuration file:
+These are ready-made recipes that you can copy and change to your needs:
+
+- **Configuration**: a [full YAML example](#full-yaml-example-app-config-monitors-integrations), and how to [keep your secrets out of it](#keeping-secrets-out-of-your-configuration-file)
+- **Deployment**: [reverse proxy](#running-kuvasz-behind-a-reverse-proxy) and [status pages on subdomains](#exposing-status-pages-on-subdomains-behind-a-reverse-proxy), [non-root user](#running-kuvasz-as-a-non-root-user), [custom root certificate](#providing-a-custom-root-certificate-for-ssl-checks)
+- **Operations**: [backup and restore](#backup-restore-with-yaml), [trace logging](#enable-trace-logging-of-http-requestsresponses)
+- **Dashboards**: [Homepage](#homepage-integration), [Glance](#glance-custom-widgets), [Home Assistant](#home-assistant-restful-integration)
+
+## Configuration
+
+### Full YAML example (app-config + monitors + integrations)
+
+This is just a full example of a _YAML_ configuration file, which you can use as a **starting point** for your own configuration. You can copy and paste it into your own configuration file, and then modify it to suit your needs, but always make sure that **you read the corresponding documentation** sections for each feature or integration you want to use.
+
+!!! warning
+
+    Be aware that if you define your monitors or your status pages via _YAML_, you **cannot use the Web UI** to modify them, you can only view them there!
 
 ```yaml
-logger:
-  levels:
-    io.micronaut.http.client: TRACE # (1)!
+micronaut.security.enabled: true
+micronaut.security.token.generator.access-token.expiration: 86400 # 24 hours
+micronaut.mcp.server.enabled: true # the MCP server is turned off by default
+admin-auth:
+  username: YourSuperSecretUsername
+  password: YourSuperSecretPassword
+  api-key: ThisShouldBeVeryVerySecureToo
+  mcp-api-key: ThisShouldBeVeryVerySecureToo
+app-config:
+  event-data-retention-days: 365
+  latency-data-retention-days: 7
+  log-event-handler: true
+  log-failed-authentications: false
+  language: en
+  check-updates: true
+  http-check-timeout-seconds: 30
+  http-check-max-redirects: 10
+  incident-notes-enabled: true
+  mcp-read-only: false
+  connectivity-check:
+    enabled: false
+---
+smtp-config:
+  host: 'your.smtp.server'
+  port: 465
+  transport-strategy: SMTP_TLS
+  username: YourSMTPUsername
+  password: YourSMTPPassword
+---
+integrations:
+  pagerduty:
+    - name: pd_global
+      integration-key: YourOwnIntegrationKey
+      global: true
+      enabled: true
+  slack:
+    - name: slack_default
+      webhook-url: 'https://hooks.slack.com/services/T00000000/B00000000/XXXXXXXXXXXXXXXX'
+  discord:
+    - name: discord
+      webhook-url: https://discord.com/api/webhooks/XXXXXXX/YYYYYYYYY
+  email:
+    - name: email_implicitly_enabled
+      from-address: noreply@kuvasz-uptime.dev
+      to-address: your@email.address
+  telegram:
+    - name: telegram_disabled
+      api-token: 'YourToken'
+      chat-id: '-1232642423121'
+      enabled: false
+  webhook:
+    - name: webhook_templated
+      url: https://any-other-http.service/webhooks
+      http-method: POST # optional, defaults to POST; PUT, PATCH and GET are also supported
+      excluded-events:
+        - PUSH_UP
+        - HTTP_UP
+        - SSL_WILL_EXPIRE
+      request-headers:
+        Accept: '*/*'
+        Authorization: Bearer your-webhook-secret-token
+        X-Custom-Header: "This can be a template as well: {{ ctx.type }}"
+      payload-template: |
+        {
+          "monitorName": "{{ctx.monitorName}}",
+          "type": "{{ctx.type}}"
+        }
+---
+docker-hosts:
+  - name: "local"
+    url: "unix:///var/run/docker.sock"
+  - name: "homelab"
+    url: "tcp://192.168.1.108:2376"
+    tls:
+      ca: "/certs/homelab/ca.pem"
+      cert: "/certs/homelab/cert.pem"
+      key: "/certs/homelab/key.pem"
+---
+proxies:
+  - name: "corporate-egress"
+    url: "http://10.0.0.10:3128"
+    username: "kuvasz"
+    password: "${EGRESS_PROXY_PASSWORD}"
+  - name: "office-network"
+    url: "socks5://bastion-tunnel:1080"
+---
+http-monitors:
+  - name: "full configuration example"
+    display-name: "My website"
+    category: "Websites"
+    meta-values:
+      environment: "production"
+    url: "https://akobor.me"
+    sensitive-url: false
+    uptime-check-interval: 30
+    enabled: true
+    ssl-check-enabled: false
+    request-method: "POST"
+    latency-history-enabled: true
+    follow-redirects: true
+    cross-origin-header-propagation: false
+    force-no-cache: true
+    ssl-expiry-threshold: 30
+    failure-count-threshold: 2
+    integrations:
+      - "telegram:telegram_disabled"
+      - "slack:slack_default"
+    expected-status-codes:
+      - 200
+      - 201
+      - 303
+    expected-keyword: "akobor"
+    expected-keyword-case-sensitive: true
+    expected-keyword-negated: false
+    response-time-threshold-millis: 500
+    request-headers:
+      Host: "example.com"
+    expected-headers:
+      Content-Type: "application/json"
+    request-body: "{\"key\":\"value\"}"
+  - name: "minimal configuration example"
+    url: "https://kuvasz-uptime.dev"
+    uptime-check-interval: 5
+  - name: "Intranet through the egress proxy"
+    url: "https://intranet.corp.local"
+    uptime-check-interval: 60
+    ssl-check-enabled: true
+    proxy: "corporate-egress"
+    ignore-connectivity-check: true
+push-monitors:
+  - name: "My Push Monitor"
+    heartbeat-interval: 10
+    grace-period: 2
+    failure-count-threshold: 3
+    heartbeat-history-enabled: true
+    client-secret: "d6d5a85c-82c0-4bea-9926-c3eed32de32b"
+    enabled: true
+    integrations: [ ]
+  - name: "Another Push Monitor"
+    heartbeat-interval: 86400
+    grace-period: 3600
+    client-secret: "7b2d5cb1-41bd-4067-9732-c79dbbf45286"
+    enabled: false
+    integrations:
+      - "slack:slack_default"
+icmp-monitors:
+  - name: "My ICMP Monitor"
+    host: "example.com"
+    uptime-check-interval: 60
+    packet-count: 3
+    timeout-seconds: 5
+    packet-loss-threshold: 100
+    failure-count-threshold: 1
+    enabled: true
+    metrics-history-enabled: true
+    integrations:
+      - "slack:slack_default"
+  - name: "Local router"
+    host: "192.168.1.1"
+    uptime-check-interval: 30
+    enabled: true
+tcp-monitors:
+  - name: "My TCP Monitor"
+    host: "example.com"
+    port: 5432
+    uptime-check-interval: 60
+    timeout-ms: 5000
+    latency-threshold-ms: 1000
+    failure-count-threshold: 1
+    enabled: true
+    metrics-history-enabled: true
+    integrations:
+      - "slack:slack_default"
+  - name: "SMTP server"
+    host: "192.168.1.10"
+    port: 25
+    uptime-check-interval: 30
+    enabled: true
+  - name: "Office database through SOCKS5"
+    host: "db.office.local"
+    port: 5432
+    uptime-check-interval: 60
+    proxy: "office-network"
+    ignore-connectivity-check: true
+dns-monitors:
+  - name: "My DNS Monitor"
+    host: "example.com"
+    uptime-check-interval: 60
+    resolver-host: "1.1.1.1"
+    resolver-port: 53
+    transport: "UDP"
+    record-matchers:
+      - record-type: "A"
+        match-type: "EXACT"
+        value: "93.184.216.34"
+      - record-type: "TXT"
+        match-type: "CONTAINS"
+        value: "v=spf1"
+    expected-response-code: "NOERROR"
+    include-all-sections: false
+    drift-detection-enabled: true
+    drift-record-types:
+      - "NS"
+      - "MX"
+    timeout-ms: 5000
+    latency-threshold-ms: 1000
+    failure-count-threshold: 1
+    enabled: true
+    metrics-history-enabled: true
+    integrations:
+      - "slack:slack_default"
+  - name: "Decommissioned host must not resolve"
+    host: "old.example.com"
+    uptime-check-interval: 300
+    expected-response-code: "NXDOMAIN"
+    enabled: true
+docker-monitors:
+  - name: "My Docker Monitor"
+    docker-host: "local"
+    container: "my-app"
+    uptime-check-interval: 60
+    timeout-ms: 5000
+    failure-count-threshold: 1
+    enabled: true
+    metrics-history-enabled: true
+    restart-alert-enabled: true
+    ignore-connectivity-check: true
+    integrations:
+      - "slack:slack_default"
+  - name: "Home Assistant"
+    docker-host: "homelab"
+    container: "homeassistant"
+    uptime-check-interval: 30
+maintenance-windows:
+  - name: "Nightly DB maintenance"
+    description: "Recurring nightly database maintenance"
+    enabled: true
+    global: false
+    show-on-status-pages: true
+    cron: "0 2 * * *"
+    duration: "PT1H"
+    monitors:
+      - "http:full configuration example"
+      - "icmp:My ICMP Monitor"
+      - "tcp:My TCP Monitor"
+      - "dns:My DNS Monitor"
+      - "docker:My Docker Monitor"
+    integrations:
+      - "slack:slack_default"
+  - name: "Datacenter migration"
+    description: "One-off, all monitors are paused during the migration"
+    start: "2030-08-01T22:00:00Z"
+    duration: "PT2H"
+    global: true
+  - name: "Maintenance of the websites"
+    description: "Every monitor with the given category"
+    cron: "0 3 * * 7"
+    duration: "PT30M"
+    categories:
+      - "Websites"
+---
+default-status-page:
+  public: true
+  title: "Status - Kuvasz Uptime"
+  custom-logo-url: "https://example.com/logo.png"
+  custom-favicon-url: "https://example.com/favicon.png"
+  display-categories: true
+  theme-base: GRAY
+status-pages:
+  - title: "Example Status Page"
+    slug: "example-status"
+    public: true
+    custom-logo-url: "https://example.com/logo.png"
+    custom-favicon-url: "https://example.com/favicon.png"
+    monitors:
+      - "http:full configuration example"
+      - "http:minimal configuration example"
+      - "push:My Push Monitor"
+      - "icmp:My ICMP Monitor"
+      - "tcp:My TCP Monitor"
+      - "dns:My DNS Monitor"
+      - "docker:My Docker Monitor"
+  - title: "Status of the websites"
+    slug: "websites"
+    public: false
+    display-categories: false
+    theme-base: GRAY
+    categories:
+      - "Websites"
 ```
 
-1. You can also use `DEBUG`, but it won't log the request and response bodies, only the headers and status codes.
-
-## Keeping secrets out of your configuration file
+### Keeping secrets out of your configuration file
 
 Your `kuvasz.yml` is a good candidate for **version control**, but it's also the place where quite a lot of **sensitive data** tends to end up: webhook URLs, _PagerDuty_ integration keys, SMTP credentials, your OIDC client secret, and so on.
 
 There are two built-in mechanisms to keep those out of the file you commit, and **you can freely combine them**.
 
-### Referencing environment variables from the YAML
+#### Referencing environment variables from the YAML
 
 **Any** value in your _YAML_ configuration can reference an environment variable with the `${VARIABLE_NAME}` syntax. This works everywhere, not only for the settings that have a dedicated environment variable, so it's a good fit for [integrations](integrations.md), which can be configured **only via the YAML file**.
 
@@ -55,7 +356,7 @@ services:
 
 Keep in mind that environment variables are **readable for anyone who has access to your Docker daemon** (e.g. via `docker inspect`). If you'd like your secrets to live on the disk only, take a look at the next option.
 
-### Splitting your configuration into multiple files
+#### Splitting your configuration into multiple files
 
 The official _Docker_ image presets the `MICRONAUT_CONFIG_FILES` environment variable to `/config/kuvasz.yml`, which is why that's the path where your configuration file **should be mounted** by default. However, you can **override this variable from the outside** with a **comma-separated list of files**, and _Kuvasz_ will load and merge all of them.
 
@@ -111,14 +412,173 @@ integrations:
 
     This approach isn't tied to _Docker_ secrets at all: any **additional file that is readable inside the container** works, no matter whether it comes from a plain bind mount, an encrypted volume, a _Kubernetes_ `Secret` mounted as a file, or a secret manager that renders it to the disk.
 
-### Things to keep in mind
+#### Things to keep in mind
 
 - **Every file in the list must exist**, otherwise _Kuvasz_ won't start (`Failed to read configuration file: ...`). The image ships an empty placeholder at `/config/kuvasz.yml`, so keeping that entry in the list is safe even if you don't mount anything there.
 - **The extension matters**: every file must end with `.yml` or `.yaml`, otherwise the startup fails with an `Unsupported properties file format` error. This is especially important for _Docker_ secrets, where the file name is derived from the name of the secret.
 - **Later files win** over the earlier ones for the settings that are present in more than one of them. The _YAML_ files also win over the environment variables of the same settings (e.g. `datasources.default.password` over `DATABASE_PASSWORD`), with a few exceptions, see [setting an option in both places](../setup/configuration.md#setting-an-option-in-both-places).
 - **Never split the very same list across multiple files!** Lists (e.g. `integrations.slack`, `http-monitors`, `status-pages`) are merged **by their position**, so if `integrations.slack` is present in two files, the entries of the last one will overwrite the entries of the first one **one by one**, and the extra entries of the first file are dropped entirely. A given list should always live in **exactly one** file, but different lists (even under the same parent key, like `integrations.slack` and `integrations.pagerduty`) can be spread across different files without any problem.
 
-## Running Kuvasz as a non-root user
+## Deployment
+
+### Running Kuvasz behind a reverse proxy
+
+If you put _Kuvasz_ behind a reverse proxy (e.g. _Nginx_, _Caddy_, _Traefik_, etc.), especially one that terminates TLS, _Kuvasz_ has to know the **original host and scheme** the browser used, because it builds certain absolute URLs on the server side, from the headers of the incoming request. The most notable ones are the **redirect URI** and the **post-logout redirect URI** that are sent to your provider during the [OIDC](../setup/configuration.md#oidc-authentication-optional) login and logout flows. If these are resolved incorrectly (e.g. `http://...` instead of `https://...`), providers that strictly match the registered redirect URI (e.g. _Authentik_) will reject the login with a _"Redirect URI Error"_.
+
+!!! warning "Forwarding `Host` and `X-Forwarded-Proto` is not enough on its own"
+    By default, the original scheme (`X-Forwarded-Proto`) is **only taken into account if the original host is forwarded too**, either via `X-Forwarded-Host`, or via the standard `Forwarded` header. The widespread _Nginx_ setup that only forwards `Host` and `X-Forwarded-Proto` will make _Kuvasz_ fall back to the scheme of the proxy → _Kuvasz_ connection, which is usually plain `http`.
+
+To get a proper host resolution, **do one of the following**:
+
+#### Option 1: Forward the original host via `X-Forwarded-Host`
+
+Make your reverse proxy send the `X-Forwarded-Host` header (or the standard `Forwarded` header, with both the `host` and `proto` parameters) along with `X-Forwarded-Proto`. _Caddy_ and _Traefik_ do this by default, but _Nginx_ needs a few extra lines:
+
+=== "Caddy"
+
+    ```text title="Caddyfile"
+    kuvasz.your-domain.com {
+        reverse_proxy YOUR_KUVASZ_HOST:8080
+    }
+    ```
+
+=== "Nginx"
+
+    ```nginx
+    server {
+        listen 443 ssl;
+        server_name kuvasz.your-domain.com;
+        ssl_certificate /etc/nginx/certs/your-domain.com.crt;
+        ssl_certificate_key /etc/nginx/certs/your-domain.com.key;
+
+        location / {
+            proxy_set_header Host $host;
+            proxy_set_header X-Forwarded-Host $host;
+            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_pass http://YOUR_KUVASZ_HOST:8080;
+        }
+    }
+    ```
+
+=== "Traefik"
+
+    ```yaml title="docker-compose.yml"
+    services:
+      kuvasz:
+        # ...
+        labels:
+          - "traefik.enable=true"
+          - "traefik.http.routers.kuvasz.rule=Host(`kuvasz.your-domain.com`)"
+          - "traefik.http.routers.kuvasz.entrypoints=websecure" # (1)!
+          - "traefik.http.routers.kuvasz.tls=true"
+          - "traefik.http.services.kuvasz.loadbalancer.server.port=8080"
+    ```
+
+    1.  The name of the HTTPS entry point in your own _Traefik_ configuration.
+
+#### Option 2: Tell Kuvasz which headers to use
+
+If you can't (or don't want to) change your reverse proxy's configuration, you can explicitly tell _Kuvasz_ which headers carry the original scheme and host:
+
+=== "YAML"
+
+    ```yaml
+    micronaut:
+      server:
+        host-resolution:
+          protocol-header: X-Forwarded-Proto
+          host-header: Host
+    ```
+
+=== "ENV"
+
+    ```bash
+    MICRONAUT_SERVER_HOST_RESOLUTION_PROTOCOL_HEADER=X-Forwarded-Proto
+    MICRONAUT_SERVER_HOST_RESOLUTION_HOST_HEADER=Host
+    ```
+
+!!! note
+    Once these are set, **only the configured headers are used** for the host resolution, the `X-Forwarded-Host` and `Forwarded` headers are ignored.
+
+!!! tip
+    If you only open _Kuvasz_ over HTTPS, it's recommended to make the [**session cookie secure**](../setup/configuration.md#secure-session-cookie) too.
+
+#### Verifying the result
+
+Open your browser's developer tools, click the **"Login (OIDC)"** button on the login page, and check the `redirect_uri` parameter in the `Location` header of the `/oauth/login/oidc` response. It should start with the same `https://your-kuvasz-host` you're using in the browser, and it should be **exactly the same** as the one you registered at your OIDC provider.
+
+#### Exposing status pages on subdomains behind a reverse proxy
+
+You can show your status pages on their own subdomain (e.g. `status.your-domain.com`), without exposing anything else of _Kuvasz_ there. The reverse proxy has to do two things:
+
+- send the requests of `/public` to _Kuvasz_ **as they are**, because the styles, the scripts and the images of the page are there,
+- add `/status` to the beginning of **every other path**, because this is where the status pages are.
+
+=== "Caddy"
+
+    ```text title="Caddyfile"
+    status.your-domain.com {
+        rewrite /public/* {uri}
+        rewrite * /status{uri}
+        reverse_proxy YOUR_KUVASZ_HOST:8080
+    }
+    ```
+
+=== "Nginx"
+
+    ```nginx
+    server {
+        listen 443 ssl;
+        server_name status.your-domain.com;
+        ssl_certificate /etc/nginx/certs/your-domain.com.crt;
+        ssl_certificate_key /etc/nginx/certs/your-domain.com.key;
+
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+
+        location /public/ {
+            proxy_pass http://YOUR_KUVASZ_HOST:8080;
+        }
+
+        location / {
+            proxy_pass http://YOUR_KUVASZ_HOST:8080/status/; # (1)!
+        }
+    }
+    ```
+
+    1.  Don't leave out the `/` from the end, otherwise the custom status pages don't work.
+
+=== "Traefik"
+
+    ```yaml title="docker-compose.yml"
+    services:
+      kuvasz:
+        # ...
+        labels:
+          - "traefik.enable=true"
+          # The status pages
+          - "traefik.http.routers.kuvasz-status.rule=Host(`status.your-domain.com`)"
+          - "traefik.http.routers.kuvasz-status.entrypoints=websecure" # (1)!
+          - "traefik.http.routers.kuvasz-status.tls=true"
+          - "traefik.http.routers.kuvasz-status.middlewares=kuvasz-status-prefix"
+          - "traefik.http.middlewares.kuvasz-status-prefix.addprefix.prefix=/status"
+          # The styles, the scripts and the images
+          - "traefik.http.routers.kuvasz-status-assets.rule=Host(`status.your-domain.com`) && PathPrefix(`/public/`)" # (2)!
+          - "traefik.http.routers.kuvasz-status-assets.entrypoints=websecure"
+          - "traefik.http.routers.kuvasz-status-assets.tls=true"
+          - "traefik.http.services.kuvasz.loadbalancer.server.port=8080"
+    ```
+
+    1.  The name of the HTTPS entry point in your own _Traefik_ configuration.
+    2.  Don't leave out the `/` from the end, otherwise the custom status pages whose slug starts with `public` don't work.
+
+With these examples, `status.your-domain.com` shows the [default status page](status-pages.md#the-default-status-page), and `status.your-domain.com/your-custom-status-page` shows the [custom one](status-pages.md#custom-status-pages) with the `your-custom-status-page` slug. Only the **public** status pages can be opened this way.
+
+!!! note "Refreshing the status pages"
+    The status pages refresh themselves in place every minute, by requesting the very same URL they were opened on, so no extra rule is needed for that. The refresh is told apart from a full page load by its `HX-Request` header, so make sure that your proxy forwards the request headers (the examples above do), and if it caches the responses, that it honors their `Vary: HX-Request` header.
+
+### Running Kuvasz as a non-root user
 
 The official _Docker_ image runs as `root` by default, but _Kuvasz_ doesn't need any privileges: it listens on port `8080` (no need to bind a privileged port), it logs to the standard output, and the only place it writes to is `/tmp` (the temporary files of the [YAML](#backup-restore-with-yaml) and [CSV](../features/incidents.md#exporting-incidents) exports). So you can run it with **any user and group ID**, and the IDs don't even have to exist inside the image.
 
@@ -150,177 +610,14 @@ services:
 
     The [**official Helm chart**](../setup/helm-deployment.md) already does all of this out of the box: it runs _Kuvasz_ as `1000:1000`, without any capabilities, with a read-only root filesystem and a writable `/tmp`. See its [**security context**](../setup/helm-deployment.md#security-context) for the details.
 
-### Things to keep in mind
+#### Things to keep in mind
 
 - **Every file you mount** has to be readable by the chosen user, not just your `kuvasz.yml`: the [additional configuration files and secrets](#splitting-your-configuration-into-multiple-files), the [custom `cacerts`](#providing-a-custom-root-certificate-for-ssl-checks), the [TLS certificates of your Docker hosts](docker-hosts.md#tls), etc.
 - **ICMP monitors** use the `ping` command of the image, which falls back to **unprivileged ICMP sockets** when it's not run by `root`. These are only allowed for the groups covered by the `net.ipv4.ping_group_range` kernel parameter, which _Docker_ sets to **every group** (`0 2147483647`) for the containers by default, so it works out of the box. However, if you run the container with `network_mode: host`, the value of the **host** is used, and if it doesn't cover your group, your ICMP monitors will be **DOWN** with a `ping: permission denied (are you root?)` error. In that case, extend the range on the host (e.g. `sysctl -w net.ipv4.ping_group_range="0 2147483647"`, and persist it under `/etc/sysctl.d/`), or don't use the host network. Adding the `NET_RAW` capability to the container **won't help**, because the capabilities aren't passed to the processes of a non-root user.
 - **Docker monitors** using the **local socket** (`unix:///var/run/docker.sock`) need access to the socket, which belongs to the `docker` group of the host (or to `root` on _Docker Desktop_), so its ID has to be added with `group_add` (see the [**example**](docker-hosts.md#local-daemon-with-docker-compose)). Otherwise, your monitors will be **DOWN** with a `The Docker host "local" cannot be reached: Permission denied` error. Using a [**socket proxy**](docker-hosts.md#behind-a-socket-proxy) instead avoids the problem entirely.
 - If you [connect to _PostgreSQL_ through its **unix socket**](../setup/configuration.md#connecting-through-a-unix-socket), the chosen user needs access to the socket file too, which the default permissions of _PostgreSQL_ usually allow.
 
-## Home Assistant RESTful integration
-
-!!! warning
-
-    While the methods described below still work, there is a [dedicated integration](../home-assistant.md) for _Kuvasz_, which is the recommended way to integrate your monitors with Home Assistant, as it provides a better user experience, more features, and it's easier to set up and maintain.
-
-_Kuvasz_ can be easily **integrated with Home Assistant** using the [_RESTful_](https://www.home-assistant.io/integrations/rest/) integration by using its [API](../features/api.md). This allows you to create sensors for your most precious monitors and use them in your **automations, scripts**, or just to visualize the status of your monitors. You can even **build your own custom dashboard** with the data from your monitors!
-
-!!! tip
-
-    If you have the [authentication disabled](../setup/configuration.md#toggling-authentication), you can skip setting up your API key as a secret and you can also omit the `X-API-KEY` header in your requests.
-
-### Define your secret in Home Assistant
-
-```yaml title="secrets.yaml"
-kuvasz_api_key: "ThisShouldBeVeryVerySecure"
-```
-
-### Sensor with JSON attributes
-
-```yaml title="configuration.yaml"
-sensor:
-  - name: "kuvasz docs metrics"
-    unique_id: metrics_kuvasz_docs
-    platform: rest
-    verify_ssl: false
-    scan_interval: 60
-    resource: http://kuvasz.home/api/v2/http-monitors/107
-    headers:
-      X-API-KEY: !secret kuvasz_api_key
-    value_template: "OK"
-    json_attributes:
-      - id
-      - name
-      - url
-      - uptimeCheckInterval
-      - enabled
-      - sslCheckEnabled
-      - createdAt
-      - updatedAt
-      - uptimeStatus
-      - uptimeStatusStartedAt
-      - lastUptimeCheck
-      - nextUptimeCheck
-      - sslStatus
-      - sslStatusStartedAt
-      - lastSSLCheck
-      - nextSSLCheck
-      - uptimeError
-      - sslError
-      - requestMethod
-      - latencyHistoryEnabled
-      - forceNoCache
-      - followRedirects
-      - crossOriginHeaderPropagation
-      - sslExpiryThreshold
-      - failureCountThreshold
-      - sslValidUntil
-      - integrations
-      - effectiveIntegrations
-```
-
-**Result:**
-
-![HA JSON attributes](../images/examples/ha_json_attributes.webp){ loading=lazy }
-
-### Binary sensor for uptime as `connectivity`
-
-```yaml
-binary_sensor:
-  - name: "kuvasz docs uptime status"
-    unique_id: uptime_kuvasz_docs
-    platform: rest
-    verify_ssl: false
-    scan_interval: 60
-    resource: http://kuvasz.home/api/v2/http-monitors/107
-    headers:
-      X-API-KEY: !secret kuvasz_api_key
-    device_class: connectivity
-    value_template: >
-      {% set status = value_json.uptimeStatus %}
-      {{ status == 'UP' }}
-    availability: >
-      {{ value_json.uptimeStatus is not none }}
-```
-
-**Result:**
-
-![HA connectivity](../images/examples/ha_connectivity.webp){ loading=lazy }
-
-## Running Kuvasz behind a reverse proxy
-
-If you put _Kuvasz_ behind a reverse proxy (e.g. _Nginx_, _Caddy_, _Traefik_, etc.), especially one that terminates TLS, _Kuvasz_ has to know the **original host and scheme** the browser used, because it builds certain absolute URLs on the server side, from the headers of the incoming request. The most notable ones are the **redirect URI** and the **post-logout redirect URI** that are sent to your provider during the [OIDC](../setup/configuration.md#oidc-authentication-optional) login and logout flows. If these are resolved incorrectly (e.g. `http://...` instead of `https://...`), providers that strictly match the registered redirect URI (e.g. _Authentik_) will reject the login with a _"Redirect URI Error"_.
-
-!!! warning "Forwarding `Host` and `X-Forwarded-Proto` is not enough on its own"
-    By default, the original scheme (`X-Forwarded-Proto`) is **only taken into account if the original host is forwarded too**, either via `X-Forwarded-Host`, or via the standard `Forwarded` header. The widespread _Nginx_ setup that only forwards `Host` and `X-Forwarded-Proto` will make _Kuvasz_ fall back to the scheme of the proxy → _Kuvasz_ connection, which is usually plain `http`.
-
-To get a proper host resolution, **do one of the following**:
-
-### Option 1: Forward the original host via `X-Forwarded-Host`
-
-Make your reverse proxy send the `X-Forwarded-Host` header (or the standard `Forwarded` header, with both the `host` and `proto` parameters) along with `X-Forwarded-Proto`. For example, with _Nginx_:
-
-```nginx
-location / {
-    proxy_set_header Host $host;
-    proxy_set_header X-Forwarded-Host $host;
-    proxy_set_header X-Forwarded-Proto $scheme;
-    proxy_pass http://{YOUR_KUVASZ_HOST}:8080;
-}
-```
-
-### Option 2: Tell Kuvasz which headers to use
-
-If you can't (or don't want to) change your reverse proxy's configuration, you can explicitly tell _Kuvasz_ which headers carry the original scheme and host:
-
-=== "YAML"
-
-    ```yaml
-    micronaut:
-      server:
-        host-resolution:
-          protocol-header: X-Forwarded-Proto
-          host-header: Host
-    ```
-
-=== "ENV"
-
-    ```bash
-    MICRONAUT_SERVER_HOST_RESOLUTION_PROTOCOL_HEADER=X-Forwarded-Proto
-    MICRONAUT_SERVER_HOST_RESOLUTION_HOST_HEADER=Host
-    ```
-
-!!! note
-    Once these are set, **only the configured headers are used** for the host resolution, the `X-Forwarded-Host` and `Forwarded` headers are ignored.
-
-!!! tip
-    If you only open _Kuvasz_ over HTTPS, it's recommended to make the [**session cookie secure**](../setup/configuration.md#secure-session-cookie) too.
-
-### Verifying the result
-
-Open your browser's developer tools, click the **"Login (OIDC)"** button on the login page, and check the `redirect_uri` parameter in the `Location` header of the `/oauth/login/oidc` response. It should start with the same `https://your-kuvasz-host` you're using in the browser, and it should be **exactly the same** as the one you registered at your OIDC provider.
-
-## Exposing status pages on subdomains behind a reverse proxy
-
-If you want to expose your status pages on subdomains (e.g. `status.yourdomain.com`), you can do so by using a reverse proxy (e.g. _Caddy_, _Nginx_, _Traefik_, etc.). Here is an example configuration for _Caddy_:
-
-```yaml
-status.your-domain.com {
-    reverse_proxy {YOUR_KUVASZ_HOST}:8080
-    rewrite /public/* {uri} # (1)!
-    rewrite * /status{uri} # (2)!
-}
-```
-
-1.  This is needed to serve the static assets (CSS, JS, images, etc.) correctly.
-2.  This will rewrite all requests to `/status`, which is the path where the status pages are served.
-
-The configuration snippet above exposes the default status page (that is located under `/status` on _Kuvasz_) on the root of the configured subdomain (i.e. `status.your-domain.com`), and also proxies the other status pages (e.g. `/status/your-custom-status-page`) on requesting `status.your-domain.com/your-custom-status-page`.
-
-!!! note "Refreshing the status pages"
-    The status pages refresh themselves in place every minute, by requesting the very same URL they were opened on, so no extra rule is needed for that. The refresh is told apart from a full page load by its `HX-Request` header, so make sure that your proxy forwards the request headers (_Caddy_ does it by default), and if it caches the responses, that it honors their `Vary: HX-Request` header.
-
-## Providing a custom root certificate for SSL checks
+### Providing a custom root certificate for SSL checks
 
 If you want to use a **custom root certificate** for SSL checks (e.g. if you're using a self-signed certificate, or a private CA), you can provide it by modifying the _Java Keystore_ (JKS) in use, to add your custom root certificate to it.
 
@@ -331,7 +628,7 @@ The advantage of this approach is, that you only need to do the following steps 
 
 Otherwise you can just use your own "patched" `cacerts` for every new version of Kuvasz.
 
-### Preparing the custom `cacerts` file
+#### Preparing the custom `cacerts` file
 
 ```shell
 # 1. Pull the current image
@@ -339,12 +636,12 @@ docker pull kuvaszmonitoring/kuvasz:latest
 # 2. Copy the "original" cacerts to a local file
 docker run --rm --entrypoint cat kuvaszmonitoring/kuvasz:latest /opt/java/openjdk/lib/security/cacerts > cacerts
 # 3. This is the tricky step: we attach back the current folder where the cacerts, and also the custom certificate should exist and we add the custom certificate to the keystore
-docker run --rm -v `pwd`:/tmp/certs kuvaszmonitoring/kuvasz:latest sh -c 'cd /tmp/certs && keytool -keystore cacerts -storepass changeit -noprompt -trustcacerts -importcert -alias your-custom-alias -file your-custom-cert.crt'
+docker run --rm --entrypoint sh -v "$(pwd)":/tmp/certs kuvaszmonitoring/kuvasz:latest -c 'cd /tmp/certs && keytool -keystore cacerts -storepass changeit -noprompt -trustcacerts -importcert -alias your-custom-alias -file your-custom-cert.crt'
 ```
 
 Watch out for `your-custom-alias` and `your-custom-cert.crt` in the example, these are the moving parts, depending on your own preferences.
 
-### Attaching the modified `cacerts` to Kuvasz
+#### Attaching the modified `cacerts` to Kuvasz
 
 This is easier, and quite straightforward, you just need to mount another volume with your `cacerts` file from the steps above:
 
@@ -356,22 +653,65 @@ volumes:
 ```
 Make sure that you completely re-create your container after these changes!
 
-## Backup & Restore with YAML
+## Operations
 
-It might be useful to create sometimes a backup from your monitors and status pages in case you didn't configure them via a YAML file, because later you might want to switch to that method, or you just want to make it possible to restore them in case of an accidental deletion, for example.
+### Backup & Restore with YAML
 
-1. To do so, you can use the **Web UI** (_Settings > Backup & Restore_) or the **API** ([Monitors](https://api-docs.kuvasz-uptime.dev/#tag/Monitors/operation/getYamlMonitorsExport_1), [Status pages](https://api-docs.kuvasz-uptime.dev/#tag/Status-pages/operation/getYamlStatusPagesExport)).
-The response in both cases will be **a _YAML_ file, which you can save to a safe place**. 
-2. To restore those files, you can just simply **copy the content of them as-is into your own YAML configuration file**, and restart your instance of _Kuvasz_.
-3. If you would like to **continue using the UI or the API** to manage your monitors and status pages, you need to remove the corresponding sections from your YAML configuration file after the successful restore and restart your instance once again. After that, you should be able to manage everything via the UI or the API as before.
+If you manage your monitors, status pages and maintenance windows on the Web UI or with the API, you can save them to _YAML_ files. This is useful as a backup, or if you want to move them to another instance, or to your _YAML_ configuration file.
 
-## Homepage integration
+!!! warning "What is not in the backup"
+
+    These files only contain the settings. The history (incidents, response times, etc.) is in your database, so **back up your database** too if it's important to you. Your integrations are not in these files either, because they are in your configuration file already.
+
+#### Creating a backup
+
+On the **Web UI**, go to _Settings > Backup & Restore_, and download a file for each of them. You can do the same with the **API**:
+
+```bash
+curl -H "X-API-KEY: YourApiKey" -o monitors.yml "http://your.kuvasz.host/api/v2/monitors/export/yaml"
+curl -H "X-API-KEY: YourApiKey" -o status-pages.yml "http://your.kuvasz.host/api/v2/status-pages/export/yaml"
+curl -H "X-API-KEY: YourApiKey" -o maintenance-windows.yml "http://your.kuvasz.host/api/v2/maintenance-windows/export/yaml"
+```
+
+#### Restoring a backup
+
+You can import the files at the same place on the **Web UI**, or with the [**API**](https://api-docs.kuvasz-uptime.dev). Do it in this order:
+
+1. Add your **integrations, proxies and Docker hosts** to the configuration file of the instance, if they are not there yet, and restart it. If a monitor uses a proxy or a Docker host that doesn't exist, the import is rejected. Missing integrations are only skipped.
+2. Import the **monitors**.
+3. Import the **status pages** and the **maintenance windows**, because they refer to the monitors.
+
+!!! danger "An import can delete things"
+
+    Everything that is **not in the backup is deleted**, e.g. a status page that you created after the backup. Turn on **Simulate only (dry run)** first, to see what would change. You can find the exact rules at the [monitors](managing-monitors/index.md#management-methods-good-to-know), the [status pages](status-pages.md#management-methods) and the [maintenance windows](maintenance-windows.md#management-methods), on their _YAML_ tabs.
+
+#### Moving to a YAML configuration
+
+If you'd like to manage everything in your _YAML_ configuration file from now on, copy the content of the files into it, and restart _Kuvasz_. After that, you **can't change them** on the Web UI or with the API.
+
+If you change your mind, remove these sections from your configuration file, and restart _Kuvasz_ again. Everything is kept, and you can use the Web UI and the API as before.
+
+### Enable trace logging of HTTP requests/responses
+
+If you want to **debug one of your monitors**, you can enable trace logging of HTTP requests and responses. This will log all the requests and responses made by _Kuvasz_ to your monitors. All you need to do is to add the following configuration to your _YAML_ configuration file:
+
+```yaml
+logger:
+  levels:
+    io.micronaut.http.client: TRACE # (1)!
+```
+
+1. You can also use `DEBUG`, but it won't log the request and response bodies, only the headers and status codes.
+
+## Dashboards
+
+### Homepage integration
 
 [Homepage](https://gethomepage.dev/) is a really nice open-source tool to create a personal dashboard with links, widgets, and more. You can integrate Kuvasz into your homepage dashboard by using their [custom API widget](https://gethomepage.dev/widgets/services/customapi/).
 
-The examples below doesn't necessarily map all the possible fields, but it gives you a good starting point to create your own widgets.
+The examples below don't necessarily map all the possible fields, but they give you a good starting point to create your own widgets.
 
-### Global HTTP stats
+#### Global HTTP stats
 
 ![global HTTP stats on homepage](../images/examples/homepage-global-stats.webp){ loading=lazy }
 
@@ -424,7 +764,7 @@ The examples below doesn't necessarily map all the possible fields, but it gives
               field: actual.sslStats.willExpire
     ```
 
-### Individual monitor stats
+#### Individual monitor stats
 
 ![individual monitor stats on homepage](../images/examples/homepage-monitor-stats.webp){ loading=lazy }
 
@@ -462,7 +802,7 @@ The examples below doesn't necessarily map all the possible fields, but it gives
               format: duration
     ```
 
-### Individual monitor details
+#### Individual monitor details
 
 ![individual monitor details on homepage](../images/examples/homepage-monitor-details.webp){ loading=lazy }
 
@@ -523,7 +863,7 @@ The examples below doesn't necessarily map all the possible fields, but it gives
               style: long
     ```
 
-### Overview with a clickable list of monitors
+#### Overview with a clickable list of monitors
 
 ![dynamic list of monitors on homepage](../images/examples/homepage-monitor-list.webp){ loading=lazy }
 
@@ -535,11 +875,12 @@ The examples below doesn't necessarily map all the possible fields, but it gives
         widget:
           type: customapi
           display: dynamic-list
-          url: https://demo.kuvasz-uptime.dev/api/v2/http-monitors?enabled=true
+          url: https://demo.kuvasz-uptime.dev/api/v3/http-monitors?enabled=true&size=10000
           refreshInterval: 300
           headers:
             X-Api-Key: KuvaszDemoAPIKey
           mappings:
+            items: result
             name: name
             label: uptimeStatus
             limit: 5
@@ -554,7 +895,7 @@ The examples below doesn't necessarily map all the possible fields, but it gives
             target: https://demo.kuvasz-uptime.dev/http-monitors/{id}
     ```
 
-## Glance custom widgets
+### Glance custom widgets
 
 [Glance](https://github.com/glanceapp/glance) is a self-hosted dashboard that lets you put all your feeds, widgets and services on a single page. You can integrate _Kuvasz_ into your Glance dashboard using its [`custom-api` widget](https://github.com/glanceapp/glance/blob/main/docs/custom-api.md).
 
@@ -564,7 +905,7 @@ The examples below doesn't necessarily map all the possible fields, but it gives
 
 Across all the widgets it's better to set your host and API key via environment variables (e.g. `KUVASZ_HOST` and `KUVASZ_API_KEY`), so you don't have to repeat them in every widget.
 
-### Global stats
+#### Global stats
 
 This widget can be used for both HTTP and push monitor stats, depending on the configuration. It shows the total count, the up and down monitors, the number of incidents, the affected monitors and the uptime ratio over a given period.
 
@@ -633,7 +974,7 @@ This widget can be used for both HTTP and push monitor stats, depending on the c
         </div>
     ```
 
-### HTTP, ICMP, TCP, DNS and Docker monitors
+#### HTTP, ICMP, TCP, DNS and Docker monitors
 
 A single widget for the HTTP, ICMP, TCP, DNS and Docker monitors, since they only differ in what they show about each monitor. It lists the monitors of the configured type with their target, uptime ratio, type-specific metrics (configurable) and state. You can also set up custom icons, URLs, or decide which monitors to show. Add it once per monitor type you'd like to display.
 
@@ -726,7 +1067,7 @@ When `show-configured-only` is `true`, only the monitors that have a custom icon
         {{ $showFailingOnly := .Options.BoolOr "show-failing-only" false }}
         {{ $showOnlyConfigured := .Options.BoolOr "show-configured-only" false }}
     
-        {{ $monitors := newRequest (print $baseURL "/api/v2/" $monitorType "-monitors?enabled=true")
+        {{ $monitors := newRequest (print $baseURL "/api/v3/" $monitorType "-monitors?enabled=true&size=10000")
           | withHeader "X-Api-Key" $apiKey
           | getResponse }}
     
@@ -737,7 +1078,7 @@ When `show-configured-only` is `true`, only the monitors that have a custom icon
         {{ $displayedItems := 0 }}
     
         <ul class="dynamic-columns {{ if $isCompact }}list-gap-8{{ else }}list-gap-20 list-with-separator{{ end }}">
-        {{ range $i, $monitor := $monitors.JSON.Array "" }}
+        {{ range $i, $monitor := $monitors.JSON.Array "result" }}
             {{ $name := $monitor.String "name" }}
             {{ $key := $monitor.String "id" }}
             {{ $icon := $options.StringOr $name "" }}
@@ -883,7 +1224,7 @@ When `show-configured-only` is `true`, only the monitors that have a custom icon
         {{ end }}
     ```
 
-### Push monitors
+#### Push monitors
 
 Very similar to the [compact style](#http-icmp-tcp-dns-and-docker-monitors) of the widget above, but only the uptime ratio is shown, since latency is not relevant here.
 
@@ -934,7 +1275,7 @@ When `show-configured-only` is `true`, only the monitors that have an explicit c
         {{ $showFailingOnly := .Options.BoolOr "show-failing-only" false }}
         {{ $showOnlyConfigured := .Options.BoolOr "show-configured-only" false }}
     
-        {{ $monitors := newRequest (print $baseURL "/api/v2/push-monitors?enabled=true")
+        {{ $monitors := newRequest (print $baseURL "/api/v3/push-monitors?enabled=true&size=10000")
           | withHeader "X-Api-Key" $apiKey
           | getResponse }}
     
@@ -942,7 +1283,7 @@ When `show-configured-only` is `true`, only the monitors that have an explicit c
         {{ $displayedItems := 0 }}
     
         <ul class="dynamic-columns list-gap-8 ">
-        {{ range $i, $monitor := $monitors.JSON.Array "" }}
+        {{ range $i, $monitor := $monitors.JSON.Array "result" }}
             {{ $name := $monitor.String "name" }}
             {{ $key := $monitor.String "id" }}
             {{ $isConfigured := $options.BoolOr $name false }}
@@ -1013,276 +1354,92 @@ When `show-configured-only` is `true`, only the monitors that have an explicit c
         {{ end }}
     ```
 
-## Full YAML example (app-config + monitors + integrations)
-
-This is just a full example of a _YAML_ configuration file, which you can use as a **starting point** for your own configuration. You can copy and paste it into your own configuration file, and then modify it to suit your needs, but always make sure that **you read the corresponding documentation** sections for each feature or integration you want to use.
+### Home Assistant RESTful integration
 
 !!! warning
 
-    Be aware that if you define your monitors or your status pages via _YAML_, you **cannot use the Web UI** to modify them, you can only view them there!
+    While the methods described below still work, there is a [dedicated integration](../home-assistant.md) for _Kuvasz_, which is the recommended way to integrate your monitors with Home Assistant, as it provides a better user experience, more features, and it's easier to set up and maintain.
+
+_Kuvasz_ can be easily **integrated with Home Assistant** using the [_RESTful_](https://www.home-assistant.io/integrations/rest/) integration by using its [API](../features/api.md). This allows you to create sensors for your most precious monitors and use them in your **automations, scripts**, or just to visualize the status of your monitors. You can even **build your own custom dashboard** with the data from your monitors!
+
+!!! tip
+
+    If you have the [authentication disabled](../setup/configuration.md#toggling-authentication), you can skip setting up your API key as a secret and you can also omit the `X-API-KEY` header in your requests.
+
+#### Define your secret in Home Assistant
+
+```yaml title="secrets.yaml"
+kuvasz_api_key: "ThisShouldBeVeryVerySecure"
+```
+
+#### Sensor with JSON attributes
+
+```yaml title="configuration.yaml"
+sensor:
+  - name: "kuvasz docs metrics"
+    unique_id: metrics_kuvasz_docs
+    platform: rest
+    verify_ssl: false
+    scan_interval: 60
+    resource: http://kuvasz.home/api/v2/http-monitors/107
+    headers:
+      X-API-KEY: !secret kuvasz_api_key
+    value_template: "OK"
+    json_attributes:
+      - id
+      - name
+      - url
+      - uptimeCheckInterval
+      - enabled
+      - sslCheckEnabled
+      - createdAt
+      - updatedAt
+      - uptimeStatus
+      - uptimeStatusStartedAt
+      - lastUptimeCheck
+      - nextUptimeCheck
+      - sslStatus
+      - sslStatusStartedAt
+      - lastSSLCheck
+      - nextSSLCheck
+      - uptimeError
+      - sslError
+      - requestMethod
+      - latencyHistoryEnabled
+      - forceNoCache
+      - followRedirects
+      - crossOriginHeaderPropagation
+      - sslExpiryThreshold
+      - failureCountThreshold
+      - sslValidUntil
+      - integrations
+      - effectiveIntegrations
+```
+
+**Result:**
+
+![HA JSON attributes](../images/examples/ha_json_attributes.webp){ loading=lazy }
+
+#### Binary sensor for uptime as `connectivity`
 
 ```yaml
-micronaut.security.enabled: true
-micronaut.security.token.generator.access-token.expiration: 86400 # 24 hours
-admin-auth:
-  username: YourSuperSecretUsername
-  password: YourSuperSecretPassword
-  api-key: ThisShouldBeVeryVerySecureToo
-  mcp-api-key: ThisShouldBeVeryVerySecureToo
-app-config:
-  event-data-retention-days: 365
-  latency-data-retention-days: 7
-  log-event-handler: true
-  log-failed-authentications: false
-  language: en
-  check-updates: true
-  http-check-timeout-seconds: 30
-  http-check-max-redirects: 10
----
-smtp-config:
-  host: 'your.smtp.server'
-  port: 465
-  transport-strategy: SMTP_TLS
-  username: YourSMTPUsername
-  password: YourSMTPPassword
----
-integrations:
-  pagerduty:
-    - name: pd_global
-      integration-key: YourOwnIntegrationKey
-      global: true
-      enabled: true
-  slack:
-    - name: slack_default
-      webhook-url: 'https://hooks.slack.com/services/T00000000/B00000000/XXXXXXXXXXXXXXXX'
-  discord:
-    - name: discord
-      webhook-url: https://discord.com/api/webhooks/XXXXXXX/YYYYYYYYY
-  email:
-    - name: email_implicitly_enabled
-      from-address: noreply@kuvasz-uptime.dev
-      to-address: your@email.address
-  telegram:
-    - name: telegram_disabled
-      api-token: 'YourToken'
-      chat-id: '-1232642423121'
-      enabled: false
-  webhook:
-    - name: webhook_templated
-      url: https://any-other-http.service/webhooks
-      http-method: POST # optional, defaults to POST; PUT, PATCH and GET are also supported
-      excluded-events:
-        - PUSH_UP
-        - HTTP_UP
-        - SSL_WILL_EXPIRE
-      request-headers:
-        Accept: '*/*'
-        Authorization: Bearer your-webhook-secret-token
-        X-Custom-Header: "This can be a template as well: {{ ctx.type }}"
-      payload-template: |
-        {
-          "monitorName": "{{ctx.monitorName}}",
-          "type": "{{ctx.type}}"
-        }
----
-docker-hosts:
-  - name: "local"
-    url: "unix:///var/run/docker.sock"
-  - name: "homelab"
-    url: "tcp://192.168.1.108:2376"
-    tls:
-      ca: "/certs/homelab/ca.pem"
-      cert: "/certs/homelab/cert.pem"
-      key: "/certs/homelab/key.pem"
----
-proxies:
-  - name: "corporate-egress"
-    url: "http://10.0.0.10:3128"
-    username: "kuvasz"
-    password: "${EGRESS_PROXY_PASSWORD}"
-  - name: "office-network"
-    url: "socks5://bastion-tunnel:1080"
----
-http-monitors:
-  - name: "full configuration example"
-    url: "https://akobor.me"
-    sensitive-url: false
-    uptime-check-interval: 30
-    enabled: true
-    ssl-check-enabled: false
-    request-method: "POST"
-    latency-history-enabled: true
-    follow-redirects: true
-    cross-origin-header-propagation: false
-    force-no-cache: true
-    ssl-expiry-threshold: 30
-    failure-count-threshold: 2
-    integrations:
-      - "telegram:telegram_disabled"
-      - "slack:slack_default"
-    expected-status-codes:
-      - 200
-      - 201
-      - 303
-    expected-keyword: "akobor"
-    expected-keyword-case-sensitive: true
-    expected-keyword-negated: false
-    response-time-threshold-millis: 500
-    request-headers:
-      Host: "example.com"
-    expected-headers:
-      Content-Type: "application/json"
-    request-body: "{\"key\":\"value\"}"
-  - name: "minimal configuration example"
-    url: "https://kuvasz-uptime.dev"
-    uptime-check-interval: 5
-  - name: "Intranet through the egress proxy"
-    url: "https://intranet.corp.local"
-    uptime-check-interval: 60
-    ssl-check-enabled: true
-    proxy: "corporate-egress"
-    ignore-connectivity-check: true
-push-monitors:
-  - name: "My Push Monitor"
-    heartbeat-interval: 10
-    grace-period: 2
-    failure-count-threshold: 3
-    client-secret: "d6d5a85c-82c0-4bea-9926-c3eed32de32b"
-    enabled: true
-    integrations: [ ]
-  - name: "Another Push Monitor"
-    heartbeat-interval: 86400
-    grace-period: 3600
-    client-secret: "7b2d5cb1-41bd-4067-9732-c79dbbf45286"
-    enabled: false
-    integrations:
-      - "slack:slack_default"
-icmp-monitors:
-  - name: "My ICMP Monitor"
-    host: "example.com"
-    uptime-check-interval: 60
-    packet-count: 3
-    timeout-seconds: 5
-    packet-loss-threshold: 100
-    failure-count-threshold: 1
-    enabled: true
-    metrics-history-enabled: true
-    integrations:
-      - "slack:slack_default"
-  - name: "Local router"
-    host: "192.168.1.1"
-    uptime-check-interval: 30
-    enabled: true
-tcp-monitors:
-  - name: "My TCP Monitor"
-    host: "example.com"
-    port: 5432
-    uptime-check-interval: 60
-    timeout-ms: 5000
-    latency-threshold-ms: 1000
-    failure-count-threshold: 1
-    enabled: true
-    metrics-history-enabled: true
-    integrations:
-      - "slack:slack_default"
-  - name: "SMTP server"
-    host: "192.168.1.10"
-    port: 25
-    uptime-check-interval: 30
-    enabled: true
-  - name: "Office database through SOCKS5"
-    host: "db.office.local"
-    port: 5432
-    uptime-check-interval: 60
-    proxy: "office-network"
-    ignore-connectivity-check: true
-dns-monitors:
-  - name: "My DNS Monitor"
-    host: "example.com"
-    uptime-check-interval: 60
-    resolver-host: "1.1.1.1"
-    resolver-port: 53
-    transport: "UDP"
-    record-matchers:
-      - record-type: "A"
-        match-type: "EXACT"
-        value: "93.184.216.34"
-      - record-type: "TXT"
-        match-type: "CONTAINS"
-        value: "v=spf1"
-    expected-response-code: "NOERROR"
-    include-all-sections: false
-    drift-detection-enabled: true
-    drift-record-types:
-      - "NS"
-      - "MX"
-    timeout-ms: 5000
-    latency-threshold-ms: 1000
-    failure-count-threshold: 1
-    enabled: true
-    metrics-history-enabled: true
-    integrations:
-      - "slack:slack_default"
-  - name: "Decommissioned host must not resolve"
-    host: "old.example.com"
-    uptime-check-interval: 300
-    expected-response-code: "NXDOMAIN"
-    enabled: true
-docker-monitors:
-  - name: "My Docker Monitor"
-    docker-host: "local"
-    container: "my-app"
-    uptime-check-interval: 60
-    timeout-ms: 5000
-    failure-count-threshold: 1
-    enabled: true
-    metrics-history-enabled: true
-    ignore-connectivity-check: true
-    integrations:
-      - "slack:slack_default"
-  - name: "Home Assistant"
-    docker-host: "homelab"
-    container: "homeassistant"
-    uptime-check-interval: 30
-maintenance-windows:
-  - name: "Nightly DB maintenance"
-    description: "Recurring nightly database maintenance"
-    enabled: true
-    global: false
-    show-on-status-pages: true
-    cron: "0 2 * * *"
-    duration: "PT1H"
-    monitors:
-      - "http:full configuration example"
-      - "icmp:My ICMP Monitor"
-      - "tcp:My TCP Monitor"
-      - "dns:My DNS Monitor"
-      - "docker:My Docker Monitor"
-    integrations:
-      - "slack:slack_default"
-  - name: "Datacenter migration"
-    description: "One-off, all monitors are paused during the migration"
-    start: "2026-08-01T22:00:00Z"
-    duration: "PT2H"
-    global: true
----
-default-status-page:
-  public: true
-  title: "Status - Kuvasz Uptime"
-  custom-logo-url: "https://example.com/logo.png"
-  custom-favicon-url: "https://example.com/favicon.png"
-status-pages:
-  - title: "Example Status Page"
-    slug: "example-status"
-    public: true
-    custom-logo-url: "https://example.com/logo.png"
-    custom-favicon-url: "https://example.com/favicon.png"
-    monitors:
-      - "http:full configuration example"
-      - "http:minimal configuration example"
-      - "push:My Push Monitor"
-      - "icmp:My ICMP Monitor"
-      - "tcp:My TCP Monitor"
-      - "dns:My DNS Monitor"
-      - "docker:My Docker Monitor"
+binary_sensor:
+  - name: "kuvasz docs uptime status"
+    unique_id: uptime_kuvasz_docs
+    platform: rest
+    verify_ssl: false
+    scan_interval: 60
+    resource: http://kuvasz.home/api/v2/http-monitors/107
+    headers:
+      X-API-KEY: !secret kuvasz_api_key
+    device_class: connectivity
+    value_template: >
+      {% set status = value_json.uptimeStatus %}
+      {{ status == 'UP' }}
+    availability: >
+      {{ value_json.uptimeStatus is not none }}
 ```
+
+**Result:**
+
+![HA connectivity](../images/examples/ha_connectivity.webp){ loading=lazy }

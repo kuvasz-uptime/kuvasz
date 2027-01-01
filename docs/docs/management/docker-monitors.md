@@ -1,3 +1,7 @@
+---
+description: "Every setting of the Docker monitors of Kuvasz: host, container, timeout, metrics history and restart alerts."
+---
+
 !!! tip "Before you start..."
 
     Make sure that you **carefully read the** [**common documentation**](managing-monitors/index.md) about managing the monitors, and that you have at least one [**Docker host**](docker-hosts.md) configured!
@@ -52,9 +56,9 @@
 
     This section won't go into details about the API or about exact API calls, since it's **well documented and must be self-explanatory**. You can find more information about the available endpoints and their usage in the [**API documentation**](https://api-docs.kuvasz-uptime.dev).
 
-    However, here are **few of the most important** endpoints:
+    However, here are **a few of the most important** endpoints:
 
-    - `GET /api/v2/docker-monitors` - List all Docker monitors
+    - `GET /api/v3/docker-monitors` - List the Docker monitors, page by page
     - `GET /api/v2/docker-monitors/{id}` - Get a specific Docker monitor by its ID
     - `POST /api/v2/docker-monitors` - Create a new Docker monitor
     - `PATCH /api/v2/docker-monitors/{id}` - Update an existing Docker monitor
@@ -241,11 +245,12 @@ Disabled monitors **won't be counted in the cumulated metrics**, like uptime rat
 
     Set the `enabled` field to `true` or `false` in your YAML file.
 
-    ```yaml hl_lines="5"
+    ```yaml hl_lines="6"
     docker-monitors:
     - name: "My Docker Monitor"
       docker-host: "local"
       container: "my-app"
+      uptime-check-interval: 60
       enabled: false
     ```
 

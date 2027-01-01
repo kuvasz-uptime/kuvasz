@@ -1,3 +1,7 @@
+---
+description: "What to check before you upgrade Kuvasz: breaking changes, renamed settings and removed API endpoints, version by version."
+---
+
 ## Upgrade to v4.12.0
 
 !!!tip
@@ -30,6 +34,16 @@ The `/api/v2/beans`, `/api/v2/info`, `/api/v2/metrics`, `/api/v2/refresh`, `/api
 
 _Kuvasz_ also accepted the admin username and password in an `Authorization: Basic ...` header, which was never documented. It's turned off now, because these requests were missed by the protection against cross-site requests and by the [**logging of failed authentications**](setup/configuration.md#logging-failed-authentications). If a script of yours sends the username and password this way, use the [**API key**](setup/configuration.md#api-key) instead. The login form of the _Web UI_ works as before.
 
+## Upgrade to v4.10.1
+
+!!!tip
+
+    You only need to read this if you use the [Helm chart](setup/helm-deployment.md). See the [**changelog**](changelog.md#4.10.1) for every change.
+
+### The Helm chart checks your values
+
+_Helm_ stops with an error before the upgrade if one of your values is wrong, e.g. `auth.enabled: "false"` with quotes. Nothing changes in your cluster until you fix it. The most common mistakes are listed in the [**Helm deployment guide**](setup/helm-deployment.md#configuration-reference).
+
 ## Upgrade to v4.10.0
 
 !!!tip
@@ -53,6 +67,16 @@ Until you do it, nothing breaks when you upgrade: _Kuvasz_ starts with your _YAM
 
 The host of an ICMP, TCP or DNS monitor, and the container of a Docker monitor **can't be empty, start with a hyphen (`-`), or contain spaces or control characters** now. Such a value can't be a valid host or container, so it's very unlikely that you have one. If you do, nothing breaks when you upgrade, the same way as with the headers above, but the checks of the monitor report the problem until you fix the value.
 
+## Upgrade to v4.9.0
+
+!!!tip
+
+    You only need to read this if you use the [Helm chart](setup/helm-deployment.md) with the **database it deploys** (`postgresql.enabled: true`, the default). See the [**changelog**](changelog.md#4.9.0) for every change.
+
+### The bundled database is upgraded to PostgreSQL 19
+
+The upgrade of the chart also upgrades your database from _PostgreSQL_ 18 to 19. It happens on its own, but **make a backup first** (e.g. a snapshot of its volume). If you've set `postgresql.image.tag` or `postgresql.securityContext` yourself, or you upgrade with `--reuse-values`, read the [**details**](setup/helm-deployment.md#upgrading-the-bundled-postgresql) before you start.
+
 ## Upgrade to v4.6.0
 
 !!!tip
@@ -71,6 +95,26 @@ The tables that keep the response times and the other metrics of the checks get 
 ### API
 
 The full lists of `/api/v2` (e.g. `GET /api/v2/http-monitors` or `GET /api/v2/incidents`) keep working as before, but they are **deprecated**. Please switch to the new `/api/v3` lists, which return the items page by page (the `size` parameter doesn't have an upper limit, so you can achieve v2's unbounded returns by providing a huge number there). The list tools of the MCP server return one page at a time already (25 items by default).
+
+## Upgrade to v4.5.0
+
+!!!tip
+
+    You only need to read this if you use the [Helm chart](setup/helm-deployment.md). See the [**changelog**](changelog.md#4.5.0) for every change.
+
+### Your own `/tmp` volume in the Helm chart
+
+The chart runs _Kuvasz_ with a read-only file system now, and adds a volume for `/tmp` itself. If you've added your own `/tmp` volume with `extraVolumes` and `extraVolumeMounts`, **remove it before the upgrade**, otherwise _Kubernetes_ rejects the deployment.
+
+If your ICMP monitors go DOWN after the upgrade with a `permission denied` error, see the [**security context**](setup/helm-deployment.md#security-context) of the chart for the fix.
+
+## Upgrade to v4.4.0
+
+### Request headers and redirects
+
+If an HTTP monitor is redirected to **another origin** (another domain or port, or from `http` to `https`), its [**request headers**](management/http-monitors.md#request-headers) are not sent there anymore, because they can contain secrets. If the other side needs these headers, the monitor can **go DOWN after the upgrade**. In this case, change the URL of the monitor to the final one, or turn on [**cross-origin header propagation**](management/http-monitors.md#cross-origin-header-propagation) for it.
+
+See the [**changelog**](changelog.md#4.4.0) for every change.
 
 ## Upgrade from v3.x.x to v4.x.x
 
@@ -167,8 +211,8 @@ Also, the following configuration properties changed as well, make sure to updat
     
     | Old property                     | New property                         |
     |----------------------------------|--------------------------------------|
-    | metrics-exports.uptime-status  | metrics-export.http-uptime-status  |
-    | metrics-exports.latest-latency | metrics-export.http-latest-latency |
+    | metrics-exports.uptime-status    | metrics-exports.http-uptime-status   |
+    | metrics-exports.latest-latency   | metrics-exports.http-latest-latency  |
 
 === "ENV"
     

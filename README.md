@@ -56,7 +56,7 @@ If you want to get started quickly, please refer to the [**Deployment guide**](h
 
 |                                      |    Kuvasz     | UptimeRobot Free | UptimeRobot Solo |
 |--------------------------------------|:-------------:|:----------------:|:----------------:|
-| Price                                |     Free      |       Free       |     $84/year     |
+| Price                                |     Free      |       Free       |    €108/year     |
 | Monitoring interval                  | **5 seconds** |    5 minutes     |    60 seconds    |
 | Monitors limit                       | **unlimited** |        50        |        10        |
 | Location-specific monitoring         |     ✅\*      |        ❌        |        ✅        |
@@ -90,7 +90,7 @@ If you want to get started quickly, please refer to the [**Deployment guide**](h
 | Telegram                             |      ✅       |        ❌        |        ✅        |
 | MS Teams                             |      ✅       |        ❌        |        ✅        |
 | Apprise                              |      ✅       |        ❌        |        ❌        |
-| Pushover                             |      ✅       |        ❌        |        ✅        |
+| Pushover                             |      ✅       |        ✅        |        ✅        |
 | PagerDuty                            |      ✅       |        ❌        |        ❌        |
 | Webhook                              |      ✅       |        ❌        |        ❌        |
 | SMS / Voice call                     |     ✅\**     |        ❌        |  10 incl./month  |
@@ -98,10 +98,12 @@ If you want to get started quickly, please refer to the [**Deployment guide**](h
 | Mattermost                           |     ✅\**     |        ❌        |        ✅        |
 | Signal                               |     ✅\**     |        ❌        |        ❌        |
 
-✅ Supported | ❌ Not supported | 📆 Planned
+✅ Supported | ❌ Not supported
 
 - \* You can deploy _Kuvasz_ to multiple locations and monitor your services from those locations, but it does not support location-specific monitoring out of the box.
 - \** via [custom webhooks](https://kuvasz-uptime.dev/management/integrations/#webhooks)
+
+The data of UptimeRobot is from its [pricing page](https://uptimerobot.com/pricing/), checked in January 2027. The price of Solo is for 10 monitors, with yearly billing.
 
 ### Where does the name come from?
 
