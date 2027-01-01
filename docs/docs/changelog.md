@@ -8,6 +8,12 @@ description: "Every release of Kuvasz, the open-source uptime monitor, with its 
 
     _Thanks, Adam_
 
+## 4.12.1 <small>Unreleased</small> { id="4.12.1" data-toc-label="4.12.1" }
+
+### Fixes
+
+- **Reinstalling the Helm chart with its bundled database**: if you didn't set `postgresql.auth.password`, _Kuvasz_ couldn't open its old data after you uninstalled the chart and installed it again. It works now ([**details**](setup/helm-deployment.md#uninstalling)).
+
 ## 4.12.0 <small>2026-12-31</small> { id="4.12.0" data-toc-label="4.12.0" }
 
 ### Improvements

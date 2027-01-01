@@ -209,7 +209,7 @@ postgresql:
   # Database credentials
   auth:
     username: kuvasz
-    password: ""  # Auto-generated if empty
+    password: ""  # Auto-generated if empty, and kept if you install the chart again
     database: kuvasz
     # existingSecret: "test-release-postgresql"
     # existingSecretPasswordKey: "postgresql-password"

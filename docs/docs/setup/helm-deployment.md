@@ -16,21 +16,11 @@ Kuvasz provides an official Helm chart for deploying to Kubernetes clusters. Thi
 
 ## Quick start
 
-### 1. Add the official Helm repository
+### 1. Choose a version { #1-add-the-official-helm-repository }
 
-The official Helm chart is published to GitHub's OCI registry. To install it, you can pull it directly:
+The official Helm chart is published to GitHub's OCI registry, so you **don't need to add a Helm repository**. You only need to choose a version, and use it in the place of `<VERSION>` in the commands below (e.g. `4.12.0`). You can find the available versions on [Artifact Hub](https://artifacthub.io/packages/helm/kuvasz-uptime/kuvasz-uptime), or on the [GitHub releases page](https://github.com/kuvasz-uptime/kuvasz/releases).
 
-```bash
-# Install with default values
-helm install my-kuvasz oci://ghcr.io/kuvasz-uptime/kuvasz-uptime --version <VERSION>
-
-# Or install with custom values
-helm install my-kuvasz oci://ghcr.io/kuvasz-uptime/kuvasz-uptime --version <VERSION> -f my-values.yaml
-```
-
-Replace `<VERSION>` with the desired version (e.g., `3.3.0`). You can find the available versions on [Artifact Hub](https://artifacthub.io/packages/helm/kuvasz-uptime/kuvasz-uptime), or on the [GitHub releases page](https://github.com/kuvasz-uptime/kuvasz/releases).
-
-### 2. Create a values File
+### 2. Create a values file
 
 Create a file called `values.yaml` to customize your deployment. Here's a minimal example:
 
@@ -67,7 +57,7 @@ ingress:
     - `adminPassword` must be at least 12 characters and must not be equal to `adminUser`
     - `adminApiKey` and `adminMcpApiKey` are optional; when set, they must be at least 16 characters
 
-### 3. Install the Chart
+### 3. Install the chart
 
 Install Kuvasz using your custom values:
 
@@ -531,12 +521,17 @@ To remove Kuvasz from your cluster:
 helm uninstall kuvasz-uptime --namespace kuvasz-uptime
 ```
 
-!!! warning "Data Persistence"
-This will not delete the PersistentVolumeClaims by default. To also delete the stored data, run:
+!!! warning "Your data is kept"
 
-```bash
-kubectl delete pvc -n kuvasz-uptime --all
-```
+    This doesn't delete the PersistentVolumeClaims, so the data of the bundled database stays in your cluster. To delete it too, run the command below. It deletes **every PersistentVolumeClaim of the namespace**, so only use it if nothing else runs there:
+
+    ```bash
+    kubectl delete pvc -n kuvasz-uptime --all
+    ```
+
+    The Secret with the password of the database (`<release-name>-postgresql`) is kept too. If you install the chart again with the same release name, it uses the **same password**, so _Kuvasz_ can open your old data. If you delete this Secret, delete the data as well, because the database doesn't accept a new password.
+
+    The chart can only do this from version 4.12.1. With an older version, or with a tool that uses `helm template` (like _Argo CD_), **set `postgresql.auth.password` yourself** already at the first install, otherwise it gets a new random value, and _Kuvasz_ can't start with the old data.
 
 ## Configuration reference
 

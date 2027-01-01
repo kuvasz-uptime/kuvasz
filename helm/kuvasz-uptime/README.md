@@ -329,6 +329,10 @@ helm upgrade my-kuvasz oci://ghcr.io/kuvasz-uptime/kuvasz-uptime \
 helm uninstall my-kuvasz
 ```
 
+The data of the bundled database and the Secret with its password (`<release-name>-postgresql`) are kept. If you install the chart again with the same release name, it uses them again. If you delete the Secret, delete the PersistentVolumeClaim as well, because the database doesn't accept a new password.
+
+Tools that create the manifests with `helm template` (like _Argo CD_) can't read the Secret from the cluster, so set `postgresql.auth.password` yourself if you use one.
+
 ## License
 
 [AGPL-3.0](https://github.com/kuvasz-uptime/kuvasz/blob/main/LICENSE)
