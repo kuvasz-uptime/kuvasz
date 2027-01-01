@@ -15,6 +15,45 @@ Unless you [completely disabled authentication](../setup/configuration.md#authen
 
     **The _Bearer_ token authentication is available from version 2.1.0 onwards.**
 
+## API versions
+
+The API has two versions, and you can use **both of them at the same time**, with the same API key:
+
+| Version   | What it's for                                                                                                                                                                |
+|-----------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `/api/v3` | The **lists**: monitors, their uptime and SSL events, incidents, status pages and maintenance windows, the heartbeats of a push monitor, and the CSV export of the incidents |
+| `/api/v2` | **Everything else**: e.g. reading, creating, changing or deleting one monitor, the statistics, the integrations, the settings, and the YAML backups                          |
+
+The lists of `/api/v2` still work, but they are **deprecated**. They return everything at once, which can be slow if you have a lot of data, so use the ones of `/api/v3` instead.
+
+### Lists, page by page
+
+<!-- md:version 4.6.0 -->
+
+The lists of `/api/v3` return **one page** at a time. You can choose the page with two query parameters:
+
+- `page`: the number of the page, the first one is `1` (this is the default)
+- `size`: the number of items on a page, `25` by default. It has no upper limit, so you can get everything at once with a large number, e.g. `size=10000`.
+
+```bash title="cURL"
+curl -X GET "http://your.kuvasz.host/api/v3/http-monitors?page=1&size=50" \
+  -H "X-API-KEY: ThisShouldBeVeryVerySecureToo"
+```
+
+The items are in the `result` field of the response, next to the details of the page:
+
+```json title="Response"
+{
+  "result": [],
+  "page": 1,
+  "size": 50,
+  "totalCount": 0,
+  "totalPages": 0
+}
+```
+
+Most of the lists can be filtered and sorted too, see the [**API documentation**](https://api-docs.kuvasz-uptime.dev) for the parameters of each one.
+
 ## API documentation
 
 There is an OpenAPI-compliant [**API documentation**](https://api-docs.kuvasz-uptime.dev) which you can use to explore the available endpoints, their parameters, and responses.

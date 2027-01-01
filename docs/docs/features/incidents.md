@@ -93,6 +93,10 @@ A note has the following properties:
 - **Timestamp** (optional): overrides the creation date of the note wherever it's displayed, and orders the notes of the incident. Useful when you add a note after the fact, e.g. to record when the root cause was actually identified. Without a timestamp, the notes are ordered by their creation date, and editing a note never changes its position.
 - **Public**: whether the note is shown on the [**status pages**](status-pages.md) that contain the monitor, so your users can follow what's going on. Notes are **private by default**. The incidents of SSL certificates are never displayed on status pages, so their notes are always private, effectively.
 
+!!! tip "Turning off the notes"
+
+    If you don't want anyone to add, change or delete notes, e.g. on a public demo instance, you can [**turn them off**](../setup/configuration.md#incident-notes). The existing notes are still shown.
+
 !!! tip "Notes in Slack"
 
     The [**Slack Bot**](../management/integrations.md#slack-bot-threads) integration posts the notes into the Slack

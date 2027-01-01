@@ -387,6 +387,24 @@ The **gray palette** of the page: the tint of its backgrounds, borders and secon
 
 A status page always uses its own palette: the appearance preferences you pick on the _Settings_ page of the Web UI only style the Web UI itself, in your own browser.
 
+## Maintenance windows
+
+<!-- md:version 4.1.0 -->
+
+A status page shows a [**maintenance window**](maintenance-windows.md) under _Ongoing maintenance_, with its name, its description and its time, if all of these are true:
+
+- the window is **active right now**,
+- it affects at least one monitor of the page,
+- its [**Show on status pages**](maintenance-windows.md#show-on-status-pages) setting is turned on. It's off by default.
+
+The monitors in maintenance are marked on the page in any case, even if the window itself is hidden.
+
+The windows that **start in the next 24 hours** are not shown on the page, but you can get them from the API: they are in the `upcomingMaintenanceWindows` field of the details of the status page (`GET /api/v2/status-pages/{id}/details`).
+
+!!! tip "Not there yet?"
+
+    The status pages are [cached](#caching), so it can take a few minutes (5 by default) until a maintenance window appears on the page, or disappears from it.
+
 ## Caching
 
 <!-- md:version 3.1.0 -->

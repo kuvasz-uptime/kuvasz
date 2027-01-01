@@ -277,6 +277,12 @@ As an alternative to the built-in username/password form, you can configure an O
 <!-- md:default `false` -->
 <!-- md:type `boolean` -->
 
+=== "YAML"
+
+    ```yaml
+    micronaut.security.oauth2.clients.oidc.enabled: true
+    ```
+
 === "ENV"
 
     ```bash
@@ -1055,7 +1061,12 @@ The limit applies to **each file** separately. It can only be set as an environm
 
 ## Full configuration example
 
-You can find the full configuration example below, which includes all the options currently available. You can use it as a starting point for your own configuration.
+You can find the full configuration example below, which you can use as a starting point for your own configuration. It contains every option of this page, and the options of these pages:
+
+- [**Metrics exporters**](../management/metrics-exporters.md)
+- [**The default status page**](../management/status-pages.md#the-default-status-page) and the [**cache of the status pages**](../management/status-pages.md#caching)
+
+The settings that are lists (integrations, monitors, custom status pages, maintenance windows, Docker hosts and proxies) are in [**another example**](../management/examples.md#full-yaml-example-app-config-monitors-integrations).
 
 === "YAML"
 
@@ -1066,6 +1077,7 @@ You can find the full configuration example below, which includes all the option
         token:
           generator.access-token.expiration: 86400 # 24 hours
           jwt.signatures.secret.generator.secret: change-me-to-a-random-text-of-32-characters-or-more
+          # cookie.cookie-secure: true # only if you always open Kuvasz over HTTPS
         oauth2:
           clients:
             oidc:
@@ -1077,6 +1089,12 @@ You can find the full configuration example below, which includes all the option
                 issuer: https://your-oidc-provider/
                 end-session.enabled: true
       mcp.server.enabled: false
+      caches:
+        default-status-page:
+          expire-after-write: PT5M
+        status-pages:
+          expire-after-write: PT5M
+          maximum-size: 20
       metrics:
         enabled: true
         export:
@@ -1123,11 +1141,13 @@ You can find the full configuration example below, which includes all the option
       event-data-retention-days: 365
       latency-data-retention-days: 7
       log-event-handler: true
+      log-failed-authentications: false
       language: en
       check-updates: true
       http-check-timeout-seconds: 30
       http-check-max-redirects: 10
       incident-notes-enabled: true
+      mcp-read-only: false
       connectivity-check:
         enabled: false
         targets:
@@ -1142,13 +1162,33 @@ You can find the full configuration example below, which includes all the option
       transport-strategy: SMTP_TLS
       username: YourSMTPUsername
       password: YourSMTPPassword
+    ---
+    default-status-page:
+      public: false
+      title: "System status"
+      custom-logo-url: "https://example.com/logo.png"
+      custom-favicon-url: "https://example.com/favicon.png"
+      display-categories: true
+      theme-base: GRAY
+    ---
+    # It's recommended to set these with the DATABASE_* environment variables instead
+    datasources:
+      default:
+        url: jdbc:postgresql://localhost:5432/postgres
+        username: change_me
+        password: change_me
     ```
+
+    The timezone (`TZ`) and the limit of the YAML aliases (`YAML_MAX_ALIASES`) can only be set as environment variables.
 
 === "ENV"
 
     ```bash
     ENABLE_AUTH=true
     AUTH_MAX_AGE=86400 # 24 hours
+    MICRONAUT_SECURITY_TOKEN_JWT_SIGNATURES_SECRET_GENERATOR_SECRET=change-me-to-a-random-text-of-32-characters-or-more
+    # MICRONAUT_SECURITY_TOKEN_COOKIE_COOKIE_SECURE=true # only if you always open Kuvasz over HTTPS
+    ENABLE_FAILED_AUTHENTICATION_LOGGING=false
     ADMIN_USER=YourSuperSecretUsername
     ADMIN_PASSWORD=YourSuperSecretPassword
     ADMIN_API_KEY=ThisShouldBeVeryVerySecureToo
@@ -1213,4 +1253,15 @@ You can find the full configuration example below, which includes all the option
     SMTP_CONFIG_TRANSPORT_STRATEGY=SMTP_TLS
     SMTP_CONFIG_USERNAME=YourSMTPUsername
     SMTP_CONFIG_PASSWORD=YourSMTPPassword
+    # Default status page
+    PUBLISH_DEFAULT_STATUS_PAGE=false
+    DEFAULT_STATUS_PAGE_TITLE="System status"
+    DEFAULT_STATUS_PAGE_LOGO_URL=https://example.com/logo.png
+    DEFAULT_STATUS_PAGE_FAVICON_URL=https://example.com/favicon.png
+    DEFAULT_STATUS_PAGE_DISPLAY_CATEGORIES=true
+    DEFAULT_STATUS_PAGE_THEME_BASE=GRAY
+    # Cache of the status pages
+    DEFAULT_STATUS_PAGE_CACHE_EXPIRES_AFTER=PT5M
+    STATUS_PAGE_CACHE_EXPIRES_AFTER=PT5M
+    STATUS_PAGE_CACHE_MAX_SIZE=20
     ```

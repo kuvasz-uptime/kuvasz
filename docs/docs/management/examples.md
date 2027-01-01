@@ -362,12 +362,39 @@ Make sure that you completely re-create your container after these changes!
 
 ## Backup & Restore with YAML
 
-It might be useful to create sometimes a backup from your monitors and status pages in case you didn't configure them via a YAML file, because later you might want to switch to that method, or you just want to make it possible to restore them in case of an accidental deletion, for example.
+If you manage your monitors, status pages and maintenance windows on the Web UI or with the API, you can save them to _YAML_ files. This is useful as a backup, or if you want to move them to another instance, or to your _YAML_ configuration file.
 
-1. To do so, you can use the **Web UI** (_Settings > Backup & Restore_) or the **API** ([Monitors](https://api-docs.kuvasz-uptime.dev/#tag/Monitors/operation/getYamlMonitorsExport), [Status pages](https://api-docs.kuvasz-uptime.dev/#tag/Status-pages/operation/getYamlStatusPagesExport)).
-The response in both cases will be **a _YAML_ file, which you can save to a safe place**. 
-2. To restore those files, you can just simply **copy the content of them as-is into your own YAML configuration file**, and restart your instance of _Kuvasz_.
-3. If you would like to **continue using the UI or the API** to manage your monitors and status pages, you need to remove the corresponding sections from your YAML configuration file after the successful restore and restart your instance once again. After that, you should be able to manage everything via the UI or the API as before.
+!!! warning "What is not in the backup"
+
+    These files only contain the settings. The history (incidents, response times, etc.) is in your database, so **back up your database** too if it's important to you. Your integrations are not in these files either, because they are in your configuration file already.
+
+### Creating a backup
+
+On the **Web UI**, go to _Settings > Backup & Restore_, and download a file for each of them. You can do the same with the **API**:
+
+```bash
+curl -H "X-API-KEY: YourApiKey" -o monitors.yml "http://your.kuvasz.host/api/v2/monitors/export/yaml"
+curl -H "X-API-KEY: YourApiKey" -o status-pages.yml "http://your.kuvasz.host/api/v2/status-pages/export/yaml"
+curl -H "X-API-KEY: YourApiKey" -o maintenance-windows.yml "http://your.kuvasz.host/api/v2/maintenance-windows/export/yaml"
+```
+
+### Restoring a backup
+
+You can import the files at the same place on the **Web UI**, or with the [**API**](https://api-docs.kuvasz-uptime.dev). Do it in this order:
+
+1. Add your **integrations, proxies and Docker hosts** to the configuration file of the instance, if they are not there yet, and restart it. If a monitor uses a proxy or a Docker host that doesn't exist, the import is rejected. Missing integrations are only skipped.
+2. Import the **monitors**.
+3. Import the **status pages** and the **maintenance windows**, because they refer to the monitors.
+
+!!! danger "An import can delete things"
+
+    Everything that is **not in the backup is deleted**, e.g. a status page that you created after the backup. Turn on **Simulate only (dry run)** first, to see what would change. You can find the exact rules at the [monitors](managing-monitors/index.md#management-methods-good-to-know), the [status pages](status-pages.md#management-methods) and the [maintenance windows](maintenance-windows.md#management-methods), on their _YAML_ tabs.
+
+### Moving to a YAML configuration
+
+If you'd like to manage everything in your _YAML_ configuration file from now on, copy the content of the files into it, and restart _Kuvasz_. After that, you **can't change them** on the Web UI or with the API.
+
+If you change your mind, remove these sections from your configuration file, and restart _Kuvasz_ again. Everything is kept, and you can use the Web UI and the API as before.
 
 ## Homepage integration
 
@@ -1044,6 +1071,10 @@ app-config:
   check-updates: true
   http-check-timeout-seconds: 30
   http-check-max-redirects: 10
+  incident-notes-enabled: true
+  mcp-read-only: false
+  connectivity-check:
+    enabled: false
 ---
 smtp-config:
   host: 'your.smtp.server'
@@ -1111,6 +1142,10 @@ proxies:
 ---
 http-monitors:
   - name: "full configuration example"
+    display-name: "My website"
+    category: "Websites"
+    meta-values:
+      environment: "production"
     url: "https://akobor.me"
     sensitive-url: false
     uptime-check-interval: 30
@@ -1153,6 +1188,7 @@ push-monitors:
     heartbeat-interval: 10
     grace-period: 2
     failure-count-threshold: 3
+    heartbeat-history-enabled: true
     client-secret: "d6d5a85c-82c0-4bea-9926-c3eed32de32b"
     enabled: true
     integrations: [ ]
@@ -1243,6 +1279,7 @@ docker-monitors:
     failure-count-threshold: 1
     enabled: true
     metrics-history-enabled: true
+    restart-alert-enabled: true
     ignore-connectivity-check: true
     integrations:
       - "slack:slack_default"
@@ -1268,15 +1305,23 @@ maintenance-windows:
       - "slack:slack_default"
   - name: "Datacenter migration"
     description: "One-off, all monitors are paused during the migration"
-    start: "2026-08-01T22:00:00Z"
+    start: "2030-08-01T22:00:00Z"
     duration: "PT2H"
     global: true
+  - name: "Maintenance of the websites"
+    description: "Every monitor with the given category"
+    cron: "0 3 * * 7"
+    duration: "PT30M"
+    categories:
+      - "Websites"
 ---
 default-status-page:
   public: true
   title: "Status - Kuvasz Uptime"
   custom-logo-url: "https://example.com/logo.png"
   custom-favicon-url: "https://example.com/favicon.png"
+  display-categories: true
+  theme-base: GRAY
 status-pages:
   - title: "Example Status Page"
     slug: "example-status"
@@ -1291,4 +1336,11 @@ status-pages:
       - "tcp:My TCP Monitor"
       - "dns:My DNS Monitor"
       - "docker:My Docker Monitor"
+  - title: "Status of the websites"
+    slug: "websites"
+    public: false
+    display-categories: false
+    theme-base: GRAY
+    categories:
+      - "Websites"
 ```

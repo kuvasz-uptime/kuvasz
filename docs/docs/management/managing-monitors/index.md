@@ -42,6 +42,7 @@ There are three ways to manage your monitors in _Kuvasz_: through the **Web UI**
         - The import **does not** switch the monitors to read-only mode; you can keep managing them through the UI and API afterwards.
         - Monitor types currently managed via YAML (read-only mode) are **silently skipped** during the import. The remaining writable types are still imported as usual.
         - Referenced integrations that are **not configured** are **skipped** (with a warning) instead of failing the import, so the monitor is still imported without the missing integration. Configure your integrations **before** restoring your monitors to keep every reference intact.
+        - Referenced [proxies](../proxies.md) and [Docker hosts](../docker-hosts.md) **have to be configured**, otherwise the whole import **fails**.
 
         Before importing, you can enable **Simulate only (dry run)** in the UI or pass `dryRun=true` to the API. This runs the import without persisting anything and reports exactly which monitors would be imported, which would be deleted, and which referenced integrations would be skipped, so you can review everything before committing to the import.
 

@@ -145,6 +145,21 @@ resources:
 
 The memory request is the same as the limit on purpose: this way Kubernetes starts _Kuvasz_ only on a node that has enough free memory for it. The default values of the chart request less (`256Mi`), so set it yourself.
 
+The bundled database can use up to `512Mi` of memory and 1 CPU by default, which is enough for **up to 1,500 monitors**. If you have more, give it `1Gi`:
+
+```yaml
+postgresql:
+  resources:
+    limits:
+      cpu: 1000m
+      memory: 1Gi
+    requests:
+      cpu: 250m
+      memory: 1Gi
+```
+
+The volume of the database is `8Gi` by default. With a lot of monitors or a long history, you may need [**more disk space**](sizing.md#disk-space-for-the-db), so set its [size](#persistent-storage) before the first install.
+
 ### Ingress configuration
 
 To expose Kuvasz externally with an Ingress controller:
@@ -187,7 +202,7 @@ httpRoute:
         value: /
 ```
 
-If `httpRoute.parentRefs` is empty, the route attaches to a Gateway named `gateway` in the release namespace. `httpRoute.filters`, `httpRoute.timeouts`, and `httpRoute.extraRules` are rendered directly into the `HTTPRoute` spec for advanced Gateway API use cases.
+Always set your own `httpRoute.hostnames`, because the default one is `kuvasz.local`. If `httpRoute.parentRefs` is empty, the route attaches to a Gateway named `gateway` in the release namespace. `httpRoute.filters`, `httpRoute.timeouts`, and `httpRoute.extraRules` are rendered directly into the `HTTPRoute` spec for advanced Gateway API use cases.
 
 _Kubernetes_ fills in some fields of the `HTTPRoute` if they are not set. For example, it adds `group` and `kind` to every Gateway in `parentRefs` and to every backend in `backendRefs`, `weight` to every backend, `type` to every path and header match, and `statusCode` to every redirect. The chart sets these fields for the default Gateway and for the backend it creates, but it uses your own `httpRoute.parentRefs`, `httpRoute.matches`, `httpRoute.filters` and `httpRoute.extraRules` as they are. If you use a tool that compares the chart with what is running in the cluster (like _Argo CD_), set these fields in your own values too, as in the example above. Otherwise, the tool keeps reporting the route as out of sync. For the same reason, don't leave `httpRoute.matches` empty: _Kubernetes_ adds a match for every path (`/`) in that case.
 
@@ -413,6 +428,22 @@ If you leave `auth.adminUser` or `auth.adminPassword` empty, the chart creates a
 If you want new random values, delete the Secret (`kubectl delete secret -n <namespace> <release-name>-kuvasz-uptime-admin`), then run `helm upgrade` (or `helm install`) again.
 
 Tools that create the manifests with `helm template` (like _Argo CD_) can't read the Secret from the cluster, so they create new random values every time. If you use such a tool, set `auth.adminUser` and `auth.adminPassword` yourself, or create the Secret yourself and set `externalAdminSecret: true`.
+
+#### Using your own Secret
+
+If you set `externalAdminSecret: true`, the chart doesn't create this Secret, so you have to create it yourself **with the same name**, before you install the chart. It can have these keys:
+
+| Key                  | Required                                                                                                                  |
+|----------------------|---------------------------------------------------------------------------------------------------------------------------|
+| `admin-user`         | yes                                                                                                                       |
+| `admin-password`     | yes                                                                                                                       |
+| `admin-api-key`      | only if you use the REST API                                                                                              |
+| `admin-mcp-api-key`  | only if you use the MCP server                                                                                            |
+| `oidc-client-secret` | only if you use [OIDC](#oidc-authentication), and its client secret is not in another Secret (`auth.oidc.existingSecret`) |
+
+!!! warning "The API keys need one more step"
+
+    The chart only passes the API keys of your Secret to _Kuvasz_ if `auth.adminApiKey` and `auth.adminMcpApiKey` are **not empty** in your values. Set them to any text that is at least 16 characters long, e.g. `taken-from-my-secret`. _Kuvasz_ uses the keys of your Secret, not this text.
 
 ### OIDC authentication
 

@@ -48,7 +48,7 @@ There are three ways to manage your maintenance windows in _Kuvasz_: through the
     2. An optional, human-readable description.
     3. The master on/off switch. For recurring and one-off windows this is necessary but not sufficient — the schedule still decides whether the window is currently active. A manual window (no `cron` and no `start`) is active whenever this is `true`.
     4. Whether the window applies to **every monitor**, regardless of the `monitors` list.
-    5. Whether the window may be [displayed on status pages](status-pages.md).
+    5. Whether the window may be [displayed on status pages](status-pages.md#maintenance-windows).
     6. A **cron expression** for a recurring window. Mutually exclusive with `start` and requires `duration`. Standard cron syntax with extensions (`#`, `L`, `W`) is supported, and it is evaluated in the **server's time zone**.
     7. The **ISO-8601 duration** of the window (e.g. `PT1H30M`). Required for recurring and one-off windows.
     8. The set of monitors the window applies to (ignored when `global` is `true`). Reference monitors by their type and name, in the format `<type>:<name>`, where the supported types are `http`, `push`, `icmp`, `tcp`, `dns` and `docker`, e.g. `http:My HTTP Monitor`.
@@ -189,7 +189,7 @@ Whether the window applies to **every monitor**, regardless of the `monitors` li
 <!-- md:type boolean -->
 <!-- md:yaml_prop `show-on-status-pages` -->
 
-Whether the window may be [displayed on status pages](status-pages.md).
+Whether the window may be [displayed on status pages](status-pages.md#maintenance-windows).
 
 ### Cron
 

@@ -85,7 +85,7 @@ The following table lists the most important parameters and their default values
 | `ingress.enabled`                              | Enable ingress                                                                                                           | `false`                   |
 | `httpRoute.enabled`                            | Enable Gateway API HTTPRoute                                                                                             | `false`                   |
 | `httpRoute.parentRefs`                         | Gateway parent references. Defaults to a Gateway named `gateway` in the release namespace                                | `[]`                      |
-| `httpRoute.hostnames`                          | Hostnames matching the HTTPRoute                                                                                         | `[kuvasz.local]`          |
+| `httpRoute.hostnames`                          | Hostnames matching the HTTPRoute. Always set your own                                                                    | `[kuvasz.local]`          |
 | `httpRoute.matches`                            | Match rules applied to the default service backend                                                                       | See `values.yaml`         |
 | `httpRoute.filters`                            | HTTPRoute filters for request/response manipulation                                                                      | `[]`                      |
 | `httpRoute.timeouts`                           | HTTPRoute timeout configuration                                                                                          | `{}`                      |
@@ -107,6 +107,7 @@ The following table lists the most important parameters and their default values
 | `auth.oidc.allowedEmails`                      | Email allowlist for OIDC users. Empty allows any authenticated OIDC user                                                 | `[]`                      |
 | `auth.oidc.requireVerifiedEmail`               | Require `email_verified=true` when `allowedEmails` is configured                                                         | `true`                    |
 | `postgresql.enabled`                           | Deploy PostgreSQL                                                                                                        | `true`                    |
+| `postgresql.resources`                         | Resource limits/requests of the database, enough for [1,500 monitors](https://kuvasz-uptime.dev/setup/sizing/)           | See `values.yaml`         |
 | `externalDatabase`                             | External database configuration, check out `values.yaml` in case you would like to use your existing PostgreSQL instance |                           |
 | `timezone`                                     | Timezone                                                                                                                 | `UTC`                     |
 | `resources`                                    | Resource limits/requests                                                                                                 | See `values.yaml`         |

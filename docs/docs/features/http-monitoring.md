@@ -21,6 +21,11 @@ _Kuvasz_ monitors your websites and services by **periodically sending requests*
 - keyword matching in the response body, with the option to ignore case and also to reverse the match (i.e. to alert if the desired keyword is present in the response body)
 - expected headers in the response
 - an optional [proxy](../management/proxies.md) (HTTP or SOCKS5) to route the checks through, including the SSL check
+- how many times in a row a check has to fail before the monitor is DOWN
+- the [SSL check](ssl-monitoring.md) of the certificate, and how many days before its expiry you want to be notified
+- whether to keep the history of the response times
+- whether to hide the URL in the notifications, the logs and the metrics, if it contains something secret
+- a category, a display name, and your own [meta values](../management/managing-monitors/index.md#meta-values)
 
 ![Kuvasz evaluation settings](../images/features/new_monitor_modal.webp){ loading=lazy }
 

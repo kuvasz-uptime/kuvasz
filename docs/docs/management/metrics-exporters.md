@@ -35,7 +35,7 @@ Metrics have the following **labels/tags**, that you can use to filter/group the
 every metric has all of them:
 
 - `name`: the name of the monitor
-- `target`: the target that is monitored (i.e. a URL, an IP address / hostname, a `host:port` pair for TCP monitors, or a `host/container` pair for Docker monitors)
+- `target`: the target that is monitored (i.e. a URL, an IP address / hostname, a `host:port` pair for TCP monitors, or a `host/container` pair for Docker monitors). If the URL of an HTTP monitor is marked as [**sensitive**](http-monitors.md#sensitive-url), the target is `MASKED URL` instead (translated to the [language](../setup/configuration.md#language) of _Kuvasz_), so use the `name` to tell these monitors apart
 
 |                                 | `name` | `target` |
 |---------------------------------|--------|----------|
@@ -670,6 +670,7 @@ kuvasz.docker.uptime.status{name=my-app,target=local/my-app} 1
 kuvasz.docker.api.latency.latest.milliseconds{name=my-app,target=local/my-app} 4
 kuvasz.docker.cpu.usage.latest.percent{name=my-app,target=local/my-app} 2.35
 kuvasz.docker.memory.usage.latest.bytes{name=my-app,target=local/my-app} 54525952
+kuvasz.docker.restart.count{name=my-app,target=local/my-app} 3
 ```
 
 ### Example config
