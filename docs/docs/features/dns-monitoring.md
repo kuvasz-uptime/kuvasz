@@ -1,3 +1,7 @@
+---
+description: "Check that your domain names resolve to the right records, and get notified when a DNS record changes unexpectedly."
+---
+
 DNS monitoring allows you to check whether a **name resolves**, whether it resolves **to the right thing**, and whether the answer **changed behind your back** - by periodically querying the name with a real DNS resolver.
 
 ## How does it work?

@@ -1,3 +1,7 @@
+---
+description: "Every setting of Kuvasz, as YAML and as environment variables: authentication, OIDC, database, SMTP, data retention, language and more."
+---
+
 _Kuvasz_ can be configured in two ways: via a **_YAML_ configuration file, or via environment variables**, and the two can be **freely combined**. Practically every option on this page is available in both formats, and the examples below show both wherever that's the case.
 
 The notable exceptions are the **structured, list-based settings** - [integrations](../management/integrations.md), and the monitors, [status pages](../management/status-pages.md) or [maintenance windows](../management/maintenance-windows.md) you define in your configuration - which can only be expressed in _YAML_.

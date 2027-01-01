@@ -1,3 +1,8 @@
+---
+title: Managing maintenance windows
+description: "Configure maintenance windows in Kuvasz: cron schedules, one-off events, affected monitors and categories, and notifications."
+---
+
 # Managing maintenance windows
 
 There are three ways to manage your maintenance windows in _Kuvasz_: through the **Web UI**, using a **YAML configuration file**, or via the **REST API**. Each method has its own advantages, and you can choose the one that best fits your workflow.

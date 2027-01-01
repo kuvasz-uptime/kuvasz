@@ -1,3 +1,7 @@
+---
+description: "Create and manage monitors on the web interface, in YAML or with the API, restore backups, and reuse settings with meta values."
+---
+
 # Managing monitors
 
 There are three ways to manage your monitors in _Kuvasz_: through the **Web UI**, using a **YAML configuration file**, or via the **REST API**. Each method has its own advantages, and you can choose the one that best fits your workflow.

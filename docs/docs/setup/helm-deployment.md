@@ -1,3 +1,7 @@
+---
+description: "Deploy Kuvasz to Kubernetes with its official Helm chart: database, Ingress or Gateway API, secrets, OIDC and upgrades."
+---
+
 # Deploy Kuvasz via Helm Chart
 
 [![Artifact Hub](https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/kuvasz-uptime)](https://artifacthub.io/packages/helm/kuvasz-uptime/kuvasz-uptime)

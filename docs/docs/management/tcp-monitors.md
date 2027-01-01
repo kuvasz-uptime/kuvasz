@@ -1,3 +1,7 @@
+---
+description: "Every setting of the TCP monitors of Kuvasz: host, port, proxy, timeout, latency threshold and check interval."
+---
+
 !!! tip "Before you start..."
 
     Make sure that you **carefully read the** [**common documentation**](managing-monitors/index.md) about managing the monitors!

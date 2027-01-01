@@ -1,3 +1,7 @@
+---
+description: "Connect Claude, Cursor or any other MCP client to Kuvasz, to ask about your monitors and incidents, or to manage them with AI."
+---
+
 <!-- md:version 4.0.0 -->
 
 _Kuvasz_ ships with a built-in [**Model Context Protocol (MCP)**](https://modelcontextprotocol.io/) server, which exposes your monitoring data and management operations as **tools that AI assistants can call directly**. This lets you query monitor status, view incidents, and create or toggle monitors through natural language — right inside Claude, Cursor, or any MCP-compatible client.

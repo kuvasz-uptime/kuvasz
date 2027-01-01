@@ -93,6 +93,9 @@ plugins:
       links_attr_map:
         target: _blank
   - optimize
+  - redirects:
+      redirect_maps:
+        introduction.md: index.md
 extra:
   annotate:
     json: [ .s2 ]
@@ -114,7 +117,6 @@ extra_css:
   - vendor/katex/katex.min.css
 nav:
   - Home: index.md
-  - Introduction: introduction.md
   - Live demo: demo.md
   - Features:
       - HTTP monitoring: features/http-monitoring.md
@@ -165,5 +167,5 @@ nav:
   - 📢 Feedback: https://forms.gle/tLEem28oFVCJmhHW9
   - ❤️ Sponsoring: sponsoring.md
 copyright: >
-  Copyright &copy; 2020 - 2026 Kuvasz Uptime - 
+  Copyright &copy; 2020 - 2027 Kuvasz Uptime - 
   <a href="#__consent">Change cookie settings</a>

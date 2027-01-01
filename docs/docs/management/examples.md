@@ -1,3 +1,7 @@
+---
+description: "Recipes for Kuvasz: reverse proxies, secrets, non-root containers, custom certificates, backups, Homepage and Glance widgets."
+---
+
 ## Enable trace logging of HTTP requests/responses
 
 If you want to **debug one of your monitors**, you can enable trace logging of HTTP requests and responses. This will log all the requests and responses made by _Kuvasz_ to  your monitors. All you need to do is to add the following configuration to your _YAML_ configuration file:

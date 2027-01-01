@@ -1,3 +1,7 @@
+---
+description: "Send the checks of your HTTP and TCP monitors through an HTTP or SOCKS5 proxy, for example to reach a private network."
+---
+
 # Proxies
 
 A **proxy** is an outbound HTTP or SOCKS5 proxy that the checks of your [**HTTP**](http-monitors.md#proxy) and [**TCP monitors**](tcp-monitors.md#proxy) can be routed through, instead of connecting to their targets directly. A few typical use cases:

@@ -4,21 +4,28 @@
 {% block extrahead %}
   {{ super() }}
   <link rel="stylesheet" href="{{ 'stylesheets/home.css' | url }}">
-  {# The root used to be the introduction page: keep the old links to its sections (e.g. the comparison) working #}
-  <script>
-    (function () {
-      var anchors = [
-        "highlights",
-        "kuvasz-vs-uptimerobot",
-        "dont-miss-out-on-the-latest-updates",
-        "where-does-the-name-come-from",
-        "do-you-like-it"
-      ];
-      var anchor = location.hash.slice(1);
-      if (anchors.indexOf(anchor) !== -1) {
-        location.replace("{{ 'introduction/' | url }}#" + anchor);
-      }
-    })();
+  {# Structured data for the search engines #}
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "SoftwareApplication",
+      "name": "Kuvasz Uptime",
+      "alternateName": "Kuvasz",
+      "description": "{{ page.meta.description }}",
+      "url": "{{ config.site_url }}",
+      "image": "https://kuvasz-uptime.dev/images/ui/dashboard.webp",
+      "applicationCategory": "DeveloperApplication",
+      "operatingSystem": "Docker, Kubernetes",
+      "license": "https://www.gnu.org/licenses/agpl-3.0.html",
+      "isAccessibleForFree": true,
+      "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"},
+      "sameAs": [
+        "https://github.com/kuvasz-uptime/kuvasz",
+        "https://hub.docker.com/r/kuvaszmonitoring/kuvasz",
+        "https://x.com/KuvaszUptime",
+        "https://techhub.social/@KuvaszUptime"
+      ]
+    }
   </script>
 {% endblock %}
 
@@ -42,10 +49,6 @@
         <a href="{{ 'demo/' | url }}" class="kz-button kz-button--secondary">
           {% include ".icons/material/play-circle.svg" %}
           Live demo
-        </a>
-        <a href="{{ 'introduction/' | url }}" class="kz-button kz-button--ghost">
-          {% include ".icons/material/book-open-variant.svg" %}
-          Read the docs
         </a>
       </div>
       <figure class="kz-hero__shot">
@@ -74,17 +77,92 @@
     {"name": "Incidents", "text": "Every outage in one place, with notes, filters and CSV export.", "icon": "material/alert-decagram", "url": "features/incidents/"},
     {"name": "MCP server", "text": "Ask Claude, Cursor or any MCP client about your monitors, or let it manage them.", "icon": "material/robot", "url": "features/mcp-server/"},
     {"name": "Home Assistant", "text": "An official integration for dashboards and automations in your smart home.", "icon": "material/home-assistant", "url": "home-assistant/"},
-{"name": "Flexibility", "text": "Click through the UI, automate everything with the full REST
-API, or keep it all in a single YAML file. Send your metrics to Prometheus or any OpenTelemetry-compatible tool.", "icon": "material/tune", "url": "features/flexibility/"},
-{"name": "Single sign-on (OIDC)", "text": "Log in through your own OpenID Connect provider.", "icon": "material/shield-account", "url": "setup/configuration/#oidc-authentication-optional"},
-{"name": "Kubernetes", "text": "Deploy to your cluster with the official Helm chart.", "icon": "material/kubernetes", "url": "setup/helm-deployment/"},
+    {"name": "Flexibility", "text": "Click through the UI, automate everything with the full REST API, or keep it all in a single YAML file. Send your metrics to Prometheus or any OpenTelemetry-compatible tool.", "icon": "material/tune", "url": "features/flexibility/"},
+    {"name": "Single sign-on (OIDC)", "text": "Log in through your own OpenID Connect provider.", "icon": "material/shield-account", "url": "setup/configuration/#oidc-authentication-optional"},
+    {"name": "Kubernetes", "text": "Deploy to your cluster with the official Helm chart.", "icon": "material/kubernetes", "url": "setup/helm-deployment/"},
   ] %}
   {% set stats = [
     {"value": "5 s", "label": "Shortest check interval", "icon": "material/timer-outline"},
-{"value": "∞", "label": "Monitors, from 1 to 5,000+", "icon": "material/radar"},
+    {"value": "∞", "label": "Monitors, from 1 to 5,000+", "icon": "material/radar"},
     {"value": "€0", "label": "Free and open source (AGPL-3.0)", "icon": "material/scale-balance"},
     {"value": "1", "label": "Container, plus PostgreSQL", "icon": "material/package-variant-closed"},
   ] %}
+  {# The same table is in the README, so change both of them together #}
+  {% set comparison = [
+    {"rows": [
+      {"name": "Price", "kuvasz": "Free", "free": "Free", "solo": "€108/year"},
+      {"name": "Monitoring interval", "kuvasz": "5 seconds", "free": "5 minutes", "solo": "60 seconds"},
+      {"name": "Monitors limit", "kuvasz": "Unlimited", "free": "50", "solo": "10"},
+      {"name": "Data retention", "kuvasz": "Custom", "free": "3 months", "solo": "12 months"},
+      {"name": "REST API", "kuvasz": "✅", "free": "✅", "solo": "✅"},
+      {"name": "Status pages", "kuvasz": "✅", "free": "Only 1", "solo": "Only 3"},
+      {"name": "Maintenance windows", "kuvasz": "✅", "free": "❌", "solo": "✅"},
+      {"name": "Backups & YAML configuration", "kuvasz": "✅", "free": "❌", "solo": "❌"},
+    ]},
+  ] %}
+  {% set comparison_details = [
+    {"name": "General", "rows": [
+      {"name": "Location-specific monitoring", "kuvasz": "✅", "note": 1, "free": "❌", "solo": "✅"},
+      {"name": "Translations", "kuvasz": "✅", "free": "❌", "solo": "❌"},
+      {"name": "OIDC", "kuvasz": "✅", "free": "❌", "solo": "❌"},
+      {"name": "Prometheus & OpenTelemetry exporters", "kuvasz": "✅", "free": "❌", "solo": "❌"},
+    ]},
+    {"name": "Monitors", "rows": [
+      {"name": "SSL", "kuvasz": "✅", "free": "❌", "solo": "✅"},
+      {"name": "Heartbeat (push)", "kuvasz": "✅", "free": "❌", "solo": "✅"},
+      {"name": "Ping (ICMP)", "kuvasz": "✅", "free": "✅", "solo": "✅"},
+      {"name": "TCP", "kuvasz": "✅", "free": "✅", "solo": "✅"},
+      {"name": "DNS", "kuvasz": "✅", "free": "❌", "solo": "✅"},
+      {"name": "Docker container", "kuvasz": "✅", "free": "❌", "solo": "❌"},
+      {"name": "Domain expiration", "kuvasz": "❌", "free": "❌", "solo": "✅"},
+    ]},
+    {"name": "HTTP(S) monitoring", "rows": [
+      {"name": "Keyword matching", "kuvasz": "✅", "free": "✅", "solo": "✅"},
+      {"name": "Header matching", "kuvasz": "✅", "free": "❌", "solo": "❌"},
+      {"name": "Slow response alerts", "kuvasz": "✅", "free": "❌", "solo": "✅"},
+      {"name": "Custom HTTP methods", "kuvasz": "✅", "free": "❌ (HEAD only)", "solo": "✅"},
+      {"name": "Custom status matcher", "kuvasz": "✅", "free": "❌", "solo": "✅"},
+      {"name": "Custom headers", "kuvasz": "✅", "free": "❌", "solo": "✅"},
+      {"name": "Custom request body", "kuvasz": "✅", "free": "❌", "solo": "✅"},
+    ]},
+    {"name": "Notifications", "rows": [
+      {"name": "Email", "kuvasz": "✅", "free": "✅", "solo": "✅"},
+      {"name": "Discord", "kuvasz": "✅", "free": "✅", "solo": "✅"},
+      {"name": "Slack", "kuvasz": "✅", "free": "❌", "solo": "✅"},
+      {"name": "Telegram", "kuvasz": "✅", "free": "❌", "solo": "✅"},
+      {"name": "Microsoft Teams", "kuvasz": "✅", "free": "❌", "solo": "✅"},
+      {"name": "Apprise", "kuvasz": "✅", "free": "❌", "solo": "❌"},
+      {"name": "Pushover", "kuvasz": "✅", "free": "✅", "solo": "✅"},
+      {"name": "PagerDuty", "kuvasz": "✅", "free": "❌", "solo": "❌"},
+      {"name": "Webhook", "kuvasz": "✅", "free": "❌", "solo": "❌"},
+      {"name": "SMS / Voice call", "kuvasz": "✅", "note": 2, "free": "❌", "solo": "10 incl./month"},
+      {"name": "Google Chat", "kuvasz": "✅", "note": 2, "free": "✅", "solo": "✅"},
+      {"name": "Mattermost", "kuvasz": "✅", "note": 2, "free": "❌", "solo": "✅"},
+      {"name": "Signal", "kuvasz": "✅", "note": 2, "free": "❌", "solo": "❌"},
+    ]},
+  ] %}
+  {% macro comparison_table(groups) %}
+    <table class="kz-compare__table">
+      <thead>
+        <tr><th scope="col">Feature</th><th scope="col">Kuvasz</th><th scope="col">UptimeRobot Free</th><th scope="col">UptimeRobot Solo</th></tr>
+      </thead>
+      {% for group in groups %}
+        <tbody>
+          {% if group.name %}
+            <tr class="kz-compare__group"><th scope="rowgroup" colspan="4">{{ group.name }}</th></tr>
+          {% endif %}
+          {% for row in group.rows %}
+            <tr>
+              <th scope="row">{{ row.name }}</th>
+              <td>{{ row.kuvasz }}{% if row.note %}<sup>{{ row.note }}</sup>{% endif %}</td>
+              <td>{{ row.free }}</td>
+              <td>{{ row.solo }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      {% endfor %}
+    </table>
+  {% endmacro %}
   {% set community = [
     {"name": "GitHub", "icon": "fontawesome/brands/github", "url": "https://github.com/kuvasz-uptime/kuvasz"},
     {"name": "Docker Hub", "icon": "fontawesome/brands/docker", "url": "https://hub.docker.com/r/kuvaszmonitoring/kuvasz"},
@@ -120,6 +198,9 @@ API, or keep it all in a single YAML file. Send your metrics to Prometheus or an
         </a>
       {% endfor %}
     </div>
+    <p class="kz-section__links">
+      <a href="https://demo.kuvasz-uptime.dev/status">See a live status page</a>
+    </p>
   </section>
 
   <section class="kz-section">
@@ -150,8 +231,28 @@ API, or keep it all in a single YAML file. Send your metrics to Prometheus or an
       </a>
     </div>
     <p class="kz-section__links">
-      <a href="{{ 'introduction/#kuvasz-vs-uptimerobot' | url }}">See the full comparison with UptimeRobot</a>
       <a href="{{ 'setup/sizing/' | url }}">Read the sizing guide</a>
+    </p>
+  </section>
+
+  <section class="kz-section kz-compare">
+    <p class="kz-section__eyebrow">Comparison</p>
+    <h2 class="kz-section__title">Kuvasz vs. UptimeRobot</h2>
+    {{ comparison_table(comparison) }}
+    <details class="kz-compare__details">
+      <summary>Show the full comparison</summary>
+      {{ comparison_table(comparison_details) }}
+      <ol class="kz-compare__notes">
+        <li>
+          You can run Kuvasz in several locations and monitor your services from each of them, but a single instance
+          always checks from its own location.
+        </li>
+        <li>With <a href="{{ 'management/integrations/#webhooks' | url }}">custom webhooks</a>.</li>
+      </ol>
+    </details>
+    <p class="kz-compare__source">
+      The data of UptimeRobot is from its <a href="https://uptimerobot.com/pricing/">pricing page</a>, checked in
+      January 2027. The price of Solo is for 10 monitors, with yearly billing.
     </p>
   </section>
 
@@ -169,6 +270,10 @@ API, or keep it all in a single YAML file. Send your metrics to Prometheus or an
 
   <section class="kz-section kz-community">
     <h2 class="kz-section__title">Join the pack</h2>
+    <p class="kz-section__lead">
+      The Kuvasz <span class="ipa">[ˈkuvɒs]</span> is an ancient Hungarian breed of livestock and guard dog. You can read
+      more about it on <a href="https://en.wikipedia.org/wiki/Kuvasz">Wikipedia</a>.
+    </p>
     <p class="kz-section__lead">
       Follow the project to hear about new features first. Kuvasz is free, and it takes a lot of time to build and
       maintain: if it helps you, please think about <a href="{{ 'sponsoring/' | url }}">sponsoring it</a>.

@@ -1,3 +1,7 @@
+---
+description: "Every release of Kuvasz, the open-source uptime monitor, with its new features, improvements, bug fixes and security fixes."
+---
+
 !!! question "Make your voice heard!"
 
     There is a **short questionnaire about Kuvasz** in general, which you can fill out anonymously. It takes only a few minutes, and your feedback is highly appreciated as it helps me to focus on the most important features and improvements in the future. You can find it [**here**](https://forms.gle/Lb1q6CmW8eUgVbNr9).

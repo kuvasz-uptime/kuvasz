@@ -1,3 +1,7 @@
+---
+description: "How to translate the web interface and the notifications of Kuvasz into a new language, and how to check and submit your translation."
+---
+
 _Kuvasz_ is easily localizable (UI, notifications), if you would like to add a new language, you can do so by following the steps below.
 
 ## Adding a new language

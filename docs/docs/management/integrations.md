@@ -1,3 +1,7 @@
+---
+description: "Set up the notifications of Kuvasz in YAML: email, Slack, Discord, Teams, Telegram, Pushover, PagerDuty, Apprise and webhooks."
+---
+
 !!! warning "Integrations can be configured only via the _YAML_ file!"
 
     Also, **don't forget to restart** the _Kuvasz_ container after modifying the _YAML_ file for the changes to take effect!

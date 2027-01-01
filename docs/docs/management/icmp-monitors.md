@@ -1,3 +1,7 @@
+---
+description: "Every setting of the ping (ICMP) monitors of Kuvasz: host, packet count, timeout, packet loss threshold and check interval."
+---
+
 !!! tip "Before you start..."
 
     Make sure that you **carefully read the** [**common documentation**](managing-monitors/index.md) about managing the monitors!

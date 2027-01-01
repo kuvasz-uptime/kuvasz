@@ -1,3 +1,7 @@
+---
+description: "Monitor the state, health, restarts, CPU and memory usage of your Docker containers, on the local host or on remote ones."
+---
+
 Docker monitoring allows you to check whether a **container is actually running and healthy** - not just whether it still holds a port - by asking the **Docker daemon itself** about its state.
 
 A TCP or HTTP check against a port a container happens to expose misses a lot: a crash-looping container, one that was OOM killed, a paused one, or one whose own healthcheck reports it `unhealthy` while its port is still open. And it says nothing at all about containers without a listening socket, like workers, cron jobs or sidecars. A Docker monitor covers all of them.

@@ -1,3 +1,7 @@
+---
+description: "How much memory, CPU and disk space Kuvasz needs for 500 to 5,000 monitors, based on our own measurements."
+---
+
 # Hardware requirements
 
 How much CPU, memory and disk does _Kuvasz_ need? It mostly depends on **how many monitors** you have. This page gives

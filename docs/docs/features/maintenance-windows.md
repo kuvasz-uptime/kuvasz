@@ -1,3 +1,7 @@
+---
+description: "Plan maintenance in Kuvasz by hand, on a cron schedule or as a one-off event, so your planned downtime doesn't send false alerts."
+---
+
 Maintenance windows let you tell _Kuvasz_ about **planned downtime** in advance, so it **pauses the affected checks and suppresses false alerts** while you're doing scheduled work — a database migration, a deployment, a nightly backup job, or anything else that would otherwise trip your monitors.
 
 ![Maintenance list](../images/maintenance/maintenance_list.webp)

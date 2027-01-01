@@ -1,3 +1,7 @@
+---
+description: "Every setting of the Docker monitors of Kuvasz: host, container, timeout, metrics history and restart alerts."
+---
+
 !!! tip "Before you start..."
 
     Make sure that you **carefully read the** [**common documentation**](managing-monitors/index.md) about managing the monitors, and that you have at least one [**Docker host**](docker-hosts.md) configured!

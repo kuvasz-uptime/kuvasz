@@ -1,3 +1,7 @@
+---
+description: "What to check before you upgrade Kuvasz: breaking changes, renamed settings and removed API endpoints, version by version."
+---
+
 ## Upgrade to v4.12.0
 
 !!!tip

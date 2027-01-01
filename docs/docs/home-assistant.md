@@ -1,3 +1,7 @@
+---
+description: "Use the official Home Assistant integration of Kuvasz to see your uptime monitors as devices, build dashboards and create automations."
+---
+
 !!! tip "TL;DR"
     
     You can find the installation instructions for the Home Assistant integration here: [**kuvasz-uptime/ku-hass**](https://github.com/kuvasz-uptime/ku-hass#installation)

@@ -1,3 +1,7 @@
+---
+description: "Every setting of the push monitors of Kuvasz, and how to send heartbeats and failures from your cron jobs and scripts."
+---
+
 !!! tip "Before you start..."
 
     Make sure that you **carefully read the** [**common documentation**](managing-monitors/index.md) about managing the monitors!

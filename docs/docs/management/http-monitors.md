@@ -1,3 +1,7 @@
+---
+description: "Every setting of the HTTP and SSL monitors of Kuvasz: requests, proxies, expected status codes, keywords, headers and certificates."
+---
+
 !!! tip "Before you start..."
 
     Make sure that you **carefully read the** [**common documentation**](managing-monitors/index.md) about managing the monitors!

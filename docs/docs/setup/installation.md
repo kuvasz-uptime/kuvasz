@@ -1,3 +1,8 @@
+---
+title: Installation with Docker Compose
+description: "Install Kuvasz with Docker Compose, with the interactive install script or on TrueNAS, and keep it and its PostgreSQL database up to date."
+---
+
 # Deployment
 
 _Kuvasz_ is distributed as a [**Docker image**](https://hub.docker.com/r/kuvaszmonitoring/kuvasz){target="blank"}, which makes it easy to deploy and run on any system that supports _Docker_.

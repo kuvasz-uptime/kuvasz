@@ -151,16 +151,6 @@
   background: rgba(255, 255, 255, 0.2);
 }
 
-.md-typeset .kz-button--ghost,
-.md-typeset .kz-button--ghost:hover {
-  color: #fff;
-}
-
-.md-typeset .kz-button--ghost:hover {
-  text-decoration: underline;
-  text-underline-offset: 0.25em;
-}
-
 /* Screenshot */
 .md-typeset .kz-hero__shot {
   width: var(--kz-shot-width);
@@ -211,6 +201,10 @@
   margin: -0.8rem auto 1.4rem;
   color: var(--md-default-fg-color--light);
   text-align: center;
+}
+
+.md-typeset .kz-section__lead + .kz-section__lead {
+  margin-top: 0;
 }
 
 .md-typeset .kz-section__links {
@@ -418,6 +412,96 @@
   display: block;
 }
 
+/* Comparison */
+.kz-compare {
+  max-width: 44rem;
+  margin-right: auto;
+  margin-left: auto;
+}
+
+/* Fixed layout, so the columns of the two tables are aligned */
+.md-typeset .kz-compare__table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 0.7rem;
+  line-height: 1.4;
+}
+
+.md-typeset .kz-compare__table :is(th, td) {
+  width: 20%;
+  padding: 0.5rem 0.4rem;
+  border-bottom: 1px solid var(--kz-border);
+  color: var(--md-default-fg-color--light);
+  font-weight: 400;
+  text-align: center;
+  overflow-wrap: break-word;
+}
+
+.md-typeset .kz-compare__table th:first-child {
+  width: 40%;
+  text-align: left;
+}
+
+.md-typeset .kz-compare__table thead th {
+  color: var(--md-default-fg-color);
+  font-weight: 700;
+}
+
+.md-typeset .kz-compare__table :is(thead th, td):nth-child(2) {
+  background: var(--md-accent-fg-color--transparent);
+  color: var(--md-default-fg-color);
+  font-weight: 700;
+}
+
+.md-typeset .kz-compare__table .kz-compare__group th {
+  padding-top: 1.2rem;
+  color: var(--md-accent-fg-color);
+  font-weight: 700;
+}
+
+/* Undo the box that the theme draws around every details element */
+.md-typeset .kz-compare__details {
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+  font-size: inherit;
+}
+
+.md-typeset .kz-compare__details > summary {
+  width: fit-content;
+  margin: 0.8rem auto;
+  padding: 0.3rem 1.8rem;
+  border: none;
+  background: none;
+  color: var(--md-typeset-a-color);
+  font-size: 0.8rem;
+  text-align: center;
+}
+
+.md-typeset .kz-compare__details > summary::before {
+  display: none;
+}
+
+/* Center the arrow of the theme vertically */
+.md-typeset .kz-compare__details > summary::after {
+  top: 0;
+  bottom: 0;
+  margin: auto 0;
+}
+
+.md-typeset .kz-compare__notes,
+.md-typeset .kz-compare__source {
+  color: var(--md-default-fg-color--light);
+  font-size: 0.65rem;
+}
+
+.md-typeset .kz-compare__source {
+  text-align: center;
+}
+
 /* Quick start */
 .kz-quickstart {
   max-width: 44rem;
@@ -519,6 +603,19 @@
 
   .kz-features {
     --kz-columns: 1;
+  }
+
+  .md-typeset .kz-compare__table {
+    font-size: 0.6rem;
+  }
+
+  .md-typeset .kz-compare__table :is(th, td) {
+    width: 23%;
+    padding: 0.5rem 0.15rem;
+  }
+
+  .md-typeset .kz-compare__table th:first-child {
+    width: 31%;
   }
 
   .kz-since {

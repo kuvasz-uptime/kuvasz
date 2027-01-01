@@ -1,3 +1,7 @@
+---
+description: "The symbols in the Kuvasz documentation explained: versions, default values, property types, required settings and YAML properties."
+---
+
 This section explains several conventions used in this documentation. Heavily influenced by the conventions used in
 [mkdocs-material](https://squidfunk.github.io/mkdocs-material/) 🙏.
 

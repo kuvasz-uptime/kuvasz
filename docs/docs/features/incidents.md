@@ -1,3 +1,7 @@
+---
+description: "See every outage of your monitors in one place, add notes to them, filter them, and export them to a CSV file."
+---
+
 # Incidents
 
 An **incident** is every period while a monitor was **down** (or, for HTTP monitors, while its **SSL certificate was invalid**). _Kuvasz_ opens an incident when the monitor goes down, and resolves it as soon as the monitor is healthy again. You can list the incidents of every monitor on the _Incidents_ page of the Web UI, on the details page of a monitor, or via the [**API**](api.md).

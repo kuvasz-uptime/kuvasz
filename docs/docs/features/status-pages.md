@@ -1,3 +1,7 @@
+---
+description: "Create public or private status pages with your own logo and title, and show the uptime and the incidents of your services to your users."
+---
+
 Status pages are one of the key features of a proper monitoring system. They help you **communicate the status of your services** to your customers or internal teams, and can also be used to display historical uptime and incident information.
 
 !!! info "An example status page"

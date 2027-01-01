@@ -1,3 +1,7 @@
+---
+description: "Every setting of the DNS monitors of Kuvasz: resolver, record matchers, response codes, glue records and drift detection."
+---
+
 !!! tip "Before you start..."
 
     Make sure that you **carefully read the** [**common documentation**](managing-monitors/index.md) about managing the monitors!
