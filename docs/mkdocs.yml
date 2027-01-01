@@ -118,6 +118,12 @@ extra_css:
 nav:
   - Home: index.md
   - Live demo: demo.md
+  - Getting started:
+      - Deployment: setup/installation.md
+      - Hardware requirements: setup/sizing.md
+      - Configuration reference: setup/configuration.md
+      - Official Helm chart: setup/helm-deployment.md
+      - Third-party projects: setup/third-party-projects.md
   - Features:
       - HTTP monitoring: features/http-monitoring.md
       - SSL monitoring: features/ssl-monitoring.md
@@ -134,16 +140,8 @@ nav:
       - MCP server: features/mcp-server.md
       - Flexibility: features/flexibility.md
       - API: features/api.md
-  - Getting started:
-      - Deployment: setup/installation.md
-      - Hardware requirements: setup/sizing.md
-      - Configuration reference: setup/configuration.md
-      - Official Helm chart: setup/helm-deployment.md
-      - Third-party projects: setup/third-party-projects.md
   - Management:
       - Integrations setup: management/integrations.md
-      - Docker hosts: management/docker-hosts.md
-      - Proxies: management/proxies.md
       - Managing monitors:
           - management/managing-monitors/index.md
           - HTTP & SSL monitors: management/http-monitors.md
@@ -154,6 +152,8 @@ nav:
           - Docker monitors: management/docker-monitors.md
       - Status pages: management/status-pages.md
       - Maintenance windows: management/maintenance-windows.md
+      - Docker hosts: management/docker-hosts.md
+      - Proxies: management/proxies.md
       - Metrics exporters: management/metrics-exporters.md
       - Recipes & examples: management/examples.md
   - Home Assistant: home-assistant.md
