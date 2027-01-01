@@ -5,7 +5,7 @@ description: "Recipes for Kuvasz: reverse proxies, secrets, non-root containers,
 These are ready-made recipes that you can copy and change to your needs:
 
 - **Configuration**: a [full YAML example](#full-yaml-example-app-config-monitors-integrations), and how to [keep your secrets out of it](#keeping-secrets-out-of-your-configuration-file)
-- **Deployment**: [reverse proxy](#running-kuvasz-behind-a-reverse-proxy), [status pages on subdomains](#exposing-status-pages-on-subdomains-behind-a-reverse-proxy), [non-root user](#running-kuvasz-as-a-non-root-user), [custom root certificate](#providing-a-custom-root-certificate-for-ssl-checks)
+- **Deployment**: [reverse proxy](#running-kuvasz-behind-a-reverse-proxy) and [status pages on subdomains](#exposing-status-pages-on-subdomains-behind-a-reverse-proxy), [non-root user](#running-kuvasz-as-a-non-root-user), [custom root certificate](#providing-a-custom-root-certificate-for-ssl-checks)
 - **Operations**: [backup and restore](#backup-restore-with-yaml), [trace logging](#enable-trace-logging-of-http-requestsresponses)
 - **Dashboards**: [Homepage](#homepage-integration), [Glance](#glance-custom-widgets), [Home Assistant](#home-assistant-restful-integration)
 
@@ -432,16 +432,49 @@ To get a proper host resolution, **do one of the following**:
 
 #### Option 1: Forward the original host via `X-Forwarded-Host`
 
-Make your reverse proxy send the `X-Forwarded-Host` header (or the standard `Forwarded` header, with both the `host` and `proto` parameters) along with `X-Forwarded-Proto`. For example, with _Nginx_:
+Make your reverse proxy send the `X-Forwarded-Host` header (or the standard `Forwarded` header, with both the `host` and `proto` parameters) along with `X-Forwarded-Proto`. _Caddy_ and _Traefik_ do this by default, but _Nginx_ needs a few extra lines:
 
-```nginx
-location / {
-    proxy_set_header Host $host;
-    proxy_set_header X-Forwarded-Host $host;
-    proxy_set_header X-Forwarded-Proto $scheme;
-    proxy_pass http://{YOUR_KUVASZ_HOST}:8080;
-}
-```
+=== "Caddy"
+
+    ```text title="Caddyfile"
+    kuvasz.your-domain.com {
+        reverse_proxy YOUR_KUVASZ_HOST:8080
+    }
+    ```
+
+=== "Nginx"
+
+    ```nginx
+    server {
+        listen 443 ssl;
+        server_name kuvasz.your-domain.com;
+        ssl_certificate /etc/nginx/certs/your-domain.com.crt;
+        ssl_certificate_key /etc/nginx/certs/your-domain.com.key;
+
+        location / {
+            proxy_set_header Host $host;
+            proxy_set_header X-Forwarded-Host $host;
+            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_pass http://YOUR_KUVASZ_HOST:8080;
+        }
+    }
+    ```
+
+=== "Traefik"
+
+    ```yaml title="docker-compose.yml"
+    services:
+      kuvasz:
+        # ...
+        labels:
+          - "traefik.enable=true"
+          - "traefik.http.routers.kuvasz.rule=Host(`kuvasz.your-domain.com`)"
+          - "traefik.http.routers.kuvasz.entrypoints=websecure" # (1)!
+          - "traefik.http.routers.kuvasz.tls=true"
+          - "traefik.http.services.kuvasz.loadbalancer.server.port=8080"
+    ```
+
+    1.  The name of the HTTPS entry point in your own _Traefik_ configuration.
 
 #### Option 2: Tell Kuvasz which headers to use
 
@@ -474,25 +507,75 @@ If you can't (or don't want to) change your reverse proxy's configuration, you c
 
 Open your browser's developer tools, click the **"Login (OIDC)"** button on the login page, and check the `redirect_uri` parameter in the `Location` header of the `/oauth/login/oidc` response. It should start with the same `https://your-kuvasz-host` you're using in the browser, and it should be **exactly the same** as the one you registered at your OIDC provider.
 
-### Exposing status pages on subdomains behind a reverse proxy
+#### Exposing status pages on subdomains behind a reverse proxy
 
-If you want to expose your status pages on subdomains (e.g. `status.yourdomain.com`), you can do so by using a reverse proxy (e.g. _Caddy_, _Nginx_, _Traefik_, etc.). Here is an example configuration for _Caddy_:
+You can show your status pages on their own subdomain (e.g. `status.your-domain.com`), without exposing anything else of _Kuvasz_ there. The reverse proxy has to do two things:
 
-```yaml
-status.your-domain.com {
-    reverse_proxy {YOUR_KUVASZ_HOST}:8080
-    rewrite /public/* {uri} # (1)!
-    rewrite * /status{uri} # (2)!
-}
-```
+- send the requests of `/public` to _Kuvasz_ **as they are**, because the styles, the scripts and the images of the page are there,
+- add `/status` to the beginning of **every other path**, because this is where the status pages are.
 
-1.  This is needed to serve the static assets (CSS, JS, images, etc.) correctly.
-2.  This will rewrite all requests to `/status`, which is the path where the status pages are served.
+=== "Caddy"
 
-The configuration snippet above exposes the default status page (that is located under `/status` on _Kuvasz_) on the root of the configured subdomain (i.e. `status.your-domain.com`), and also proxies the other status pages (e.g. `/status/your-custom-status-page`) on requesting `status.your-domain.com/your-custom-status-page`.
+    ```text title="Caddyfile"
+    status.your-domain.com {
+        rewrite /public/* {uri}
+        rewrite * /status{uri}
+        reverse_proxy YOUR_KUVASZ_HOST:8080
+    }
+    ```
+
+=== "Nginx"
+
+    ```nginx
+    server {
+        listen 443 ssl;
+        server_name status.your-domain.com;
+        ssl_certificate /etc/nginx/certs/your-domain.com.crt;
+        ssl_certificate_key /etc/nginx/certs/your-domain.com.key;
+
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+
+        location /public/ {
+            proxy_pass http://YOUR_KUVASZ_HOST:8080;
+        }
+
+        location / {
+            proxy_pass http://YOUR_KUVASZ_HOST:8080/status/; # (1)!
+        }
+    }
+    ```
+
+    1.  Don't leave out the `/` from the end, otherwise the custom status pages don't work.
+
+=== "Traefik"
+
+    ```yaml title="docker-compose.yml"
+    services:
+      kuvasz:
+        # ...
+        labels:
+          - "traefik.enable=true"
+          # The status pages
+          - "traefik.http.routers.kuvasz-status.rule=Host(`status.your-domain.com`)"
+          - "traefik.http.routers.kuvasz-status.entrypoints=websecure" # (1)!
+          - "traefik.http.routers.kuvasz-status.tls=true"
+          - "traefik.http.routers.kuvasz-status.middlewares=kuvasz-status-prefix"
+          - "traefik.http.middlewares.kuvasz-status-prefix.addprefix.prefix=/status"
+          # The styles, the scripts and the images
+          - "traefik.http.routers.kuvasz-status-assets.rule=Host(`status.your-domain.com`) && PathPrefix(`/public`)"
+          - "traefik.http.routers.kuvasz-status-assets.entrypoints=websecure"
+          - "traefik.http.routers.kuvasz-status-assets.tls=true"
+          - "traefik.http.services.kuvasz.loadbalancer.server.port=8080"
+    ```
+
+    1.  The name of the HTTPS entry point in your own _Traefik_ configuration.
+
+With these examples, `status.your-domain.com` shows the [default status page](status-pages.md#the-default-status-page), and `status.your-domain.com/your-custom-status-page` shows the [custom one](status-pages.md#custom-status-pages) with the `your-custom-status-page` slug. Only the **public** status pages can be opened this way.
 
 !!! note "Refreshing the status pages"
-    The status pages refresh themselves in place every minute, by requesting the very same URL they were opened on, so no extra rule is needed for that. The refresh is told apart from a full page load by its `HX-Request` header, so make sure that your proxy forwards the request headers (_Caddy_ does it by default), and if it caches the responses, that it honors their `Vary: HX-Request` header.
+    The status pages refresh themselves in place every minute, by requesting the very same URL they were opened on, so no extra rule is needed for that. The refresh is told apart from a full page load by its `HX-Request` header, so make sure that your proxy forwards the request headers (the examples above do), and if it caches the responses, that it honors their `Vary: HX-Request` header.
 
 ### Running Kuvasz as a non-root user
 
