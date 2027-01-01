@@ -160,7 +160,7 @@ If you want sessions to survive restarts, you can set a fixed one.
     ADMIN_USER=YourSuperSecretUsername
     ```
 
-The username for the admin user.
+The username for the admin user, **can't be empty, and can't be the same as the password**. It's case-sensitive when you log in.
 
 #### Admin password
 
@@ -179,7 +179,7 @@ The username for the admin user.
     ADMIN_PASSWORD=YourSuperSecretPassword
     ```
 
-The password for the admin user, **minimum 12 characters long, can't be the same as the username**.
+The password for the admin user, **minimum 12 characters long, can't be the same as the username** (not even with different upper and lower case letters).
 
 #### API key
 

@@ -307,4 +307,4 @@ _Kuvasz_, the database and the monitored test targets all ran on this computer, 
 own CPU and memory limits (the numbers in the tables above). The containers couldn't use swap.
 
 You can find the test tools and all the details in the
-[`benchmark` folder of the repository](https://github.com/kuvasz-uptime/kuvasz/tree/main/benchmark){target="blank"}.
+[`benchmark` folder of the repository](https://github.com/kuvasz-uptime/kuvasz/tree/main/benchmark).

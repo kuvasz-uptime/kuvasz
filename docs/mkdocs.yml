@@ -139,6 +139,7 @@ nav:
       - Hardware requirements: setup/sizing.md
       - Configuration reference: setup/configuration.md
       - Official Helm chart: setup/helm-deployment.md
+      - Third-party projects: setup/third-party-projects.md
   - Management:
       - Integrations setup: management/integrations.md
       - Docker hosts: management/docker-hosts.md

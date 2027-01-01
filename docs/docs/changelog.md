@@ -533,7 +533,7 @@ Under the hood a lot of stuff was refactored (especially around notifications an
 
 ### Docs
 
-- Added a [**dedicated section**](management/integrations.md#webhook-examples) **of webhook examples** for 3rd party services (with [ntfy](https://ntfy.sh/){target=_blank} included).
+- Added a [**dedicated section**](management/integrations.md#webhook-examples) **of webhook examples** for 3rd party services (with [ntfy](https://ntfy.sh/) included).
 
 ## 3.8.0 <small>2026-05-07</small> { id="3.8.0" data-toc-label="3.8.0" }
 
@@ -689,7 +689,7 @@ Don't be afraid, the upgrade process is straightforward and well-documented, and
 
 ### Fixes
 
-- Clear the expected status code select's search value after selecting an option (by [WasixXD](https://github.com/WasixXD){target="_blank" })
+- Clear the expected status code select's search value after selecting an option (by [WasixXD](https://github.com/WasixXD))
 - Fix the background color of the active option inside the expected status codes select
 
 ## 2.5.1 <small>2025-08-23</small> { id="2.5.1" data-toc-label="2.5.1" }
@@ -763,7 +763,7 @@ Don't be afraid, the upgrade process is straightforward and well-documented, and
 ### Features
 
 - **Metrics exporter settings** are exposed both on the API (under `GET /api/v1/settings`) and on the UI, so you can easily get an overview of the effective configuration.
-- A **live demo** is available at [**demo.kuvasz-uptime.dev**](https://demo.kuvasz-uptime.dev){ target="blank" } where you can try out the latest features of _Kuvasz_ without setting up your own instance. Further details, credentials [**here**](demo.md).
+- A **live demo** is available at [**demo.kuvasz-uptime.dev**](https://demo.kuvasz-uptime.dev) where you can try out the latest features of _Kuvasz_ without setting up your own instance. Further details, credentials [**here**](demo.md).
 
 ### Fixes
 

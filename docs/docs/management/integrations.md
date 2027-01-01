@@ -154,7 +154,7 @@ integrations:
 **Configuration alias**: `slack-bot`
 
 The _Slack Bot_ integration sends the notifications to a Slack channel **as a Slack app (bot)**, through the
-[**Slack Web API**](https://docs.slack.dev/apis/web-api/){target="blank"}, instead of an incoming webhook. Instead of
+[**Slack Web API**](https://docs.slack.dev/apis/web-api/), instead of an incoming webhook. Instead of
 flooding the channel with separate messages, it keeps **every incident in a thread of its own**
 ([see below](#slack-bot-threads)), and every message gets a **colored side bar** that tells its severity at a glance:
 
@@ -167,7 +167,7 @@ flooding the channel with separate messages, it keeps **every incident in a thre
 
 !!! info "Creating the Slack app"
 
-    1. Create a new app on [**api.slack.com/apps**](https://api.slack.com/apps){target="blank"} (_From scratch_),
+    1. Create a new app on [**api.slack.com/apps**](https://api.slack.com/apps) (_From scratch_),
        and pick the workspace of the channel.
     2. Under **OAuth & Permissions** → **Bot Token Scopes**, add the `chat:write` scope, and also `reactions:write`
        if you want to use [reactions](#trigger-reaction).
@@ -787,7 +787,7 @@ The _Telegram_ integration allows you to send notifications to a _Telegram_ **ch
 
 !!! info "Getting your bot token and chat ID"
 
-    1. Create a new bot by talking to the [**BotFather**](https://t.me/botfather){target="blank"} on _Telegram_.
+    1. Create a new bot by talking to the [**BotFather**](https://t.me/botfather) on _Telegram_.
     2. After creating the bot, you will receive a **bot token**, this will be your `api-token`.
     3. Invite your bot to the chat where you want to receive notifications, or create a new group and add the bot to it.
     4. To get your chat ID, send a message to your desired chat and then visit `https://api.telegram.org/bot<YourApiToken>/getUpdates` in your browser, where `<YourApiToken>` is the token you received from the BotFather. **Look for something like this** in the response, this will be your `chat-id`:

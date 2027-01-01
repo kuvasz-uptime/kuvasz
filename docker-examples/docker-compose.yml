@@ -40,9 +40,9 @@ services:
       - "8080:8080"
     environment:
       TZ: 'UTC' # optional, but recommended, match it with the kuvasz-db service above
-      DATABASE_HOST: kuvasz-db # the service name of the PostgreSQL service above
-      DATABASE_USER: kuvasz # the same user as in the PostgreSQL service above
-      DATABASE_PASSWORD: YourSuperSecretDbPassword # the same password as in the PostgreSQL service above
+      DATABASE_HOST: kuvasz-db # the service name of the PostgreSQL service above or the hostname in case of an external DB
+      DATABASE_USER: kuvasz
+      DATABASE_PASSWORD: YourSuperSecretDbPassword
       ADMIN_USER: YourSuperSecretUsername # change it!
       ADMIN_PASSWORD: YourSuperSecretPassword # change it!
     volumes:

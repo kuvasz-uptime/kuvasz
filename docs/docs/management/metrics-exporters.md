@@ -568,7 +568,7 @@ kuvasz_docker_restart_count{name="my-app",target="local/my-app"} 3.0
 
 ## OpenTelemetry
 
-The _OpenTelemetry_ exporter is a built-in exporter that allows you to **export your metrics to any compatible tool**, that supports the _OpenTelemetry Protocol (OTLP)_. [**OpenTelemetry**](https://opentelemetry.io){ target="blank" } is a vendor-neutral standard for collecting and exporting telemetry data, and a lot of modern observability tools support it (e.g. _Datadog_, _New Relic_, etc.).
+The _OpenTelemetry_ exporter is a built-in exporter that allows you to **export your metrics to any compatible tool**, that supports the _OpenTelemetry Protocol (OTLP)_. [**OpenTelemetry**](https://opentelemetry.io) is a vendor-neutral standard for collecting and exporting telemetry data, and a lot of modern observability tools support it (e.g. _Datadog_, _New Relic_, etc.).
 
 !!!info
 
