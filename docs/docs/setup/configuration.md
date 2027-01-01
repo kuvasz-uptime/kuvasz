@@ -122,21 +122,25 @@ Don't turn it on if you also open _Kuvasz_ over plain HTTP, because you **won't 
 === "YAML"
 
     ```yaml
-    micronaut.security.token.jwt.signatures.secret.generator.secret: change-me-to-a-random-text-of-32-characters-or-more
+    micronaut.security.token.jwt.signatures.secret.generator.secret: YOUR_RANDOM_SECRET
     ```
 
 === "ENV"
 
     ```bash
-    MICRONAUT_SECURITY_TOKEN_JWT_SIGNATURES_SECRET_GENERATOR_SECRET=change-me-to-a-random-text-of-32-characters-or-more
+    MICRONAUT_SECURITY_TOKEN_JWT_SIGNATURES_SECRET_GENERATOR_SECRET=YOUR_RANDOM_SECRET
     ```
 
 The secret used to **sign the JWT** that backs the web UI session. By default _Kuvasz_ generates a **new random secret on every startup**, which means that the **sessions don't survive a restart** - every logged in user has to log in again after _Kuvasz_ is restarted.
 
-If you want sessions to survive restarts, you can set a fixed one.
+If you want sessions to survive restarts, you can set a fixed one. Create your own with this command, and use its output in place of `YOUR_RANDOM_SECRET`:
+
+```shell
+openssl rand -base64 48
+```
 
 !!! warning "Keep it secret, keep it strong"
-    Anyone who knows this secret can forge valid sessions. Use a **long, random** value (at least 32 characters / 256 bits is required), keep it out of version control, and rotate it if you suspect it leaked (rotating invalidates all existing sessions, forcing a re-login).
+    Anyone who knows this secret can forge valid sessions. Use a **long, random** value, and never one that you found in an example. It has to be at least 32 characters (256 bits) long, otherwise **nobody can log in**. Keep it out of version control, and rotate it if you suspect it leaked (rotating invalidates all existing sessions, forcing a re-login).
 
 ### Credentials
 
@@ -1076,7 +1080,7 @@ The settings that are lists (integrations, monitors, custom status pages, mainte
         enabled: true
         token:
           generator.access-token.expiration: 86400 # 24 hours
-          jwt.signatures.secret.generator.secret: change-me-to-a-random-text-of-32-characters-or-more
+          # jwt.signatures.secret.generator.secret: YOUR_RANDOM_SECRET # only if the sessions should survive a restart
           # cookie.cookie-secure: true # only if you always open Kuvasz over HTTPS
         oauth2:
           clients:
@@ -1171,12 +1175,13 @@ The settings that are lists (integrations, monitors, custom status pages, mainte
       display-categories: true
       theme-base: GRAY
     ---
-    # It's recommended to set these with the DATABASE_* environment variables instead
-    datasources:
-      default:
-        url: jdbc:postgresql://localhost:5432/postgres
-        username: change_me
-        password: change_me
+    # It's recommended to set the database with the DATABASE_* environment variables. If you set it here too,
+    # Kuvasz ignores those variables.
+    # datasources:
+    #   default:
+    #     url: jdbc:postgresql://localhost:5432/postgres
+    #     username: change_me
+    #     password: change_me
     ```
 
     The timezone (`TZ`) and the limit of the YAML aliases (`YAML_MAX_ALIASES`) can only be set as environment variables.
@@ -1186,7 +1191,7 @@ The settings that are lists (integrations, monitors, custom status pages, mainte
     ```bash
     ENABLE_AUTH=true
     AUTH_MAX_AGE=86400 # 24 hours
-    MICRONAUT_SECURITY_TOKEN_JWT_SIGNATURES_SECRET_GENERATOR_SECRET=change-me-to-a-random-text-of-32-characters-or-more
+    # MICRONAUT_SECURITY_TOKEN_JWT_SIGNATURES_SECRET_GENERATOR_SECRET=YOUR_RANDOM_SECRET # only if the sessions should survive a restart
     # MICRONAUT_SECURITY_TOKEN_COOKIE_COOKIE_SECURE=true # only if you always open Kuvasz over HTTPS
     ENABLE_FAILED_AUTHENTICATION_LOGGING=false
     ADMIN_USER=YourSuperSecretUsername

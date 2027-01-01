@@ -564,13 +564,14 @@ You can show your status pages on their own subdomain (e.g. `status.your-domain.
           - "traefik.http.routers.kuvasz-status.middlewares=kuvasz-status-prefix"
           - "traefik.http.middlewares.kuvasz-status-prefix.addprefix.prefix=/status"
           # The styles, the scripts and the images
-          - "traefik.http.routers.kuvasz-status-assets.rule=Host(`status.your-domain.com`) && PathPrefix(`/public`)"
+          - "traefik.http.routers.kuvasz-status-assets.rule=Host(`status.your-domain.com`) && PathPrefix(`/public/`)" # (2)!
           - "traefik.http.routers.kuvasz-status-assets.entrypoints=websecure"
           - "traefik.http.routers.kuvasz-status-assets.tls=true"
           - "traefik.http.services.kuvasz.loadbalancer.server.port=8080"
     ```
 
     1.  The name of the HTTPS entry point in your own _Traefik_ configuration.
+    2.  Don't leave out the `/` from the end, otherwise the custom status pages whose slug starts with `public` don't work.
 
 With these examples, `status.your-domain.com` shows the [default status page](status-pages.md#the-default-status-page), and `status.your-domain.com/your-custom-status-page` shows the [custom one](status-pages.md#custom-status-pages) with the `your-custom-status-page` slug. Only the **public** status pages can be opened this way.
 

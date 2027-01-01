@@ -171,7 +171,8 @@
     {"name": "Feedback", "icon": "material/message-text", "url": "https://forms.gle/tLEem28oFVCJmhHW9"},
   ] %}
 
-  <section class="kz-section">
+  {# The ids below keep the old links to the sections of the removed introduction page working #}
+  <section class="kz-section" id="highlights">
     <p class="kz-section__eyebrow">Monitors</p>
     <h2 class="kz-section__title">Watch everything you run</h2>
     <div class="kz-types">
@@ -235,7 +236,7 @@
     </p>
   </section>
 
-  <section class="kz-section kz-compare">
+  <section class="kz-section kz-compare" id="kuvasz-vs-uptimerobot">
     <p class="kz-section__eyebrow">Comparison</p>
     <h2 class="kz-section__title">Kuvasz vs. UptimeRobot</h2>
     {{ comparison_table(comparison) }}
@@ -268,17 +269,17 @@
     </p>
   </section>
 
-  <section class="kz-section kz-community">
+  <section class="kz-section kz-community" id="where-does-the-name-come-from">
     <h2 class="kz-section__title">Join the pack</h2>
     <p class="kz-section__lead">
       The Kuvasz <span class="ipa">[ˈkuvɒs]</span> is an ancient Hungarian breed of livestock and guard dog. You can read
       more about it on <a href="https://en.wikipedia.org/wiki/Kuvasz">Wikipedia</a>.
     </p>
-    <p class="kz-section__lead">
+    <p class="kz-section__lead" id="do-you-like-it">
       Follow the project to hear about new features first. Kuvasz is free, and it takes a lot of time to build and
       maintain: if it helps you, please think about <a href="{{ 'sponsoring/' | url }}">sponsoring it</a>.
     </p>
-    <div class="kz-community__links">
+    <div class="kz-community__links" id="dont-miss-out-on-the-latest-updates">
       {% for link in community %}
         <a class="kz-chip" href="{{ link.url }}"{% if link.rel %} rel="{{ link.rel }}"{% endif %}>
           {% include ".icons/" ~ link.icon ~ ".svg" %}
