@@ -54,9 +54,9 @@ description: "Every setting of the ping (ICMP) monitors of Kuvasz: host, packet 
 
     This section won't go into details about the API or about exact API calls, since it's **well documented and must be self-explanatory**. You can find more information about the available endpoints and their usage in the [**API documentation**](https://api-docs.kuvasz-uptime.dev).
 
-    However, here are **few of the most important** endpoints:
+    However, here are **a few of the most important** endpoints:
 
-    - `GET /api/v2/icmp-monitors` - List all ICMP monitors
+    - `GET /api/v3/icmp-monitors` - List the ICMP monitors, page by page
     - `GET /api/v2/icmp-monitors/{id}` - Get a specific ICMP monitor by its ID
     - `POST /api/v2/icmp-monitors` - Create a new ICMP monitor
     - `PATCH /api/v2/icmp-monitors/{id}` - Update an existing ICMP monitor
@@ -232,10 +232,11 @@ Disabled monitors **won't be counted in the cumulated metrics**, like uptime rat
 
     Set the `enabled` field to `true` or `false` in your YAML file.
 
-    ```yaml hl_lines="4"
+    ```yaml hl_lines="5"
     icmp-monitors:
     - name: "My ICMP Monitor"
       host: "example.com"
+      uptime-check-interval: 60
       enabled: false
     ```
 

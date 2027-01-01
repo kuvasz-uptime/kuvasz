@@ -160,7 +160,7 @@ integrations:
 
 !!! tip
 
-    If you modify your configuration (via _YAML_ or _ENV_, it doesn't matter), you need to restart the _Kuvasz_ container for the changes to take effect. In certain cases if you changed an environment variable, **you might need to rebuild the container** as well.
+    If you modify your configuration (via _YAML_ or _ENV_, it doesn't matter), you need to restart the _Kuvasz_ container for the changes to take effect. If you changed an **environment variable**, a simple restart is not enough, because the container keeps the old value. Run `docker compose up -d` instead, which **re-creates the container** with the new one.
 
 ### Creating your first monitor <!-- md:config ../management/managing-monitors/index.md -->
 
@@ -191,7 +191,7 @@ Make a **backup** of your data before you do it, and don't stop the database whi
 
 !!! warning "Running the database as a non-root user"
 
-    If you've added a `user:` to the `kuvasz-db` service, the upgrade only works if it's the `postgres` user **of the image**: `999:999` in the `trixie` images (and `70:70` in the `alpine` ones). The [**install script**](#interactive-install-script) sets this user for you, if you choose to run _Kuvasz_ as a non-root user.
+    If you've added a `user:` to the `kuvasz-db` service, the upgrade only works if it's the `postgres` user **of the image**: `999:999` in the `trixie` images (and `70:70` in the `alpine` ones). The [**install script**](#interactive-install-script) sets this user for you, if you choose to run _Kuvasz_ as a non-root user. The only exception is when it reuses the database volume of a previous installation: then the database keeps running as `root`.
 
     **Never change the user in the same step as the image.** If the database has run as `root` so far, upgrade it first, and only set the user **after** the upgrade has finished, because then its files belong to it already. If the new user can't read the old files, the database doesn't upgrade them, but **starts a new, empty database** next to them instead. In this case, _Kuvasz_ starts too, but without any of your monitors and history. Your data is still there though (in the `18` folder of the volume), see below how to get it back.
 

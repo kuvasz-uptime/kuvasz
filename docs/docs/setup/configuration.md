@@ -4,7 +4,7 @@ description: "Every setting of Kuvasz, as YAML and as environment variables: aut
 
 _Kuvasz_ can be configured in two ways: via a **_YAML_ configuration file, or via environment variables**, and the two can be **freely combined**. Practically every option on this page is available in both formats, and the examples below show both wherever that's the case.
 
-The notable exceptions are the **structured, list-based settings** - [integrations](../management/integrations.md), and the monitors, [status pages](../management/status-pages.md) or [maintenance windows](../management/maintenance-windows.md) you define in your configuration - which can only be expressed in _YAML_.
+The notable exceptions are the **structured, list-based settings** - [integrations](../management/integrations.md), [Docker hosts](../management/docker-hosts.md), [proxies](../management/proxies.md), and the monitors, [status pages](../management/status-pages.md) or [maintenance windows](../management/maintenance-windows.md) you define in your configuration - which can only be expressed in _YAML_.
 
 !!! info
 
@@ -20,7 +20,7 @@ The notable exceptions are the **structured, list-based settings** - [integratio
               - /path/to/your/kuvasz.yml:/config/kuvasz.yml
         ```
 
-    If you modify your configuration (via _YAML_ or _ENV_, it doesn't matter), you need to restart the _Kuvasz_ container for the changes to take effect. In certain cases if you changed an environment variable, **you might need to rebuild the container** as well.
+    If you modify your configuration (via _YAML_ or _ENV_, it doesn't matter), you need to restart the _Kuvasz_ container for the changes to take effect. If you changed an **environment variable**, a simple restart is not enough, because the container keeps the old value. Run `docker compose up -d` instead, which **re-creates the container** with the new one.
 
 !!! tip "Handling secrets"
 
@@ -122,13 +122,13 @@ Don't turn it on if you also open _Kuvasz_ over plain HTTP, because you **won't 
 === "YAML"
 
     ```yaml
-    micronaut.security.token.jwt.signatures.secret.generator.secret: your-very-long-random-secret
+    micronaut.security.token.jwt.signatures.secret.generator.secret: change-me-to-a-random-text-of-32-characters-or-more
     ```
 
 === "ENV"
 
     ```bash
-    MICRONAUT_SECURITY_TOKEN_JWT_SIGNATURES_SECRET_GENERATOR_SECRET=your-very-long-random-secret
+    MICRONAUT_SECURITY_TOKEN_JWT_SIGNATURES_SECRET_GENERATOR_SECRET=change-me-to-a-random-text-of-32-characters-or-more
     ```
 
 The secret used to **sign the JWT** that backs the web UI session. By default _Kuvasz_ generates a **new random secret on every startup**, which makes the **sessions don't survive a restart** - every logged in user has to log in again after _Kuvasz_ is restarted.
@@ -773,7 +773,7 @@ Toggles the log based event handler, which **writes the uptime & SSL events** co
 
 - `✅ Your monitor "test_up" (https://test.com) is UP (200). Latency was: 1826ms.`
 - `🚨 Your monitor "test_down" (https://test2.com) is DOWN. Reason: The connection was refused`
-- `ℹ Request to "test_redirected" (https://redirected.com) has been redirected`
+- `ℹ Request to "test_redirected" (https://redirected.com) has been redirected to https://new-location.com`
 - `🔒️ Your site "test_good_ssl" (https://good-ssl.com) has a VALID certificate`
 - `🚨 Your site "test_bad_ssl" (https://expired.badssl.com/) has an INVALID certificate. Reason: The certificate has expired`
 
@@ -1065,10 +1065,11 @@ You can find the full configuration example below, which includes all the option
         enabled: true
         token:
           generator.access-token.expiration: 86400 # 24 hours
-          jwt.signatures.secret.generator.secret: your-very-long-random-secret
+          jwt.signatures.secret.generator.secret: change-me-to-a-random-text-of-32-characters-or-more
         oauth2:
           clients:
             oidc:
+              enabled: true
               client-id: your-client-id
               client-secret: your-client-secret
               authorization-server: keycloak

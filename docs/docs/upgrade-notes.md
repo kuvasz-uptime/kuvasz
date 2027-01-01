@@ -171,8 +171,8 @@ Also, the following configuration properties changed as well, make sure to updat
     
     | Old property                     | New property                         |
     |----------------------------------|--------------------------------------|
-    | metrics-exports.uptime-status  | metrics-export.http-uptime-status  |
-    | metrics-exports.latest-latency | metrics-export.http-latest-latency |
+    | metrics-exports.uptime-status    | metrics-exports.http-uptime-status   |
+    | metrics-exports.latest-latency   | metrics-exports.http-latest-latency  |
 
 === "ENV"
     

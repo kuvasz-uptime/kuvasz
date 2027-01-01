@@ -28,8 +28,6 @@ services:
   kuvasz:
     image: kuvaszmonitoring/kuvasz:latest
     restart: unless-stopped
-    # If you plan to run Kuvasz on an ARM based system, you might need to uncomment this line, depending on your setup
-    # platform: linux/arm64
     # Uncomment these lines to run Kuvasz as a non-root user (make sure that your config file is readable by it)
     # See: https://kuvasz-uptime.dev/management/examples/#running-kuvasz-as-a-non-root-user
     # user: "1000:1000"

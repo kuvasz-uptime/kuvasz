@@ -87,9 +87,9 @@ description: "Every setting of the HTTP and SSL monitors of Kuvasz: requests, pr
 
     This section won't go into details about the API or about exact API calls, since it's **well documented and must be self-explanatory**. You can find more information about the available endpoints and their usage in the [**API documentation**](https://api-docs.kuvasz-uptime.dev).
 
-    However, here are **few of the most important** endpoints:
+    However, here are **a few of the most important** endpoints:
 
-    - `GET /api/v2/http-monitors` – List all HTTP monitors
+    - `GET /api/v3/http-monitors` – List the HTTP monitors, page by page
     - `GET /api/v2/http-monitors/{id}` – Get a specific HTTP monitor by its ID
     - `POST /api/v2/http-monitors` – Create a new HTTP monitor
     - `PATCH /api/v2/http-monitors/{id}` – Update an existing HTTP monitor
@@ -349,6 +349,8 @@ The JSON request body to send with the request. This is useful if you need to **
 
 A list of **expected HTTP status codes** that the monitor should accept as valid responses. If the response status code is not in this list, the monitor will alert you about it. Defaults to any `2xx` status code.
 
+If the monitor [**follows redirects**](#follow-redirects), this is checked on **every step** of the redirects, not only on the final response. By default, the redirects are accepted too. But if you set your own list, **add the status codes of the redirects** to it as well (e.g. `301`), otherwise the monitor goes DOWN at the first redirect.
+
 ??? info "Supported status codes"
 
     **Informational**:
@@ -500,7 +502,7 @@ The number of **consecutive failures** that should occur before the monitor is c
 <!-- md:type boolean -->
 <!-- md:yaml_prop `ssl-check-enabled` -->
 
-Whether the SSL check is enabled or not. If it's disabled, the monitor **won't check the SSL certificate**. This setting is probably only relevant for HTTPS URLs.
+Whether the SSL check is enabled or not. If it's disabled, the monitor **won't check the SSL certificate**. Only enable it for `https://` URLs: for an `http://` URL, the certificate is always reported as **invalid**.
 
 ### SSL expiry threshold
 
@@ -509,7 +511,7 @@ Whether the SSL check is enabled or not. If it's disabled, the monitor **won't c
 <!-- md:type number -->
 <!-- md:yaml_prop `ssl-expiry-threshold` -->
 
-The **number of days before the SSL certificate expires** that the monitor should alert about it. **Minimum value is 0**, which mean that the monitor will alert you only on the day of the expiry.
+The **number of days before the SSL certificate expires** that the monitor should alert about it. The **minimum value is 0**, which means that you **don't get a warning in advance**, only an alert when the certificate has already expired.
 
 !!!tip "Using Let's Encrypt?"
 
@@ -567,10 +569,11 @@ Disabled monitors **won't be counted in the cumulated metrics**, like uptime rat
 
     Set the `enabled` field to `true` or `false` in your YAML file.
 
-    ```yaml hl_lines="4"
+    ```yaml hl_lines="5"
     http-monitors:
     - name: "My Monitor"
       url: "https://kuvasz-uptime.dev"
+      uptime-check-interval: 60
       enabled: false
     ```
 

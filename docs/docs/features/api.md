@@ -7,7 +7,7 @@ _Kuvasz_ provides a fully-fledged REST API to **manage your monitors, check thei
 
 ## Authentication
 
-Unless you [completely disabled authentication](../setup/configuration.md#authentication), you need to authenticate every API call (except the `GET /api/v2/health` health check endpoint), using your pre-configured API key.
+Unless you [completely disabled authentication](../setup/configuration.md#authentication), you need to authenticate every API call using your pre-configured API key. There are two exceptions: the health check endpoint (`GET /api/v2/health`), and the endpoints that receive the [heartbeats and failures of the push monitors](../management/push-monitors.md), which use the client secret of the monitor.
 
 !!! info "API key usage"
 
@@ -30,6 +30,7 @@ curl -X GET "http://your.kuvasz.host/api/v2/http-monitors/107" \
 {
   "id": 107,
   "name": "kuvasz docs",
+  "displayName": "Kuvasz documentation",
   "url": "https://kuvasz-uptime.dev",
   "sensitiveUrl": false,
   "uptimeCheckInterval": 300,
@@ -52,6 +53,7 @@ curl -X GET "http://your.kuvasz.host/api/v2/http-monitors/107" \
   "forceNoCache": true,
   "followRedirects": true,
   "crossOriginHeaderPropagation": false,
+  "proxy": null,
   "sslExpiryThreshold": 7,
   "failureCountThreshold": 2,
   "sslValidUntil": "2025-08-10T10:54:01+02:00",
@@ -64,35 +66,40 @@ curl -X GET "http://your.kuvasz.host/api/v2/http-monitors/107" \
       "type": "EMAIL",
       "name": "email_test",
       "enabled": true,
-      "global": true
+      "global": true,
+      "excludedEvents": []
     },
     {
       "id": "slack:slack_global",
       "type": "SLACK",
       "name": "slack_global",
       "enabled": true,
-      "global": true
+      "global": true,
+      "excludedEvents": []
     },
     {
       "id": "discord:discord",
-      "type": "DISCORD", 
+      "type": "DISCORD",
       "name": "discord",
       "enabled": true,
-      "global": false
+      "global": false,
+      "excludedEvents": []
     },
     {
       "id": "telegram:telegram_test",
       "type": "TELEGRAM",
       "name": "telegram_test",
       "enabled": true,
-      "global": false
+      "global": false,
+      "excludedEvents": []
     },
     {
       "id": "pagerduty:pd-test",
       "type": "PAGERDUTY",
       "name": "pd-test",
       "enabled": true,
-      "global": true
+      "global": true,
+      "excludedEvents": []
     }
   ],
   "expectedStatusCodes": [200, 201, 303],
@@ -106,6 +113,15 @@ curl -X GET "http://your.kuvasz.host/api/v2/http-monitors/107" \
   "expectedHeaders": {
     "Access-Control-Max-Age": "30"
   },
-  "requestBody": "{\"key\": \"value\"}"
+  "requestBody": "{\"key\": \"value\"}",
+  "statusPages": [],
+  "maintenanceWindows": [],
+  "inMaintenance": false,
+  "category": "Documentation",
+  "ignoreConnectivityCheck": false,
+  "metaValues": {
+    "environment": "production"
+  },
+  "resolvedUrl": "https://kuvasz-uptime.dev"
 }
 ```

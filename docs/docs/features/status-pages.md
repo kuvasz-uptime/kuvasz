@@ -12,11 +12,11 @@ Status pages are one of the key features of a proper monitoring system. They hel
 ## What can be configured? <!-- md:config ../management/status-pages.md -->
 
 There are two types of status pages available: the **default, built-in one, that contains every enabled monitors automatically** (as long as you have [100 enabled monitors or fewer](../management/status-pages.md#the-default-status-page)). The other type is a **custom status page**, which allows you to select the monitors you would like to display.
-Both types supports the following features:
+Both types support the following features:
 
 - **Public or private access**: You can choose to make your status page public, or make it available only to authenticated users.
 - **Custom logo and favicon**: You can reference your own logo and favicon to match your branding.
-- **Custom title and slug**: You can set a custom title and URL for your status page.
+- **Custom title**: You can set your own title for your status page. The custom status pages have their own URL too (a "slug"), while the default one is always available under `/status`.
 - **Historical statistics** from the last 30 days (or less, if the [**event data retention**](../setup/configuration.md#event-data-retention) is shorter than that):
     - uptime percentage
     - average response time (a.k.a. "latency") if recorded

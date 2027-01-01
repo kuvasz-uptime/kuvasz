@@ -52,9 +52,9 @@ description: "Every setting of the push monitors of Kuvasz, and how to send hear
 
     This section won't go into details about the API or about exact API calls, since it's **well documented and must be self-explanatory**. You can find more information about the available endpoints and their usage in the [**API documentation**](https://api-docs.kuvasz-uptime.dev).
 
-    However, here are **few of the most important** endpoints:
+    However, here are **a few of the most important** endpoints:
 
-    - `GET /api/v2/push-monitors` – List all push monitors
+    - `GET /api/v3/push-monitors` – List the push monitors, page by page
     - `GET /api/v2/push-monitors/{id}` – Get a specific push monitor by its ID
     - `POST /api/v2/push-monitors` – Create a new push monitor
     - `PATCH /api/v2/push-monitors/{id}` – Update an existing push monitor
@@ -269,7 +269,7 @@ Disabled monitors **won't be counted in the cumulated metrics**, like uptime rat
       heartbeat-interval: 10
       grace-period: 2
       client-secret: "d6d5a85c-82c0-4bea-9926-c3eed32de32a"
-      enabled: true
+      enabled: false
       integrations:
         - "slack:devops_channel"
         - "slack:general_channel"

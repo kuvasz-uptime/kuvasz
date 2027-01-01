@@ -196,17 +196,17 @@ Both are defined in the YAML configuration only, so they can be listed, but not 
 
 <!-- md:version 4.0.0 -->
 
-| Tool                | Description                                                   |
-|---------------------|---------------------------------------------------------------|
-| `list-integrations` | List all configured integrations with their type and settings |
+| Tool                | Description                                                                                                                                                             |
+|---------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `list-integrations` | List all configured integrations: their ID, type and name, whether they are enabled and global, and their excluded events. Secrets (e.g. webhook URLs) are not included |
 
 ### Application settings
 
 <!-- md:version 4.0.0 -->
 
-| Tool               | Description                                                                                                                   |
-|--------------------|-------------------------------------------------------------------------------------------------------------------------------|
-| `get-app-settings` | Get the current application settings (authentication, data retention, language, metrics export, MCP server, and version info) |
+| Tool               | Description                                                                                                                                                                                          |
+|--------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `get-app-settings` | Get the version of Kuvasz and if there is a newer one, the data retention, the language, the settings of the HTTP checks, what is read-only, and the state of the connectivity check if it's enabled |
 
 ### Incidents
 

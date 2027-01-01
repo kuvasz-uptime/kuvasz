@@ -76,9 +76,9 @@ description: "Every setting of the DNS monitors of Kuvasz: resolver, record matc
 
     This section won't go into details about the API or about exact API calls, since it's **well documented and must be self-explanatory**. You can find more information about the available endpoints and their usage in the [**API documentation**](https://api-docs.kuvasz-uptime.dev).
 
-    However, here are **few of the most important** endpoints:
+    However, here are **a few of the most important** endpoints:
 
-    - `GET /api/v2/dns-monitors` - List all DNS monitors
+    - `GET /api/v3/dns-monitors` - List the DNS monitors, page by page
     - `GET /api/v2/dns-monitors/{id}` - Get a specific DNS monitor by its ID
     - `POST /api/v2/dns-monitors` - Create a new DNS monitor
     - `PATCH /api/v2/dns-monitors/{id}` - Update an existing DNS monitor
@@ -560,10 +560,11 @@ Disabled monitors **won't be counted in the cumulated metrics**, like uptime rat
 
     Set the `enabled` field to `true` or `false` in your YAML file.
 
-    ```yaml hl_lines="4"
+    ```yaml hl_lines="5"
     dns-monitors:
     - name: "My DNS Monitor"
       host: "example.com"
+      uptime-check-interval: 60
       enabled: false
     ```
 

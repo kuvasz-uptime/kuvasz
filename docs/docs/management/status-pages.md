@@ -60,7 +60,7 @@ description: "Configure the default and the custom status pages of Kuvasz on the
     
         In this case _Kuvasz_ reads your YAML file on startup, compares the pages in there with the existing ones in the database, and uses the YAML file as the source of truth. 
     
-        The same applies if you **used the UI or the API before** to manage your status pages, and you decide to switch to YAML: unless your YAML definition matches the existing status by their name, existing status pages **could be deleted or modified**.
+        The same applies if you **used the UI or the API before** to manage your status pages, and you decide to switch to YAML: unless your YAML definition matches the existing status pages by their **slug**, existing status pages **could be deleted or modified**.
 
     **Restoring from a YAML backup**
 
@@ -82,7 +82,7 @@ description: "Configure the default and the custom status pages of Kuvasz on the
 
     - If there is a status page in the database that is not in the YAML file, **it will be deleted**.
     - If there is a status page in the YAML file that is not in the database, **it will be created** and added to the database.
-    - If there is a status page in both the YAML file and the database, and they have the same name, the status page in the database **will be updated** with the values from the YAML file.
+    - If there is a status page in both the YAML file and the database, and they have the same **slug**, the status page in the database **will be updated** with the values from the YAML file.
 
     **What happens if you provide an empty array for the status pages in the YAML file?**
 
@@ -106,17 +106,17 @@ description: "Configure the default and the custom status pages of Kuvasz on the
 
     In this case all status pages in the database **will be kept** (i.e. the ones that were created before via YAML). This is especially useful if you want to **restore your status pages from your exported YAML backup**, but you want to manage them on the UI in the future.
 
-    !!!danger "Changing a status page's name"
+    !!!danger "Changing a status page's slug"
 
-        **If you change the name** of an existing status page in the YAML file, it will be treated as a new one, and the old one will be deleted.
+        The status pages are identified by their slug, so you can change the title at any time. But **if you change the slug** of an existing status page in the YAML file, it will be treated as a new one, and the old one will be deleted.
 
 === "API (expert)"
 
     This section won't go into details about the API or about exact API calls, since it's **well documented and must be self-explanatory**. You can find more information about the available endpoints and their usage in the [**API documentation**](https://api-docs.kuvasz-uptime.dev).
 
-    However, here are **few of the most important** endpoints:
+    However, here are **a few of the most important** endpoints:
 
-    - `GET /api/v2/status-pages` – List all status pages
+    - `GET /api/v3/status-pages` – List the status pages, page by page
     - `GET /api/v2/status-pages/{id}` – Get a specific status page by its ID
     - `POST /api/v2/status-pages` – Create a new status page
     - `PATCH /api/v2/status-pages/{id}` – Update an existing status page
@@ -283,7 +283,7 @@ You can create **multiple custom status pages**, each with its own configuration
 <!-- md:type string -->
 <!-- md:yaml_prop `title` -->
 
-The **visible title** of the default status page, it will be displayed in the browser tab and also on the page itself.
+The **visible title** of the custom status page, it will be displayed in the browser tab and also on the page itself.
 
 ### Slug
 

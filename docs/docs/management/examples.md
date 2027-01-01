@@ -343,7 +343,7 @@ docker pull kuvaszmonitoring/kuvasz:latest
 # 2. Copy the "original" cacerts to a local file
 docker run --rm --entrypoint cat kuvaszmonitoring/kuvasz:latest /opt/java/openjdk/lib/security/cacerts > cacerts
 # 3. This is the tricky step: we attach back the current folder where the cacerts, and also the custom certificate should exist and we add the custom certificate to the keystore
-docker run --rm -v `pwd`:/tmp/certs kuvaszmonitoring/kuvasz:latest sh -c 'cd /tmp/certs && keytool -keystore cacerts -storepass changeit -noprompt -trustcacerts -importcert -alias your-custom-alias -file your-custom-cert.crt'
+docker run --rm --entrypoint sh -v "$(pwd)":/tmp/certs kuvaszmonitoring/kuvasz:latest -c 'cd /tmp/certs && keytool -keystore cacerts -storepass changeit -noprompt -trustcacerts -importcert -alias your-custom-alias -file your-custom-cert.crt'
 ```
 
 Watch out for `your-custom-alias` and `your-custom-cert.crt` in the example, these are the moving parts, depending on your own preferences.
@@ -364,7 +364,7 @@ Make sure that you completely re-create your container after these changes!
 
 It might be useful to create sometimes a backup from your monitors and status pages in case you didn't configure them via a YAML file, because later you might want to switch to that method, or you just want to make it possible to restore them in case of an accidental deletion, for example.
 
-1. To do so, you can use the **Web UI** (_Settings > Backup & Restore_) or the **API** ([Monitors](https://api-docs.kuvasz-uptime.dev/#tag/Monitors/operation/getYamlMonitorsExport_1), [Status pages](https://api-docs.kuvasz-uptime.dev/#tag/Status-pages/operation/getYamlStatusPagesExport)).
+1. To do so, you can use the **Web UI** (_Settings > Backup & Restore_) or the **API** ([Monitors](https://api-docs.kuvasz-uptime.dev/#tag/Monitors/operation/getYamlMonitorsExport), [Status pages](https://api-docs.kuvasz-uptime.dev/#tag/Status-pages/operation/getYamlStatusPagesExport)).
 The response in both cases will be **a _YAML_ file, which you can save to a safe place**. 
 2. To restore those files, you can just simply **copy the content of them as-is into your own YAML configuration file**, and restart your instance of _Kuvasz_.
 3. If you would like to **continue using the UI or the API** to manage your monitors and status pages, you need to remove the corresponding sections from your YAML configuration file after the successful restore and restart your instance once again. After that, you should be able to manage everything via the UI or the API as before.
@@ -539,11 +539,12 @@ The examples below doesn't necessarily map all the possible fields, but it gives
         widget:
           type: customapi
           display: dynamic-list
-          url: https://demo.kuvasz-uptime.dev/api/v2/http-monitors?enabled=true
+          url: https://demo.kuvasz-uptime.dev/api/v3/http-monitors?enabled=true&size=10000
           refreshInterval: 300
           headers:
             X-Api-Key: KuvaszDemoAPIKey
           mappings:
+            items: result
             name: name
             label: uptimeStatus
             limit: 5
@@ -730,7 +731,7 @@ When `show-configured-only` is `true`, only the monitors that have a custom icon
         {{ $showFailingOnly := .Options.BoolOr "show-failing-only" false }}
         {{ $showOnlyConfigured := .Options.BoolOr "show-configured-only" false }}
     
-        {{ $monitors := newRequest (print $baseURL "/api/v2/" $monitorType "-monitors?enabled=true")
+        {{ $monitors := newRequest (print $baseURL "/api/v3/" $monitorType "-monitors?enabled=true&size=10000")
           | withHeader "X-Api-Key" $apiKey
           | getResponse }}
     
@@ -741,7 +742,7 @@ When `show-configured-only` is `true`, only the monitors that have a custom icon
         {{ $displayedItems := 0 }}
     
         <ul class="dynamic-columns {{ if $isCompact }}list-gap-8{{ else }}list-gap-20 list-with-separator{{ end }}">
-        {{ range $i, $monitor := $monitors.JSON.Array "" }}
+        {{ range $i, $monitor := $monitors.JSON.Array "result" }}
             {{ $name := $monitor.String "name" }}
             {{ $key := $monitor.String "id" }}
             {{ $icon := $options.StringOr $name "" }}
@@ -938,7 +939,7 @@ When `show-configured-only` is `true`, only the monitors that have an explicit c
         {{ $showFailingOnly := .Options.BoolOr "show-failing-only" false }}
         {{ $showOnlyConfigured := .Options.BoolOr "show-configured-only" false }}
     
-        {{ $monitors := newRequest (print $baseURL "/api/v2/push-monitors?enabled=true")
+        {{ $monitors := newRequest (print $baseURL "/api/v3/push-monitors?enabled=true&size=10000")
           | withHeader "X-Api-Key" $apiKey
           | getResponse }}
     
@@ -946,7 +947,7 @@ When `show-configured-only` is `true`, only the monitors that have an explicit c
         {{ $displayedItems := 0 }}
     
         <ul class="dynamic-columns list-gap-8 ">
-        {{ range $i, $monitor := $monitors.JSON.Array "" }}
+        {{ range $i, $monitor := $monitors.JSON.Array "result" }}
             {{ $name := $monitor.String "name" }}
             {{ $key := $monitor.String "id" }}
             {{ $isConfigured := $options.BoolOr $name false }}
@@ -1028,6 +1029,7 @@ This is just a full example of a _YAML_ configuration file, which you can use as
 ```yaml
 micronaut.security.enabled: true
 micronaut.security.token.generator.access-token.expiration: 86400 # 24 hours
+micronaut.mcp.server.enabled: true # the MCP server is turned off by default
 admin-auth:
   username: YourSuperSecretUsername
   password: YourSuperSecretPassword

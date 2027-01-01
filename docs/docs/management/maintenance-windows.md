@@ -138,7 +138,7 @@ There are three ways to manage your maintenance windows in _Kuvasz_: through the
 
     However, here are the available endpoints:
 
-    - `GET /api/v2/maintenance-windows` – List all maintenance windows
+    - `GET /api/v3/maintenance-windows` – List the maintenance windows, page by page
     - `GET /api/v2/maintenance-windows/{id}` – Get a specific maintenance window by its ID
     - `POST /api/v2/maintenance-windows` – Create a new maintenance window
     - `PATCH /api/v2/maintenance-windows/{id}` – Update an existing maintenance window

@@ -104,6 +104,8 @@ The valid options are the following:
 - `DOCKER_UP`
 - `DOCKER_DOWN`
 - `DOCKER_CONTAINER_RESTARTED`
+- `MAINTENANCE_START`
+- `MAINTENANCE_END`
 
 In case you don't specify any event types, or you provide an empty list, the integration **will receive all the events**.
 
@@ -415,7 +417,7 @@ priority of an _ntfy_ message, or the icon of a desktop notification.
 |------------------------------------------------------------------|--------------|
 | A monitor or a certificate recovered, a maintenance window ended | `success`    |
 | A monitor went down, a certificate became invalid                | `failure`    |
-| A certificate is about to expire                                 | `warning`    |
+| A certificate is about to expire, a container was restarted      | `warning`    |
 | DNS records drifted, a maintenance window started                | `info`       |
 
 ### URL
@@ -852,21 +854,21 @@ The generic webhook message (if you don't use a custom template) has the followi
 
     ```json
     {
-      "monitorId": "234 (6)",
-      "monitorUrn": "http:GitHub API (1)",
-      "monitorName": "GitHub API (2)",
-      "monitorLabel": "GitHub (8)",
-      "monitorDetailsUrl": "/http-monitors/1 (7)",
-      "timestamp": "1777661064488 (3)", 
-      "type": "HTTP_DOWN (4)",
-      "eventDetails": "Your monitor \"GitHub\" (https://api.github.com) is DOWN. Reason: The connection was refused (5)"
+      "monitorId": 234, // (6)!
+      "monitorUrn": "http:GitHub API", // (1)!
+      "monitorName": "GitHub API", // (2)!
+      "monitorLabel": "GitHub", // (8)!
+      "monitorDetailsUrl": "/http-monitors/1", // (7)!
+      "timestamp": 1777661064488, // (3)!
+      "type": "HTTP_DOWN", // (4)!
+      "eventDetails": "Your monitor \"GitHub\" (https://api.github.com) is DOWN. Reason: The connection was refused" // (5)!
     }
     ```
     
     1. **monitorUrn**: A unique identifier of a monitor, formatted as 'type:name'.
     2. **monitorName**: The name of the monitor, which must be unique. It doesn't change if the monitor gets a [display name](managing-monitors/index.md), so it's safe to use it to identify the monitor, e.g. in a URL.
     3. **timestamp**: The timestamp of the event that triggered the webhook, in milliseconds since the Unix epoch.
-    4. **type**: The type of the event that triggered the webhook, which can be one of the following values: `HTTP_UP`, `HTTP_DOWN`, `PUSH_UP`, `PUSH_DOWN`, `ICMP_UP`, `ICMP_DOWN`, `TCP_UP`, `TCP_DOWN`, `DNS_UP`, `DNS_DOWN`, `DNS_RECORDS_CHANGED`, `DOCKER_UP`, `DOCKER_DOWN`, `DOCKER_CONTAINER_RESTARTED`, `SSL_VALID`, `SSL_INVALID`, `SSL_WILL_EXPIRE`.
+    4. **type**: The type of the event that triggered the webhook, which can be one of the following values: `HTTP_UP`, `HTTP_DOWN`, `PUSH_UP`, `PUSH_DOWN`, `ICMP_UP`, `ICMP_DOWN`, `TCP_UP`, `TCP_DOWN`, `DNS_UP`, `DNS_DOWN`, `DNS_RECORDS_CHANGED`, `DOCKER_UP`, `DOCKER_DOWN`, `DOCKER_CONTAINER_RESTARTED`, `SSL_VALID`, `SSL_INVALID`, `SSL_WILL_EXPIRE`, `MAINTENANCE_START`, `MAINTENANCE_END`.
     5. **eventDetails**: A human-readable message with more details about the event, e.g. the reason if a monitor is DOWN.
     6. **monitorId**: A unique, numeric ID of a monitor.
     7. **monitorDetailsUrl**: The relative URL to the monitor details page in the _Kuvasz_ web interface.
@@ -922,6 +924,8 @@ The generic webhook message (if you don't use a custom template) has the followi
             - SSL_VALID
             - SSL_INVALID
             - SSL_WILL_EXPIRE
+            - MAINTENANCE_START
+            - MAINTENANCE_END
         eventDetails:
           type: string
     ```
@@ -1010,7 +1014,7 @@ url: "https://my-backend.example.com/webhooks/{{ ctx.type }}/{{ ctx.monitorName 
 <!-- md:yaml_prop `request-headers` -->
 
 Optional **HTTP headers that will be included in the requests** sent to the target URL. This can be useful, for example, to include an `Authorization` header if the target endpoint requires authentication.
-The only header that is **always included in the requests** is the `Content-Type` header, which is set to `application/json` by default, but you can override it with your own value if needed.
+The `Content-Type` header is set to `application/json` by default, but you can override it with your own value if needed. It's not sent with `GET` requests, because they don't have a body.
 
 Starting **from version 3.9.0**, you can also **use templates in the header values**, which allows you to include dynamic information in the headers based on the context of the event that triggered the webhook. For example, you can include the monitor name or the event type in a custom header by using a template like this:
 
@@ -1054,32 +1058,33 @@ If you send _JSON_, add `| escape(strategy="json")` to the texts that can contai
 ---
 
 ```yaml title="Webhook integration example"
-webhook:
-  - name: webhook_templated
-    url: https://any-other-http.service/webhooks
-    http-method: POST
-    excluded-events:
-      - PUSH_UP
-      - HTTP_UP
-      - SSL_WILL_EXPIRE
-    request-headers:
-      Accept: '*/*'
-      Authorization: Bearer your-webhook-secret-token
-      X-Custom-Header: custom-value
-    payload-template: |
-      {
-        "monitorName": "{{ctx.monitorName}}",
-        "type": "{{ctx.type}}"
-      }
-  - name: webhook_put
-    url: https://any-other-http.service/resource/123
-    http-method: PUT
-    payload-template: |
-      {
-        "monitorName": "{{ctx.monitorName}}",
-        "type": "{{ctx.type}}"
-      }
-  # ... other Webhook integrations
+integrations:
+  webhook:
+    - name: webhook_templated
+      url: https://any-other-http.service/webhooks
+      http-method: POST
+      excluded-events:
+        - PUSH_UP
+        - HTTP_UP
+        - SSL_WILL_EXPIRE
+      request-headers:
+        Accept: '*/*'
+        Authorization: Bearer your-webhook-secret-token
+        X-Custom-Header: custom-value
+      payload-template: |
+        {
+          "monitorName": "{{ctx.monitorName}}",
+          "type": "{{ctx.type}}"
+        }
+    - name: webhook_put
+      url: https://any-other-http.service/resource/123
+      http-method: PUT
+      payload-template: |
+        {
+          "monitorName": "{{ctx.monitorName}}",
+          "type": "{{ctx.type}}"
+        }
+    # ... other Webhook integrations
 ```
 
 ## Webhook examples
@@ -1320,7 +1325,7 @@ It's vital to ensure that your integrations are correctly set up to receive noti
 
 !!!info "Testing webhook integrations"
 
-    When you test a _Webhook_ integration, **a separate test message will be generated and sent for every event type that the integration watches**, so for example if you have an integration that watches both `HTTP_UP` and `HTTP_DOWN` events, you will receive two separate messages in your target endpoint when you test the integration: one for the `UP` event and one for the `DOWN` event. The **"down" events will be always fired first** to simulate a real downtime scenario, and the "up" events will be fired immediately after to simulate the recovery of the monitor.
+    When you test a _Webhook_ integration, **a separate test message will be generated and sent for every event type that the integration watches**, so for example if you have an integration that watches both `HTTP_UP` and `HTTP_DOWN` events, you will receive two separate messages in your target endpoint when you test the integration: one for the `UP` event and one for the `DOWN` event. The **"down" events will be always fired first** to simulate a real downtime scenario, and the "up" events will be fired immediately after to simulate the recovery of the monitor. The events of the [maintenance windows](maintenance-windows.md) are not part of the test.
 
 ## Do you miss an integration?
 
