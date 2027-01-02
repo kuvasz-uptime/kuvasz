@@ -18,7 +18,9 @@ import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import java.io.IOException
 import java.net.ConnectException
+import java.net.InetSocketAddress
 import java.net.NoRouteToHostException
+import java.net.Socket
 import java.net.SocketException
 import java.net.SocketTimeoutException
 import java.net.URI
@@ -50,6 +52,7 @@ class SSLValidator internal constructor(
     }
 
     companion object {
+        private const val CONNECT_TIMEOUT_MS = 10_000
         private const val SOCKET_TIMEOUT_MS = 5000
         private const val TOTAL_TIMEOUT_MS = 30_000L
         private const val DEFAULT_SSL_PORT = 443
@@ -71,7 +74,7 @@ class SSLValidator internal constructor(
         if (url.scheme.lowercase() != "https") {
             return SSLValidationResult.Invalid(SSLValidationError(Messages.checkErrorHttpsRequired()))
         }
-        val displayHost = if (isUrlSensitive) Messages.maskedUrl() else url.host
+        val displayHost: String? = if (isUrlSensitive) Messages.maskedUrl() else url.host
         val start = System.currentTimeMillis()
 
         val future = executor.submit<SSLValidationResult> {
@@ -92,7 +95,7 @@ class SSLValidator internal constructor(
 
     @PreDestroy
     override fun close() {
-        executor.shutdownNow()
+        executor.shutdown()
     }
 
     @Suppress("TooGenericExceptionCaught")
@@ -100,7 +103,7 @@ class SSLValidator internal constructor(
         url: URI,
         isUrlSensitive: Boolean,
         proxy: ConfiguredProxy?,
-        displayHost: String,
+        displayHost: String?,
     ): SSLValidationResult = try {
         createSocket(url, isUrlSensitive, proxy).use { sslSocket ->
             sslSocket.startHandshake()
@@ -118,29 +121,50 @@ class SSLValidator internal constructor(
     }
 
     private fun createSocket(url: URI, isUrlSensitive: Boolean, proxy: ConfiguredProxy?): SSLSocket {
+        // A host that can't be parsed (e.g. it contains an underscore) is null, which the JDK would take as localhost
+        val host = url.host ?: throw UnknownHostException()
         val port = url.port.takeIf { it != -1 } ?: DEFAULT_SSL_PORT
         val socket = if (proxy == null) {
-            socketFactory.createSocket(url.host, port)
+            connectDirectly(host, port)
         } else {
-            val tunnel = try {
-                proxyTunnel.open(proxy, url.host, port, SOCKET_TIMEOUT_MS)
-            } catch (ex: IOException) {
-                throw CheckFailedException(
-                    Messages.proxyCheckFailed(proxy.name, ex.toSslErrorReason(isUrlSensitive)),
-                    cause = ex,
-                )
-            }
-            try {
-                // Layering TLS over the tunnel keeps the target's name for SNI and for the hostname verification
-                socketFactory.createSocket(tunnel, url.host, port, true)
-            } catch (ex: IOException) {
-                tunnel.closeQuietly()
-                throw ex
-            }
+            connectThrough(proxy, host, port, isUrlSensitive)
         } as SSLSocket
         socket.sslParameters = sslParameters
         socket.soTimeout = SOCKET_TIMEOUT_MS
         return socket
+    }
+
+    private fun connectDirectly(host: String, port: Int): Socket {
+        val socket = socketFactory.createSocket()
+        try {
+            socket.connect(InetSocketAddress(host, port), CONNECT_TIMEOUT_MS)
+            return socket
+        } catch (ex: SocketTimeoutException) {
+            socket.closeQuietly()
+            // Otherwise it couldn't be told apart from a read timeout, which has the same type
+            throw CheckFailedException(Messages.checkErrorConnectionTimeout(), cause = ex)
+        } catch (ex: IOException) {
+            socket.closeQuietly()
+            throw ex
+        }
+    }
+
+    private fun connectThrough(proxy: ConfiguredProxy, host: String, port: Int, isUrlSensitive: Boolean): Socket {
+        val tunnel = try {
+            proxyTunnel.open(proxy, host, port, SOCKET_TIMEOUT_MS)
+        } catch (ex: IOException) {
+            throw CheckFailedException(
+                Messages.proxyCheckFailed(proxy.name, ex.toSslErrorReason(isUrlSensitive)),
+                cause = ex,
+            )
+        }
+        return try {
+            // Layering TLS over the tunnel keeps the target's name for SNI and for the hostname verification
+            socketFactory.createSocket(tunnel, host, port, true)
+        } catch (ex: IOException) {
+            tunnel.closeQuietly()
+            throw ex
+        }
     }
 
     private fun Exception.toSslErrorReason(isUrlSensitive: Boolean): String =

@@ -25,6 +25,7 @@ import io.kotest.matchers.string.shouldStartWith
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import java.io.IOException
 import java.net.ConnectException
 import java.net.NoRouteToHostException
@@ -33,6 +34,9 @@ import java.net.Socket
 import java.net.SocketException
 import java.net.SocketTimeoutException
 import java.security.cert.CertificateExpiredException
+import java.security.cert.X509Certificate
+import java.util.Date
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
@@ -137,7 +141,7 @@ class SSLValidatorTest : StringSpec(
 
         fun validatorFailingWith(failure: IOException): SSLValidator {
             val socketFactory = mockk<SSLSocketFactory>()
-            every { socketFactory.createSocket(any<String>(), any<Int>()) } throws failure
+            every { socketFactory.createSocket() } throws failure
             return SSLValidator(mockk<ProxyTunnel>(), socketFactory)
         }
 
@@ -229,7 +233,7 @@ class SSLValidatorTest : StringSpec(
             val socket = mockk<SSLSocket>(relaxed = true)
             every { socket.session.peerCertificates } returns emptyArray()
             val socketFactory = mockk<SSLSocketFactory>()
-            every { socketFactory.createSocket(any<String>(), any<Int>()) } returns socket
+            every { socketFactory.createSocket() } returns socket
 
             SSLValidator(mockk<ProxyTunnel>(), socketFactory).errorOf(isUrlSensitive = false) shouldBe
                 Messages.checkErrorCertificateMissing()
@@ -265,6 +269,47 @@ class SSLValidatorTest : StringSpec(
                     }
                 }
             }
+        }
+
+        "a connect timeout should not be reported as a missing response" {
+            val socket = mockk<SSLSocket>(relaxed = true)
+            every { socket.connect(any(), any()) } throws SocketTimeoutException("Connect timed out")
+            val socketFactory = mockk<SSLSocketFactory>()
+            every { socketFactory.createSocket() } returns socket
+
+            SSLValidator(mockk<ProxyTunnel>(), socketFactory).errorOf(isUrlSensitive = false) shouldBe
+                Messages.checkErrorConnectionTimeout()
+            verify { socket.close() }
+        }
+
+        listOf(true, false).forEach { isUrlSensitive ->
+            "a host that can't be parsed should be rejected (sensitive: $isUrlSensitive)" {
+                errorOf("https://my_service", isUrlSensitive) shouldBe Messages.checkErrorUnknownHost()
+            }
+        }
+
+        "closing the validator should not change the result of a running check" {
+            val handshakeStarted = CountDownLatch(1)
+            val targetAnswered = CountDownLatch(1)
+            val certificate = mockk<X509Certificate> { every { notAfter } returns Date() }
+            val socket = mockk<SSLSocket>(relaxed = true)
+            every { socket.session.peerCertificates } returns arrayOf(certificate)
+            every { socket.startHandshake() } answers {
+                handshakeStarted.countDown()
+                targetAnswered.await()
+            }
+            val socketFactory = mockk<SSLSocketFactory>()
+            every { socketFactory.createSocket() } returns socket
+            val closedValidator = SSLValidator(mockk<ProxyTunnel>(), socketFactory)
+
+            val result = CompletableFuture.supplyAsync {
+                closedValidator.validateHttps("https://localhost".toUri(), isUrlSensitive = false)
+            }
+            handshakeStarted.await(5, TimeUnit.SECONDS).shouldBeTrue()
+            closedValidator.close()
+            targetAnswered.countDown()
+
+            result.get(5, TimeUnit.SECONDS).shouldBeInstanceOf<SSLValidationResult.Valid>()
         }
 
         "a URL without HTTPS should be rejected" {

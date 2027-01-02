@@ -17,6 +17,7 @@ import io.micronaut.scheduling.TaskScheduler
 import jakarta.inject.Named
 import jakarta.inject.Singleton
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.launch
 import java.time.Duration
 import java.time.OffsetDateTime
 import java.util.concurrent.ConcurrentHashMap
@@ -96,7 +97,7 @@ class HttpCheckScheduler(
         val period = Duration.ofDays(SSL_CHECK_PERIOD_DAYS)
         runCatching {
             taskScheduler.scheduleWithFixedDelay(initialDelay, period) {
-                runSSLCheck(monitor)
+                scope.launch { runSSLCheck(monitor) }
             }
         }.fold(
             onSuccess = { scheduledTask ->
@@ -114,9 +115,8 @@ class HttpCheckScheduler(
     }
 
     /**
-     * The periodic SSL check task, running directly on the task scheduler's thread pool. An
-     * escaping exception would make the executor cancel the repeating task silently, stopping the SSL checks of the
-     * monitor until the next restart, hence the catch-all here.
+     * The periodic SSL check task. It must not run on the thread pool of the task scheduler: that one is small, and it
+     * starts every other check too, so a few slow targets could hold up all of them.
      */
     @Suppress("TooGenericExceptionCaught")
     internal fun runSSLCheck(monitor: HttpMonitorRecord) {

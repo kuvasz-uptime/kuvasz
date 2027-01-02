@@ -24,6 +24,7 @@ import io.kotest.matchers.maps.shouldNotContainKey
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.types.shouldBeSameInstanceAs
+import io.micronaut.scheduling.TaskScheduler
 import io.micronaut.test.annotation.MockBean
 import io.micronaut.test.extensions.kotest5.MicronautKotest5Extension.getMock
 import io.micronaut.test.extensions.kotest5.annotation.MicronautTest
@@ -34,10 +35,13 @@ import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
+import io.mockk.slot
 import io.mockk.verify
 import io.mockk.verifyOrder
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withTimeout
+import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -52,6 +56,7 @@ class HttpCheckSchedulerTest(
     private val maintenanceWindowService: MaintenanceWindowService,
     private val sslChecker: SSLChecker,
     private val connectivityChecker: ConnectivityChecker,
+    private val dispatcher: CoroutineDispatcher,
 ) : DatabaseBehaviorSpec() {
     init {
         given("the CheckScheduler service") {
@@ -187,9 +192,48 @@ class HttpCheckSchedulerTest(
 
                 val thrown = runCatching { checkScheduler.runSSLCheck(monitor) }.exceptionOrNull()
 
-                then("it should be swallowed, otherwise the periodic check would be cancelled by the executor") {
+                then("it should be swallowed") {
                     thrown.shouldBeNull()
                     verify(exactly = 1) { sslCheckerMock.check(monitor) }
+                }
+            }
+
+            `when`("a scheduled SSL check is due, but its target is slow") {
+                val monitor = createHttpMonitor(monitorRepository, sslCheckEnabled = true)
+                // The initial delay of an SSL check is at least a minute, so the scheduled task is started by hand
+                val taskScheduler = mockk<TaskScheduler>()
+                val sslCheckTask = slot<Runnable>()
+                every { taskScheduler.scheduleWithFixedDelay(any(), any(), any()) } returns mockk(relaxed = true)
+                every {
+                    taskScheduler.scheduleWithFixedDelay(any(), Duration.ofDays(1), capture(sslCheckTask))
+                } returns mockk(relaxed = true)
+                val isOnVirtualThread = CompletableDeferred<Boolean>()
+                val targetAnswered = CountDownLatch(1)
+                val checkFinished = CountDownLatch(1)
+                every { getMock(sslChecker).check(monitor) } answers {
+                    isOnVirtualThread.complete(Thread.currentThread().isVirtual)
+                    targetAnswered.await(5, TimeUnit.SECONDS)
+                    checkFinished.countDown()
+                }
+                HttpCheckScheduler(
+                    taskScheduler = taskScheduler,
+                    monitorRepository = monitorRepository,
+                    uptimeChecker = uptimeChecker,
+                    sslChecker = sslChecker,
+                    dispatcher = dispatcher,
+                    lockRegistry = uptimeCheckLockRegistry,
+                    maintenanceWindowService = maintenanceWindowService,
+                    connectivityChecker = connectivityChecker,
+                ).createChecksForMonitor(monitor)
+
+                sslCheckTask.captured.run()
+                val isStillRunning = checkFinished.count == 1L
+                targetAnswered.countDown()
+
+                then("it should not hold up the thread of the task scheduler") {
+                    isStillRunning.shouldBeTrue()
+                    withTimeout(5.seconds) { isOnVirtualThread.await() }.shouldBeTrue()
+                    checkFinished.await(5, TimeUnit.SECONDS).shouldBeTrue()
                 }
             }
 
