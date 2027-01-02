@@ -525,6 +525,8 @@ The number of **consecutive failures** that should occur before the monitor is c
 
 Whether the SSL check is enabled or not. If it's disabled, the monitor **won't check the SSL certificate**. Only enable it for `https://` URLs: for an `http://` URL, the certificate is always reported as **invalid**.
 
+The check has to finish within **30 seconds**, otherwise the certificate is reported as **invalid** too, with the reason `There was no response in time`.
+
 ### SSL expiry threshold
 
 <!-- md:version 2.0.0 -->

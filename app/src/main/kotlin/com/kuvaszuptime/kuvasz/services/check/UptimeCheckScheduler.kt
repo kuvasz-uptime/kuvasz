@@ -44,7 +44,7 @@ abstract class UptimeCheckScheduler<R : SchedulableMonitorRecord>(
         logger.warn("Coroutine failed with ${ex::class.simpleName}: ${ex.message}")
     }
 
-    private val scope = CoroutineScope(SupervisorJob() + dispatcher + coroutineExHandler)
+    protected val scope = CoroutineScope(SupervisorJob() + dispatcher + coroutineExHandler)
 
     private val scheduledUptimeChecks: ConcurrentHashMap<Long, ScheduledFuture<*>> = ConcurrentHashMap()
 
