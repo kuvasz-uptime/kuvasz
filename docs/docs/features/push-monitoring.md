@@ -1,5 +1,8 @@
 ---
 description: "Monitor cron jobs, backups and scheduled tasks with heartbeats. Kuvasz alerts you if a job fails, or doesn't report in time."
+tags:
+  - Push
+  - Monitors
 ---
 
 Push (or also known as "cron" or "heartbeat") monitoring allows you to monitor your services by sending HTTP requests to _Kuvasz_ periodically. This is useful to monitor backups, or any other service that is not possible to monitor by sending an HTTP request to it. 

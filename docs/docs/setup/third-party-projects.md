@@ -1,6 +1,9 @@
 ---
 title: Third-party projects
 description: "Unofficial projects of the community for Kuvasz, e.g. KuvaFleet, which creates monitors for your Docker containers automatically."
+tags:
+  - API
+  - Docker
 ---
 
 # Third-party projects

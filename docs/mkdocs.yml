@@ -38,6 +38,29 @@ theme:
   icon:
     repo: fontawesome/brands/github
     view: material/robot
+    tag:
+      default: lucide/tag
+      http: lucide/globe
+      ssl: lucide/lock
+      dns: lucide/signpost
+      tcp: lucide/ethernet-port
+      icmp: lucide/radar
+      push: lucide/heart-pulse
+      docker: fontawesome/brands/docker
+      monitors: lucide/monitor-check
+      notifications: lucide/bell
+      status-pages: lucide/panels-top-left
+      maintenance: lucide/calendar-clock
+      incidents: lucide/siren
+      metrics: lucide/chart-line
+      api: lucide/braces
+      network: lucide/network
+      home-assistant: simple/homeassistant
+      deployment: lucide/rocket
+      kubernetes: simple/kubernetes
+      configuration: lucide/settings
+      reference: lucide/list-checks
+      guide: lucide/map
   features:
     - navigation.top
     - navigation.indexes
@@ -84,6 +107,29 @@ markdown_extensions:
   - tools.image_dimensions
 plugins:
   - search
+  - tags:
+      tags_allowed:
+        - HTTP
+        - SSL
+        - DNS
+        - TCP
+        - ICMP
+        - Push
+        - Docker
+        - Monitors
+        - Notifications
+        - Status pages
+        - Maintenance
+        - Incidents
+        - Metrics
+        - API
+        - Network
+        - Home Assistant
+        - Deployment
+        - Kubernetes
+        - Configuration
+        - Reference
+        - Guide
   - social:
       cards_layout_options:
         background_image: docs/images/card-layout-bg.png
@@ -108,6 +154,29 @@ plugins:
 extra:
   annotate:
     json: [ .s2 ]
+  # The identifiers of the tags, their icons are under theme.icon.tag
+  tags:
+    HTTP: http
+    SSL: ssl
+    DNS: dns
+    TCP: tcp
+    ICMP: icmp
+    Push: push
+    Docker: docker
+    Monitors: monitors
+    Notifications: notifications
+    Status pages: status-pages
+    Maintenance: maintenance
+    Incidents: incidents
+    Metrics: metrics
+    API: api
+    Network: network
+    Home Assistant: home-assistant
+    Deployment: deployment
+    Kubernetes: kubernetes
+    Configuration: configuration
+    Reference: reference
+    Guide: guide
   social:
     - icon: fontawesome/brands/github
       link: https://github.com/kuvasz-uptime/kuvasz

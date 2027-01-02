@@ -1,5 +1,10 @@
 ---
 description: "Recipes for Kuvasz: reverse proxies, secrets, non-root containers, custom certificates, backups, Homepage and Glance widgets."
+tags:
+  - Configuration
+  - Deployment
+  - Home Assistant
+  - Guide
 ---
 
 These are ready-made recipes that you can copy and change to your needs:

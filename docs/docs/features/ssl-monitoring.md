@@ -1,5 +1,8 @@
 ---
 description: "Monitor your SSL/TLS certificates with Kuvasz, and get a notification before they expire, or when they become invalid."
+tags:
+  - SSL
+  - Monitors
 ---
 
 Monitoring your SSL/TLS certificates is crucial to ensure that your services **remain secure and operational**. This feature allows you to **monitor the expiration dates** of your certificates and receive alerts when they are nearing expiration.

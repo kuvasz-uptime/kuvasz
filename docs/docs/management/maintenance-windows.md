@@ -1,6 +1,9 @@
 ---
 title: Managing maintenance windows
 description: "Configure maintenance windows in Kuvasz: cron schedules, one-off events, affected monitors and categories, and notifications."
+tags:
+  - Maintenance
+  - Reference
 ---
 
 # Managing maintenance windows

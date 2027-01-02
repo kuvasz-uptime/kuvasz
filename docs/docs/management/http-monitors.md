@@ -1,5 +1,10 @@
 ---
 description: "Every setting of the HTTP and SSL monitors of Kuvasz: requests, proxies, expected status codes, keywords, headers and certificates."
+tags:
+  - HTTP
+  - SSL
+  - Monitors
+  - Reference
 ---
 
 !!! tip "Before you start..."

@@ -1,5 +1,8 @@
 ---
 description: "Send the checks of your HTTP and TCP monitors through an HTTP or SOCKS5 proxy, for example to reach a private network."
+tags:
+  - Network
+  - Reference
 ---
 
 # Proxies

@@ -1,5 +1,8 @@
 ---
 description: "How much memory, CPU and disk space Kuvasz needs for 500 to 5,000 monitors, based on our own measurements."
+tags:
+  - Deployment
+  - Reference
 ---
 
 # Hardware requirements

@@ -1,6 +1,9 @@
 ---
 title: Installation with Docker Compose
 description: "Install Kuvasz with Docker Compose, with the interactive install script or on TrueNAS, and keep it and its PostgreSQL database up to date."
+tags:
+  - Deployment
+  - Guide
 ---
 
 # Deployment

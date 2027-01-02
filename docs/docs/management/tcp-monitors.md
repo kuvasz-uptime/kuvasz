@@ -1,5 +1,9 @@
 ---
 description: "Every setting of the TCP monitors of Kuvasz: host, port, proxy, timeout, latency threshold and check interval."
+tags:
+  - TCP
+  - Monitors
+  - Reference
 ---
 
 !!! tip "Before you start..."

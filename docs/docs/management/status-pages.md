@@ -1,6 +1,9 @@
 ---
 title: Managing status pages
 description: "Configure the default and the custom status pages of Kuvasz on the web interface, in YAML or with the API, including their caching."
+tags:
+  - Status pages
+  - Reference
 ---
 
 ## Management methods

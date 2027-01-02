@@ -1,5 +1,8 @@
 ---
 description: "Use the official Home Assistant integration of Kuvasz to see your uptime monitors as devices, build dashboards and create automations."
+tags:
+  - Home Assistant
+  - Guide
 ---
 
 !!! tip "TL;DR"

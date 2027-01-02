@@ -1,5 +1,8 @@
 ---
 description: "Monitor the state, health, restarts, CPU and memory usage of your Docker containers, on the local host or on remote ones."
+tags:
+  - Docker
+  - Monitors
 ---
 
 Docker monitoring allows you to check whether a **container is actually running and healthy** - not just whether it still holds a port - by asking the **Docker daemon itself** about its state.

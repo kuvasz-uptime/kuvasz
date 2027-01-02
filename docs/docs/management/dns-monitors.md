@@ -1,5 +1,9 @@
 ---
 description: "Every setting of the DNS monitors of Kuvasz: resolver, record matchers, response codes, glue records and drift detection."
+tags:
+  - DNS
+  - Monitors
+  - Reference
 ---
 
 !!! tip "Before you start..."

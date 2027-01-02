@@ -1,5 +1,9 @@
 ---
 description: "Create and manage monitors on the web interface, in YAML or with the API, restore backups, and reuse settings with meta values."
+tags:
+  - Monitors
+  - API
+  - Guide
 ---
 
 # Managing monitors

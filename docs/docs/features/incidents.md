@@ -1,5 +1,7 @@
 ---
 description: "See every outage of your monitors in one place, add notes to them, filter them, and export them to a CSV file."
+tags:
+  - Incidents
 ---
 
 # Incidents

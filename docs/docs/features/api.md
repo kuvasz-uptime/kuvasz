@@ -1,6 +1,8 @@
 ---
 title: REST API
 description: "Manage your monitors and read their status with the REST API of Kuvasz: authentication, API documentation and an example request."
+tags:
+  - API
 ---
 
 _Kuvasz_ provides a fully-fledged REST API to **manage your monitors, check their status, and more**. The API is designed to be easy to use and flexible, allowing you to integrate it into your existing systems or build your own UI on top of it.

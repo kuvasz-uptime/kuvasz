@@ -1,5 +1,9 @@
 ---
 description: "Every setting of the Docker monitors of Kuvasz: host, container, timeout, metrics history and restart alerts."
+tags:
+  - Docker
+  - Monitors
+  - Reference
 ---
 
 !!! tip "Before you start..."

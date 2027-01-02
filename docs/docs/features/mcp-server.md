@@ -1,5 +1,8 @@
 ---
 description: "Connect Claude, Cursor or any other MCP client to Kuvasz, to ask about your monitors and incidents, or to manage them with AI."
+tags:
+  - API
+  - Guide
 ---
 
 <!-- md:version 4.0.0 -->

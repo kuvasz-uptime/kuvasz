@@ -64,6 +64,10 @@ python -m tools.check_home_links
 The rendered pages are cached under `docs/.cache`. If you change something under `docs/tools`, or replace an image with one
 that has a different size, run a build with `--clean` to see the result.
 
+Every new page needs a `description` and `tags` in its front matter: one or more topics, and also `Reference` if the page
+lists settings, or `Guide` if it has steps to follow. If you need a new tag, add it to `docs/mkdocs.yml` in three places:
+`tags_allowed`, `extra.tags` and `theme.icon.tag`.
+
 ## Changing the DB schema
 
 _Kuvasz_ uses [Flyway](https://flywaydb.org/) for database migrations and [jOOQ](https://www.jooq.org/) for the type-safe database access, and the convenience plugins to manage changes are set up in the `model` submodule.

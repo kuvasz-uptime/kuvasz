@@ -1,5 +1,9 @@
 ---
 description: "Connect Kuvasz to a local or a remote Docker daemon through a unix socket, TCP or mutual TLS, and learn how to do it securely."
+tags:
+  - Docker
+  - Kubernetes
+  - Reference
 ---
 
 # Docker hosts

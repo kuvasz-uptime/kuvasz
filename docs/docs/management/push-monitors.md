@@ -1,5 +1,9 @@
 ---
 description: "Every setting of the push monitors of Kuvasz, and how to send heartbeats and failures from your cron jobs and scripts."
+tags:
+  - Push
+  - Monitors
+  - Reference
 ---
 
 !!! tip "Before you start..."

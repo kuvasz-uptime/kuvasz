@@ -1,5 +1,9 @@
 ---
 description: "Deploy Kuvasz to Kubernetes with its official Helm chart: database, Ingress or Gateway API, secrets, OIDC and upgrades."
+tags:
+  - Deployment
+  - Kubernetes
+  - Guide
 ---
 
 # Deploy Kuvasz via Helm Chart

@@ -1,5 +1,8 @@
 ---
 description: "Monitor websites and APIs with Kuvasz: check status codes, response times, keywords and headers, and get alerted when something is wrong."
+tags:
+  - HTTP
+  - Monitors
 ---
 
 HTTP uptime monitoring is a crucial feature that allows you to keep track of the **availability and performance** of your websites and services. It helps you ensure that your applications are running smoothly and **alerts you** when they are down or experiencing issues, which is essential for maintaining a reliable user experience.

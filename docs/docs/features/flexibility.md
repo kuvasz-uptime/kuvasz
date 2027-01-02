@@ -1,5 +1,9 @@
 ---
 description: "Manage your monitors on the web interface, through the API or as code in a YAML file, and export your metrics to your own tools."
+tags:
+  - Monitors
+  - Configuration
+  - Metrics
 ---
 
 _Kuvasz_ is flexible to [configure](../setup/configuration.md) and also to extend. You can configure your monitors with various options, for example the **HTTP method, interval, headers, body**, etc. 

@@ -1,5 +1,8 @@
 ---
 description: "Ping your servers, routers and network devices with Kuvasz, measure their latency and packet loss, and get alerted when they are down."
+tags:
+  - ICMP
+  - Monitors
 ---
 
 Ping (ICMP) monitoring allows you to check the **reachability and latency** of any host - whether it's a server, a router, a network device, or any other IP-addressable target - by sending ICMP echo requests (pings) to it.

@@ -1,5 +1,8 @@
 ---
 description: "Export the uptime, latency, SSL and Docker metrics of Kuvasz to Prometheus or any OpenTelemetry-compatible tool."
+tags:
+  - Metrics
+  - Reference
 ---
 
 _Kuvasz_ supports exporting metrics to allow you to **integrate with your existing monitoring and alerting systems**.
