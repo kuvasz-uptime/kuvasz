@@ -8,6 +8,16 @@ description: "Every release of Kuvasz, the open-source uptime monitor, with its 
 
     _Thanks, Adam_
 
+## 4.12.2 <small>2027-01-02</small> { id="4.12.2" data-toc-label="4.12.2" }
+
+### Fixes
+
+- **SSL checks of hosts with an underscore**: if the host of a URL contained e.g. an underscore, the SSL check tried to connect to the machine of _Kuvasz_ instead. The certificate is reported as invalid now, because the host name can't be resolved.
+
+### Security
+
+- **Slow sites can't block the other checks anymore**: a few monitored sites that answered the [**SSL check**](management/http-monitors.md#ssl-check-enabled) extremely slowly could stop the checks of every monitor, without any alert. Thanks to [**@Cosmess**](https://github.com/Cosmess) for the report!
+
 ## 4.12.1 <small>2027-01-01</small> { id="4.12.1" data-toc-label="4.12.1" }
 
 ### Fixes
