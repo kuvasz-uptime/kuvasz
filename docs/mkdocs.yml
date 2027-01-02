@@ -2,6 +2,8 @@ site_name: Kuvasz Uptime
 site_url: https://kuvasz-uptime.dev
 site_description: Kuvasz is an open-source, self-hosted uptime monitoring solution that provides comprehensive monitoring capabilities for websites and services.
 repo_url: https://github.com/kuvasz-uptime/kuvasz
+repo_name: kuvasz-uptime/kuvasz
+edit_uri: edit/main/docs/docs/
 theme:
   palette:
     # Palette toggle for automatic mode
@@ -29,13 +31,18 @@ theme:
         name: Switch to system preference
   name: material
   variant: modern
+  language: en
   logo: images/kuvasz-logo.webp
   favicon: images/favicon.png
   custom_dir: overrides
+  icon:
+    repo: fontawesome/brands/github
+    view: material/robot
   features:
     - navigation.top
     - navigation.indexes
     - navigation.path
+    - navigation.footer
     - search.suggest
     - search.highlight
     - content.code.copy
@@ -43,6 +50,8 @@ theme:
     - content.tabs.link
     - content.tooltips
     - announce.dismiss
+    - content.action.edit
+    - content.action.view
 markdown_extensions:
   - admonition
   - pymdownx.details
@@ -99,6 +108,19 @@ plugins:
 extra:
   annotate:
     json: [ .s2 ]
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/kuvasz-uptime/kuvasz
+      name: GitHub
+    - icon: fontawesome/brands/docker
+      link: https://hub.docker.com/r/kuvaszmonitoring/kuvasz
+      name: Docker Hub
+    - icon: fontawesome/brands/x-twitter
+      link: https://x.com/KuvaszUptime
+      name: X
+    - icon: fontawesome/brands/mastodon
+      link: https://techhub.social/@KuvaszUptime
+      name: Mastodon
   consent:
     title: Cookie consent
     actions:
