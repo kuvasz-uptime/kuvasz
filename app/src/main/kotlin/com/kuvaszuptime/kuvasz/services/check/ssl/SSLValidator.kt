@@ -13,6 +13,7 @@ import com.kuvaszuptime.kuvasz.services.proxy.ProxyTunnel
 import com.kuvaszuptime.kuvasz.util.closeQuietly
 import com.kuvaszuptime.kuvasz.util.loggerFor
 import com.kuvaszuptime.kuvasz.util.toOffsetDateTime
+import jakarta.annotation.PreDestroy
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import java.io.IOException
@@ -23,6 +24,9 @@ import java.net.SocketTimeoutException
 import java.net.URI
 import java.net.UnknownHostException
 import java.security.cert.X509Certificate
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import javax.net.ssl.SSLParameters
 import javax.net.ssl.SSLSocket
@@ -32,10 +36,13 @@ import javax.net.ssl.SSLSocketFactory
 class SSLValidator internal constructor(
     private val proxyTunnel: ProxyTunnel,
     private val socketFactory: SSLSocketFactory,
-) {
+    private val totalTimeoutMs: Long = TOTAL_TIMEOUT_MS,
+) : AutoCloseable {
 
     @Inject
     constructor(proxyTunnel: ProxyTunnel) : this(proxyTunnel, SSLSocketFactory.getDefault() as SSLSocketFactory)
+
+    private val executor: ExecutorService = Executors.newVirtualThreadPerTaskExecutor()
 
     private val sslParameters = SSLParameters().apply {
         // Enable host verification
@@ -44,6 +51,7 @@ class SSLValidator internal constructor(
 
     companion object {
         private const val SOCKET_TIMEOUT_MS = 5000
+        private const val TOTAL_TIMEOUT_MS = 30_000L
         private const val DEFAULT_SSL_PORT = 443
         private const val CONNECT_TIMED_OUT = "timed out"
         private const val CONNECTION_RESET = "Connection reset"
@@ -51,7 +59,7 @@ class SSLValidator internal constructor(
     }
 
     /**
-     * Validates the SSL certificate chain of the given HTTPS URL
+     * Validates the SSL certificate chain of the given HTTPS URL, within [totalTimeoutMs] as a whole
      *
      * @param url The HTTPS URL to validate.
      * @param isUrlSensitive Whether the host of the URL has to be kept out of the logs and the error.
@@ -59,7 +67,6 @@ class SSLValidator internal constructor(
      * @return An [SSLValidationResult.Invalid] with an SSLValidationError or an [SSLValidationResult.Valid] with a
      * CertificateInfo containing details of the server's certificate if the connection and chain validation succeed.
      */
-    @Suppress("TooGenericExceptionCaught", "ReturnCount")
     fun validateHttps(url: URI, isUrlSensitive: Boolean, proxy: ConfiguredProxy? = null): SSLValidationResult {
         if (url.scheme.lowercase() != "https") {
             return SSLValidationResult.Invalid(SSLValidationError(Messages.checkErrorHttpsRequired()))
@@ -67,23 +74,47 @@ class SSLValidator internal constructor(
         val displayHost = if (isUrlSensitive) Messages.maskedUrl() else url.host
         val start = System.currentTimeMillis()
 
+        val future = executor.submit<SSLValidationResult> {
+            validateCertificate(url, isUrlSensitive, proxy, displayHost)
+        }
         val result = try {
-            createSocket(url, isUrlSensitive, proxy).use { sslSocket ->
-                sslSocket.startHandshake()
-                val session = sslSocket.session
-                sslSocket.close()
-                val certificates = session.peerCertificates.filterIsInstance<X509Certificate>()
-                certificates.firstOrNull()?.let { peerCert ->
-                    SSLValidationResult.Valid(CertificateInfo(validTo = peerCert.notAfter.toOffsetDateTime()))
-                } ?: SSLValidationResult.Invalid(SSLValidationError(Messages.checkErrorCertificateMissing()))
-            }
-        } catch (ex: Exception) {
-            val message = "SSL check for $displayHost failed with ${ex.javaClass.simpleName}"
-            if (isUrlSensitive) logger.debug(message) else logger.debug(message, ex)
-            SSLValidationResult.Invalid(SSLValidationError(ex.toSslErrorReason(isUrlSensitive)))
+            future.get(totalTimeoutMs, TimeUnit.MILLISECONDS)
+        } catch (_: TimeoutException) {
+            logger.debug("SSL check for $displayHost did not finish in $totalTimeoutMs ms")
+            SSLValidationResult.Invalid(SSLValidationError(Messages.checkErrorResponseTimeout()))
+        } finally {
+            // A no-op once the validation has finished, otherwise it releases the worker and its connection
+            future.cancel(true)
         }
         logger.debug("Finished SSL check for $displayHost in ${System.currentTimeMillis() - start} ms")
         return result
+    }
+
+    @PreDestroy
+    override fun close() {
+        executor.shutdownNow()
+    }
+
+    @Suppress("TooGenericExceptionCaught")
+    private fun validateCertificate(
+        url: URI,
+        isUrlSensitive: Boolean,
+        proxy: ConfiguredProxy?,
+        displayHost: String,
+    ): SSLValidationResult = try {
+        createSocket(url, isUrlSensitive, proxy).use { sslSocket ->
+            sslSocket.startHandshake()
+            val session = sslSocket.session
+            sslSocket.close()
+            val certificates = session.peerCertificates.filterIsInstance<X509Certificate>()
+            certificates.firstOrNull()?.let { peerCert ->
+                SSLValidationResult.Valid(CertificateInfo(validTo = peerCert.notAfter.toOffsetDateTime()))
+            } ?: SSLValidationResult.Invalid(SSLValidationError(Messages.checkErrorCertificateMissing()))
+        }
+    } catch (ex: Exception) {
+        val message = "SSL check for $displayHost failed with ${ex.javaClass.simpleName}"
+        if (isUrlSensitive) logger.debug(message) else logger.debug(message, ex)
+        SSLValidationResult.Invalid(SSLValidationError(ex.toSslErrorReason(isUrlSensitive)))
     }
 
     private fun createSocket(url: URI, isUrlSensitive: Boolean, proxy: ConfiguredProxy?): SSLSocket {

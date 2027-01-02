@@ -9,6 +9,7 @@ import com.kuvaszuptime.kuvasz.services.network.SystemHostnameResolver
 import com.kuvaszuptime.kuvasz.services.proxy.ConfiguredProxy
 import com.kuvaszuptime.kuvasz.services.proxy.ProxyRefusedException
 import com.kuvaszuptime.kuvasz.services.proxy.ProxyTunnel
+import com.kuvaszuptime.kuvasz.util.elapsedMsSince
 import com.kuvaszuptime.kuvasz.util.toUri
 import io.kotest.assertions.retry
 import io.kotest.core.spec.style.StringSpec
@@ -16,6 +17,8 @@ import io.kotest.data.forAll
 import io.kotest.data.headers
 import io.kotest.data.row
 import io.kotest.data.table
+import io.kotest.matchers.booleans.shouldBeTrue
+import io.kotest.matchers.ints.shouldBeInRange
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldStartWith
@@ -26,15 +29,59 @@ import java.io.IOException
 import java.net.ConnectException
 import java.net.NoRouteToHostException
 import java.net.ServerSocket
+import java.net.Socket
 import java.net.SocketException
 import java.net.SocketTimeoutException
 import java.security.cert.CertificateExpiredException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import javax.net.ssl.SSLException
 import javax.net.ssl.SSLSocket
 import javax.net.ssl.SSLSocketFactory
 import kotlin.concurrent.thread
 import kotlin.time.Duration.Companion.minutes
+
+/**
+ * Starts a TLS handshake message that it never finishes: every byte arrives well within the read timeout of a single
+ * read, so only a limit on the whole handshake can stop waiting for it.
+ */
+private class TricklingTlsServer : AutoCloseable {
+
+    private val server = ServerSocket(0)
+    private val disconnected = CountDownLatch(1)
+
+    val port: Int = server.localPort
+
+    init {
+        thread(isDaemon = true) {
+            runCatching {
+                server.accept().use { socket ->
+                    socket.getInputStream().read()
+                    val output = socket.getOutputStream()
+                    output.write(HANDSHAKE_RECORD_HEADER)
+                    repeat(TRICKLED_BYTES) {
+                        output.write(0)
+                        Thread.sleep(TRICKLE_DELAY_MS)
+                    }
+                }
+            }.onFailure { disconnected.countDown() }
+        }
+    }
+
+    fun awaitDisconnect(): Boolean = disconnected.await(2, TimeUnit.SECONDS)
+
+    override fun close() = server.close()
+
+    companion object {
+        private const val TRICKLED_BYTES = 100
+        private const val TRICKLE_DELAY_MS = 50L
+        const val TOTAL_DURATION_MS = TRICKLED_BYTES * TRICKLE_DELAY_MS.toInt()
+
+        // A TLS 1.2 handshake record that announces a 16 KB body
+        private val HANDSHAKE_RECORD_HEADER = byteArrayOf(0x16, 0x03, 0x03, 0x40, 0x00)
+    }
+}
 
 class SSLValidatorTest : StringSpec(
     {
@@ -186,6 +233,38 @@ class SSLValidatorTest : StringSpec(
 
             SSLValidator(mockk<ProxyTunnel>(), socketFactory).errorOf(isUrlSensitive = false) shouldBe
                 Messages.checkErrorCertificateMissing()
+        }
+
+        listOf(true, false).forEach { isProxied ->
+            listOf(true, false).forEach { isUrlSensitive ->
+                "a trickled handshake should time out (proxied: $isProxied, sensitive: $isUrlSensitive)" {
+                    TricklingTlsServer().use { server ->
+                        val proxyTunnel = mockk<ProxyTunnel>()
+                        every { proxyTunnel.open(any(), any(), any(), any()) } answers {
+                            Socket("localhost", server.port)
+                        }
+                        val proxy = ConfiguredProxy("egress", ProxyType.HTTP, "localhost", 3128, credentials = null)
+                        val impatientValidator = SSLValidator(
+                            proxyTunnel = proxyTunnel,
+                            socketFactory = SSLSocketFactory.getDefault() as SSLSocketFactory,
+                            totalTimeoutMs = 500,
+                        )
+                        val start = System.nanoTime()
+
+                        val result = impatientValidator.validateHttps(
+                            url = "https://localhost:${server.port}".toUri(),
+                            isUrlSensitive = isUrlSensitive,
+                            proxy = proxy.takeIf { isProxied },
+                        )
+
+                        elapsedMsSince(start) shouldBeInRange 500..TricklingTlsServer.TOTAL_DURATION_MS / 2
+                        result.shouldBeInstanceOf<SSLValidationResult.Invalid>()
+                            .error.message shouldBe Messages.checkErrorResponseTimeout()
+                        // Otherwise the connection would outlive the check
+                        server.awaitDisconnect().shouldBeTrue()
+                    }
+                }
+            }
         }
 
         "a URL without HTTPS should be rejected" {
