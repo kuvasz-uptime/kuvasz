@@ -230,7 +230,7 @@ Disabled monitors **won't be counted in the cumulated metrics**, like uptime rat
 
 === "Web UI (recommended)"
 
-    Look for the **toggle switches** with the :material-pause: sign.
+    Look for the **toggle switches** with the :lucide-pause: sign.
 
 === "YAML (advanced)"
 
@@ -254,7 +254,7 @@ If you delete a monitor, it will be **removed** from the database, and **all of 
 
 === "Web UI (recommended)"
 
-    Look for the **delete button** with the :material-trash-can: sign next to the monitor you want to delete.
+    Look for the **delete button** with the :lucide-trash-2: sign next to the monitor you want to delete.
 
 === "YAML (advanced)"
 
@@ -268,7 +268,7 @@ If you delete a monitor, it will be **removed** from the database, and **all of 
 
 === "Web UI (recommended)"
 
-    You can modify the assigned integrations of a monitor by clicking on the **configure button** with the :material-cog: sign on the **monitor's detail page** (look for the _Integrations_ block), where you can add or remove integrations as needed.
+    You can modify the assigned integrations of a monitor by clicking on the **configure button** with the :lucide-settings: sign on the **monitor's detail page** (look for the _Integrations_ block), where you can add or remove integrations as needed.
 
 === "YAML (advanced)"
 

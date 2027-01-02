@@ -122,7 +122,6 @@
 .md-typeset .kz-button svg {
   width: 1.1em;
   height: 1.1em;
-  fill: currentColor;
 }
 
 .md-typeset .kz-button:hover {
@@ -274,12 +273,18 @@
   border-radius: 0.6rem;
   background: linear-gradient(135deg, var(--kuvasz-grad-start), var(--kuvasz-grad-end));
   box-shadow: 0 4px 12px rgba(99, 102, 241, 0.25);
+  color: #fff;
 }
 
 .kz-icon svg {
   width: 1.2rem;
   height: 1.2rem;
-  fill: #fff;
+  fill: currentColor;
+}
+
+/* The Lucide icons are outlines, only the brand logos have to be filled */
+:is(.kz-icon, .kz-chip) svg.lucide {
+  fill: none;
 }
 
 /* Flex instead of grid, so the last, incomplete row is centered */
@@ -328,7 +333,6 @@
 .kz-card__more svg {
   width: 1em;
   height: 1em;
-  fill: currentColor;
   transition: transform 0.2s ease;
 }
 

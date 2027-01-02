@@ -131,7 +131,7 @@ def _badge_for_version(text: str, page: str):
     path = f"changelog.md#{spec}"
 
     # Return badge
-    icon = "material-tag-outline"
+    icon = "lucide-tag"
     href = _resolve_path("conventions.md#version", page)
     return _badge(
         icon=f"[:{icon}:]({href} 'Minimum version')",
@@ -140,14 +140,14 @@ def _badge_for_version(text: str, page: str):
 
 # Create badge for configuration docs link
 def _badge_for_configuration(href: str):
-    icon = "material-cog"
+    icon = "lucide-settings"
     return _badge(
         icon=f"[:{icon}:]({href} 'Configuration')",
     )
 
 # Create badge for type
 def _badge_for_type(text: str, page: str):
-    icon = "material-function"
+    icon = "lucide-square-function"
     href = _resolve_path("conventions.md#type", page)
     return _badge(
         icon=f"[:{icon}:]({href} 'Type')",
@@ -156,7 +156,7 @@ def _badge_for_type(text: str, page: str):
 
 # Create badge for default value
 def _badge_for_default(text: str, page: str):
-    icon = "material-backup-restore"
+    icon = "lucide-rotate-ccw"
     href = _resolve_path("conventions.md#default", page)
     return _badge(
         icon=f"[:{icon}:]({href} 'Default value')",
@@ -166,7 +166,7 @@ def _badge_for_default(text: str, page: str):
 
 # Create badge for YAML property name
 def _badge_for_yaml_prop(text: str, page: str):
-    icon = "material-code-tags"
+    icon = "lucide-code-xml"
     href = _resolve_path("conventions.md#yaml_property", page)
     return _badge(
         icon=f"[:{icon}:]({href} 'YAML property')",
@@ -175,7 +175,7 @@ def _badge_for_yaml_prop(text: str, page: str):
 
 # Create badge for required value flag
 def _badge_for_required(page: str):
-    icon = "material-alert"
+    icon = "lucide-triangle-alert"
     href = _resolve_path("conventions.md#required", page)
     return _badge(
         icon=f"[:{icon}:]({href} 'Required')"
@@ -184,7 +184,7 @@ def _badge_for_required(page: str):
 
 # Create badge for conditionally required value flag
 def _badge_for_required_if(text: str, page: str):
-    icon = "material-alert-minus"
+    icon = "lucide-triangle-dashed"
     href = _resolve_path("conventions.md#required_if", page)
     return _badge(
         icon=f"[:{icon}:]({href} 'Required if')",
@@ -194,7 +194,7 @@ def _badge_for_required_if(text: str, page: str):
 
 # Create badge for experimental flag
 def _badge_for_experimental(page: str):
-    icon = "material-flask-outline"
+    icon = "lucide-flask-conical"
     href = _resolve_path("conventions.md#experimental", page)
     return _badge(
         icon=f"[:{icon}:]({href} 'Experimental')"

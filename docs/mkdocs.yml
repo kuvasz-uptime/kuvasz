@@ -37,7 +37,7 @@ theme:
   custom_dir: overrides
   icon:
     repo: fontawesome/brands/github
-    view: material/robot
+    view: lucide/bot
     tag:
       default: lucide/tag
       http: lucide/globe

@@ -43,11 +43,11 @@
       </p>
       <div class="kz-hero__actions">
         <a href="{{ 'setup/installation/' | url }}" class="kz-button kz-button--primary">
-          {% include ".icons/material/rocket-launch.svg" %}
+          {% include ".icons/lucide/rocket.svg" %}
           Get started
         </a>
         <a href="{{ 'demo/' | url }}" class="kz-button kz-button--secondary">
-          {% include ".icons/material/play-circle.svg" %}
+          {% include ".icons/lucide/circle-play.svg" %}
           Live demo
         </a>
       </div>
@@ -62,30 +62,30 @@
 
 {% block content %}
   {% set monitor_types = [
-    {"name": "HTTP(S)", "text": "Status codes, keywords, headers and response times", "icon": "material/web", "url": "features/http-monitoring/"},
-    {"name": "SSL", "text": "Certificate validity and expiry", "icon": "material/lock-check", "url": "features/ssl-monitoring/"},
-    {"name": "Push", "text": "Cron jobs and heartbeats that report in", "icon": "material/heart-pulse", "url": "features/push-monitoring/"},
-    {"name": "Ping", "text": "Reachability over ICMP", "icon": "material/access-point", "url": "features/icmp-monitoring/"},
-    {"name": "TCP", "text": "Open ports of any service", "icon": "material/lan-connect", "url": "features/tcp-monitoring/"},
-    {"name": "DNS", "text": "Records, delegations and drift", "icon": "material/dns", "url": "features/dns-monitoring/"},
-    {"name": "Docker", "text": "Container state, health and restarts", "icon": "material/docker", "url": "features/docker-monitoring/"},
+    {"name": "HTTP(S)", "text": "Status codes, keywords, headers and response times", "icon": "lucide/globe", "url": "features/http-monitoring/"},
+    {"name": "SSL", "text": "Certificate validity and expiry", "icon": "lucide/lock", "url": "features/ssl-monitoring/"},
+    {"name": "Push", "text": "Cron jobs and heartbeats that report in", "icon": "lucide/heart-pulse", "url": "features/push-monitoring/"},
+    {"name": "Ping", "text": "Reachability over ICMP", "icon": "lucide/radar", "url": "features/icmp-monitoring/"},
+    {"name": "TCP", "text": "Open ports of any service", "icon": "lucide/ethernet-port", "url": "features/tcp-monitoring/"},
+    {"name": "DNS", "text": "Records, delegations and drift", "icon": "lucide/signpost", "url": "features/dns-monitoring/"},
+    {"name": "Docker", "text": "Container state, health and restarts", "icon": "fontawesome/brands/docker", "url": "features/docker-monitoring/"},
   ] %}
   {% set features = [
-    {"name": "Notifications", "text": "Email, Slack, Discord, Telegram, Microsoft Teams, Pushover, PagerDuty, Apprise and custom webhooks, set per monitor.", "icon": "material/bell-ring", "url": "features/notifications/"},
-    {"name": "Status pages", "text": "Public or private status pages with your own branding, to keep your users or your team informed.", "icon": "material/bullhorn", "url": "features/status-pages/"},
-    {"name": "Maintenance windows", "text": "Plan downtime by hand, on a cron schedule or as a one-off, without false alerts.", "icon": "material/calendar-clock", "url": "features/maintenance-windows/"},
-    {"name": "Incidents", "text": "Every outage in one place, with notes, filters and CSV export.", "icon": "material/alert-decagram", "url": "features/incidents/"},
-    {"name": "MCP server", "text": "Ask Claude, Cursor or any MCP client about your monitors, or let it manage them.", "icon": "material/robot", "url": "features/mcp-server/"},
-    {"name": "Home Assistant", "text": "An official integration for dashboards and automations in your smart home.", "icon": "material/home-assistant", "url": "home-assistant/"},
-    {"name": "Flexibility", "text": "Click through the UI, automate everything with the full REST API, or keep it all in a single YAML file. Send your metrics to Prometheus or any OpenTelemetry-compatible tool.", "icon": "material/tune", "url": "features/flexibility/"},
-    {"name": "Single sign-on (OIDC)", "text": "Log in through your own OpenID Connect provider.", "icon": "material/shield-account", "url": "setup/configuration/#oidc-authentication-optional"},
-    {"name": "Kubernetes", "text": "Deploy to your cluster with the official Helm chart.", "icon": "material/kubernetes", "url": "setup/helm-deployment/"},
+    {"name": "Notifications", "text": "Email, Slack, Discord, Telegram, Microsoft Teams, Pushover, PagerDuty, Apprise and custom webhooks, set per monitor.", "icon": "lucide/bell", "url": "features/notifications/"},
+    {"name": "Status pages", "text": "Public or private status pages with your own branding, to keep your users or your team informed.", "icon": "lucide/panels-top-left", "url": "features/status-pages/"},
+    {"name": "Maintenance windows", "text": "Plan downtime by hand, on a cron schedule or as a one-off, without false alerts.", "icon": "lucide/calendar-clock", "url": "features/maintenance-windows/"},
+    {"name": "Incidents", "text": "Every outage in one place, with notes, filters and CSV export.", "icon": "lucide/siren", "url": "features/incidents/"},
+    {"name": "MCP server", "text": "Ask Claude, Cursor or any MCP client about your monitors, or let it manage them.", "icon": "lucide/bot", "url": "features/mcp-server/"},
+    {"name": "Home Assistant", "text": "An official integration for dashboards and automations in your smart home.", "icon": "simple/homeassistant", "url": "home-assistant/"},
+    {"name": "Flexibility", "text": "Click through the UI, automate everything with the full REST API, or keep it all in a single YAML file. Send your metrics to Prometheus or any OpenTelemetry-compatible tool.", "icon": "lucide/sliders-horizontal", "url": "features/flexibility/"},
+    {"name": "Single sign-on (OIDC)", "text": "Log in through your own OpenID Connect provider.", "icon": "lucide/shield-user", "url": "setup/configuration/#oidc-authentication-optional"},
+    {"name": "Kubernetes", "text": "Deploy to your cluster with the official Helm chart.", "icon": "simple/kubernetes", "url": "setup/helm-deployment/"},
   ] %}
   {% set stats = [
-    {"value": "5 s", "label": "Shortest check interval", "icon": "material/timer-outline"},
-    {"value": "∞", "label": "Monitors, from 1 to 5,000+", "icon": "material/radar"},
-    {"value": "€0", "label": "Free and open source (AGPL-3.0)", "icon": "material/scale-balance"},
-    {"value": "1", "label": "Container, plus PostgreSQL", "icon": "material/package-variant-closed"},
+    {"value": "5 s", "label": "Shortest check interval", "icon": "lucide/timer"},
+    {"value": "∞", "label": "Monitors, from 1 to 5,000+", "icon": "lucide/monitor-check"},
+    {"value": "€0", "label": "Free and open source (AGPL-3.0)", "icon": "lucide/scale"},
+    {"value": "1", "label": "Container, plus PostgreSQL", "icon": "lucide/package"},
   ] %}
   {# The same table is in the README, so change both of them together #}
   {% set comparison = [
@@ -168,7 +168,7 @@
     {"name": "Docker Hub", "icon": "fontawesome/brands/docker", "url": "https://hub.docker.com/r/kuvaszmonitoring/kuvasz"},
     {"name": "X", "icon": "fontawesome/brands/x-twitter", "url": "https://x.com/KuvaszUptime"},
     {"name": "Mastodon", "icon": "fontawesome/brands/mastodon", "url": "https://techhub.social/@KuvaszUptime", "rel": "me"},
-    {"name": "Feedback", "icon": "material/message-text", "url": "https://forms.gle/tLEem28oFVCJmhHW9"},
+    {"name": "Feedback", "icon": "lucide/message-square-text", "url": "https://forms.gle/tLEem28oFVCJmhHW9"},
   ] %}
 
   {# The ids below keep the old links to the sections of the removed introduction page working #}
@@ -195,7 +195,7 @@
           <span class="kz-icon">{% include ".icons/" ~ feature.icon ~ ".svg" %}</span>
           <strong>{{ feature.name }}</strong>
           <span>{{ feature.text }}</span>
-          <span class="kz-card__more">Learn more {% include ".icons/material/arrow-right.svg" %}</span>
+          <span class="kz-card__more">Learn more {% include ".icons/lucide/arrow-right.svg" %}</span>
         </a>
       {% endfor %}
     </div>
@@ -217,7 +217,7 @@
       {% endfor %}
     </div>
     <div class="kz-since">
-      <span class="kz-icon kz-icon--large">{% include ".icons/material/history.svg" %}</span>
+      <span class="kz-icon kz-icon--large">{% include ".icons/lucide/history.svg" %}</span>
       <div>
         <h3>Here since 2020, long before vibe coding was a thing</h3>
         <p>
@@ -287,7 +287,7 @@
         </a>
       {% endfor %}
       <a class="kz-chip kz-chip--heart" href="{{ 'sponsoring/' | url }}">
-        {% include ".icons/material/heart.svg" %}
+        {% include ".icons/lucide/heart.svg" %}
         Sponsor
       </a>
     </div>

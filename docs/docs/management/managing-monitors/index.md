@@ -243,50 +243,50 @@ With a lot of monitors, you might need to raise the [`YAML_MAX_ALIASES`](../../s
 
 <div class="grid cards" markdown>
 
--   :earth_africa:{ .lg .card-header-icon } __HTTP & SSL monitors__
+-   :lucide-globe:{ .lg .card-header-icon } __HTTP & SSL monitors__
 
     ---
 
     With flexible configuration, adjustable intervals, headers, keyword matching, expected response status codes, response time checks and more.
 
-    [:octicons-arrow-right-24: HTTP & SSL monitors](../http-monitors.md)
+    [:lucide-arrow-right: HTTP & SSL monitors](../http-monitors.md)
 
--   :heartbeat:{ .lg .card-header-icon } __Push (a.k.a. "cron") monitors__
+-   :lucide-heart-pulse:{ .lg .card-header-icon } __Push (a.k.a. "cron") monitors__
 
     ---
 
     Monitor your services that are not accessible via HTTP, for example backups, cron jobs, etc.
 
-    [:octicons-arrow-right-24: Push monitors](../push-monitors.md)
+    [:lucide-arrow-right: Push monitors](../push-monitors.md)
 
--   :ping_pong:{ .lg .card-header-icon } __Ping (ICMP) monitors__
+-   :lucide-radar:{ .lg .card-header-icon } __Ping (ICMP) monitors__
 
     ---
 
     Check the reachability and latency of any host by sending ICMP echo requests (pings) to it.
 
-    [:octicons-arrow-right-24: ICMP monitors](../icmp-monitors.md)
+    [:lucide-arrow-right: ICMP monitors](../icmp-monitors.md)
 
--   :material-network-pos:{ .lg .card-header-icon } __TCP monitors__
+-   :lucide-ethernet-port:{ .lg .card-header-icon } __TCP monitors__
 
     ---
 
     Check whether any TCP service accepts connections, and track connect latency.
 
-    [:octicons-arrow-right-24: TCP monitors](../tcp-monitors.md)
+    [:lucide-arrow-right: TCP monitors](../tcp-monitors.md)
 
--   :material-dns:{ .lg .card-header-icon } __DNS monitors__
+-   :lucide-signpost:{ .lg .card-header-icon } __DNS monitors__
 
     ---
 
     Check that a name resolves to the right records, and get notified when the answer changes.
 
-    [:octicons-arrow-right-24: DNS monitors](../dns-monitors.md)
+    [:lucide-arrow-right: DNS monitors](../dns-monitors.md)
 
--   :material-docker:{ .lg .card-header-icon } __Docker monitors__
+-   :fontawesome-brands-docker:{ .lg .card-header-icon } __Docker monitors__
 
     ---
 
     Check whether your containers are running and healthy, and track their CPU and memory usage.
 
-    [:octicons-arrow-right-24: Docker monitors](../docker-monitors.md)
+    [:lucide-arrow-right: Docker monitors](../docker-monitors.md)
