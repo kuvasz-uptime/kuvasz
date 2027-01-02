@@ -207,11 +207,11 @@ class HttpCheckSchedulerTest(
                 every {
                     taskScheduler.scheduleWithFixedDelay(any(), Duration.ofDays(1), capture(sslCheckTask))
                 } returns mockk(relaxed = true)
-                val isOnVirtualThread = CompletableDeferred<Boolean>()
+                val checkStarted = CompletableDeferred<Boolean>()
                 val targetAnswered = CountDownLatch(1)
                 val checkFinished = CountDownLatch(1)
                 every { getMock(sslChecker).check(monitor) } answers {
-                    isOnVirtualThread.complete(Thread.currentThread().isVirtual)
+                    checkStarted.complete(Thread.currentThread().isVirtual)
                     targetAnswered.await(5, TimeUnit.SECONDS)
                     checkFinished.countDown()
                 }
@@ -227,13 +227,16 @@ class HttpCheckSchedulerTest(
                 ).createChecksForMonitor(monitor)
 
                 sslCheckTask.captured.run()
-                val isStillRunning = checkFinished.count == 1L
+                val wasStillRunning = checkFinished.count == 1L
+                // The mocks are reset before the assertions, so the check has to finish before them
+                val isOnVirtualThread = withTimeout(5.seconds) { checkStarted.await() }
                 targetAnswered.countDown()
+                val isFinished = checkFinished.await(5, TimeUnit.SECONDS)
 
                 then("it should not hold up the thread of the task scheduler") {
-                    isStillRunning.shouldBeTrue()
-                    withTimeout(5.seconds) { isOnVirtualThread.await() }.shouldBeTrue()
-                    checkFinished.await(5, TimeUnit.SECONDS).shouldBeTrue()
+                    wasStillRunning.shouldBeTrue()
+                    isOnVirtualThread.shouldBeTrue()
+                    isFinished.shouldBeTrue()
                 }
             }
 
